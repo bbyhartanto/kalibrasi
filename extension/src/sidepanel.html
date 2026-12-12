@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kalibrasi Sheet Builder</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <img src="../icons/icon48.png" alt="Logo" class="brand-icon" />
+      <div>
+        <h1>Kalibrasi Builder</h1>
+        <p class="subtitle">IK DAS MS01 &middot; n8n Engine</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button id="btnRefresh" class="icon-btn" title="Refresh status sheet">&#x21bb;</button>
+      <button id="btnSettings" class="icon-btn" title="Pengaturan Webhook">&#x2699;</button>
+    </div>
+  </header>
+
+  <section id="settingsPanel" class="card settings-card hidden">
+    <div class="card-title">Pengaturan n8n Webhook</div>
+    <label class="field-label" for="apiBaseInput">Base URL Webhook</label>
+    <input id="apiBaseInput" type="url" class="input" placeholder="https://n8n.tempa.dev/webhook/kalibrasi/builder" />
+    <div class="row-actions">
+      <button id="btnSaveSettings" class="btn btn-primary btn-sm">Simpan</button>
+      <button id="btnResetSettings" class="btn btn-ghost btn-sm">Reset Default</button>
+    </div>
+  </section>
+
+  <main class="container">
+    <!-- Active Sheet Status -->
+    <section id="sheetStatusCard" class="card status-card">
+      <div class="status-top">
+        <span id="connectionDot" class="dot dot-idle"></span>
+        <div class="sheet-meta">
+          <div id="sheetTitle" class="sheet-title">Mendeteksi Google Sheet aktif...</div>
+          <div id="sheetIdText" class="sheet-id">-</div>
+        </div>
+      </div>
+      <div id="tabPills" class="pills"></div>
+      <div id="diagnosticBox" class="alert hidden"></div>
+    </section>
+
+    <!-- Non-Sheet Empty State -->
+    <section id="emptyState" class="card empty-state hidden">
+      <div class="empty-title">Buka Google Sheet terlebih dahulu</div>
+      <p class="muted">
+        Extension ini aktif otomatis saat Anda membuka Google Spreadsheet (termasuk file kosong baru di folder <strong>KALIBRASI</strong>).
+      </p>
+      <div class="stack-actions">
+        <a id="linkKalibrasiFolder" class="btn btn-primary" target="_blank" rel="noreferrer">Buka Folder Drive KALIBRASI</a>
+        <a id="linkMasterRef" class="btn btn-secondary" target="_blank" rel="noreferrer">Buka Master Reference Kalibrasi</a>
+      </div>
+    </section>
+
+    <!-- 3-Step Builder -->
+    <div id="builderSteps" class="steps hidden">
+      <!-- STEP 1 -->
+      <section class="card step-card" id="step1Card">
+        <div class="step-header">
+          <span class="step-badge step-1">1</span>
+          <div>
+            <h2>Worksheet Data Form</h2>
+            <p class="step-desc">Buat tab <code>worksheet data</code> kosong siap isi di spreadsheet ini.</p>
+          </div>
+          <span id="step1Done" class="done-chip hidden">Ada</span>
+        </div>
+
+        <label class="field-label" for="templateSelect">Pilih Template Alat</label>
+        <select id="templateSelect" class="select"></select>
+
+        <label class="check-row">
+          <input id="wsOverwrite" type="checkbox" />
+          <span>Timpa tab <code>worksheet data</code> jika sudah ada</span>
+        </label>
+
+        <button id="btnCreateWorksheet" class="btn btn-primary btn-full">
+          + Create New Worksheet Data
+        </button>
+      </section>
+
+      <!-- STEP 2 -->
+      <section class="card step-card" id="step2Card">
+        <div class="step-header">
+          <span class="step-badge step-2">2</span>
+          <div>
+            <h2>Reference Data (Master Live)</h2>
+            <p class="step-desc">Tarik standar massa &amp; alat lingkungan dari <em>Master Reference Kalibrasi</em>.</p>
+          </div>
+          <span id="step2Done" class="done-chip hidden">Ada</span>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label class="field-label" for="refYearSelect">Tahun Sertifikat</label>
+            <select id="refYearSelect" class="select"></select>
+          </div>
+          <div>
+            <label class="field-label" for="refEnvSelect">Alat Lingkungan</label>
+            <select id="refEnvSelect" class="select">
+              <option value="INLAB">INLAB (TH2023-01)</option>
+              <option value="ONSITE">ONSITE (TH2023-05)</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="field-label">Standar Massa</label>
+        <div id="standardChecklist" class="checklist"></div>
+
+        <label class="check-row">
+          <input id="refIncludeDrift" type="checkbox" checked />
+          <span>Sertakan tahun sebelumnya untuk perhitungan Drift</span>
+        </label>
+        <label class="check-row">
+          <input id="refIncludeEnv" type="checkbox" checked />
+          <span>Sertakan tabel Alat Lingkungan &amp; Koreksi</span>
+        </label>
+
+        <button id="btnCreateReference" class="btn btn-teal btn-full">
+          + Create Reference Data Tab
+        </button>
+      </section>
+
+      <!-- STEP 3 -->
+      <section class="card step-card" id="step3Card">
+        <div class="step-header">
+          <span class="step-badge step-3">3</span>
+          <div>
+            <h2>Analisa, CMC &amp; Sertifikat</h2>
+            <p class="step-desc">Setelah <code>worksheet data</code> diisi, generate <code>ANALISA</code>, <code>CMC Summary</code>, <code>Hal 1</code>, <code>Hal 2</code> &amp; bukukan ke n8n.</p>
+          </div>
+          <span id="step3Done" class="done-chip hidden">Ada</span>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label class="field-label" for="genEnvSelect">Lokasi Kalibrasi</label>
+            <select id="genEnvSelect" class="select">
+              <option value="INLAB">INLAB</option>
+              <option value="ONSITE">ONSITE</option>
+            </select>
+          </div>
+          <div class="align-end">
+            <label class="check-row compact">
+              <input id="genOverwrite" type="checkbox" checked />
+              <span>Timpa tab lama</span>
+            </label>
+          </div>
+        </div>
+
+        <button id="btnGenerateCert" class="btn btn-emerald btn-full">
+          &#x26A1; Generate Analisa &amp; Sertifikat + Bukukan
+        </button>
+
+        <div id="genSummaryBox" class="summary-box hidden"></div>
+      </section>
+    </div>
+
+    <!-- Activity Log -->
+    <section class="card log-card">
+      <div class="log-header">
+        <span class="card-title">Log Aktivitas</span>
+        <button id="btnClearLog" class="link-btn">Bersihkan</button>
+      </div>
+      <ul id="activityLog" class="log-list">
+        <li class="log-item log-info">Siap. Buka Google Sheet untuk memulai.</li>
+      </ul>
+    </section>
+  </main>
+
+  <script type="module" src="sidepanel.js"></script>
+</body>
+</html>

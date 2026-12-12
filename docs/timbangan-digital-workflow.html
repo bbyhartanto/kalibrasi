@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dokumentasi Workflow Kalibrasi — Timbangan Digital (Generative Loop)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #0b1220;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 40px 24px 80px;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 24px;
+      margin-bottom: 32px;
+    }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .badge.green {
+      background: rgba(52, 211, 153, 0.14);
+      color: var(--green);
+      border-color: rgba(52, 211, 153, 0.35);
+    }
+    .badge.purple {
+      background: rgba(129, 140, 248, 0.15);
+      color: var(--accent-2);
+      border-color: rgba(129, 140, 248, 0.35);
+    }
+    h1 { font-size: 30px; margin: 0 0 10px; letter-spacing: -0.02em; }
+    h2 {
+      font-size: 21px;
+      margin: 40px 0 14px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      color: #f8fafc;
+    }
+    h3 { font-size: 16px; margin: 24px 0 10px; color: var(--accent); }
+    p { margin: 0 0 14px; color: var(--text); }
+    .muted { color: var(--muted); }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: 'Cascadia Code', Consolas, monospace;
+      font-size: 0.9em;
+      background: rgba(148, 163, 184, 0.14);
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: #f8fafc;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+      margin: 18px 0;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+    .card-title { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+    .card-val { font-size: 16px; font-weight: 600; color: #f8fafc; margin-bottom: 4px; }
+    .card-sub { font-size: 12px; color: var(--muted); word-break: break-all; }
+
+    /* Visual Workflow Diagram */
+    .flow {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      margin: 18px 0;
+    }
+    .stage {
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin: 12px 0;
+      background: rgba(30, 41, 59, 0.45);
+    }
+    .stage-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+    .stage.loop { border-color: rgba(129, 140, 248, 0.6); }
+    .stage.loop .stage-label { color: var(--accent-2); }
+    .nodes-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .node-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .node-box.trigger { border-color: var(--green); color: var(--green); }
+    .node-box.engine { border-color: var(--amber); color: #fde68a; }
+    .node-box.db { border-color: var(--accent); }
+    .arrow { color: var(--muted); font-weight: 700; }
+    .branches {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .branch-item {
+      background: var(--surface);
+      border-left: 3px solid var(--accent);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+    }
+
+    /* Formula & Callout */
+    .formula-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 12px;
+      margin: 14px 0;
+    }
+    .formula-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .formula-name { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+    .formula-eq { font-family: 'Cascadia Code', Consolas, monospace; font-size: 14px; color: #f8fafc; font-weight: 600; }
+    .formula-ex { font-size: 12.5px; color: var(--green); margin-top: 6px; }
+
+    .callout {
+      background: rgba(52, 211, 153, 0.08);
+      border-left: 4px solid var(--green);
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin: 16px 0;
+      font-size: 14px;
+    }
+    .callout.warn {
+      background: rgba(251, 191, 36, 0.08);
+      border-left-color: var(--amber);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 14px 0 22px;
+      font-size: 13.5px;
+      background: var(--surface);
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    th {
+      background: rgba(15, 23, 42, 0.7);
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    tr:last-child td { border-bottom: none; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    ul { padding-left: 20px; }
+    li { margin-bottom: 6px; }
+    footer {
+      margin-top: 48px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    @media print {
+      body { background: #fff; color: #111; }
+      .card, .flow, .formula-box, table { background: #fff; border-color: #cbd5e1; }
+      th { background: #f1f5f9; color: #334155; }
+      .muted, .card-title, .card-sub { color: #475569; }
+      h2 { color: #0f172a; }
+      a { color: #0284c7; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="badges">
+        <span class="badge">n8n Workflow Automation</span>
+        <span class="badge purple">Generative &amp; Looped</span>
+        <span class="badge green">IK DAS MS01 · Verified</span>
+      </div>
+      <h1>Sistem Otomasi Kalibrasi — Timbangan Digital</h1>
+      <p class="muted">
+        Arsitektur pemisahan <strong>Master Reference</strong> di Google Sheets dan <strong>Data Transaksi Kalibrasi</strong> di n8n Data Tables,
+        dilengkapi <em>Generative Metrology Engine</em> untuk komparasi target vs reference, perhitungan diff, koreksi, drift, dan budget ketidakpastian (U<sub>95%</sub>).
+      </p>
+    </header>
+
+    <h2>1. Resource &amp; Link Utama</h2>
+    <div class="grid">
+      <div class="card">
+        <div class="card-title">n8n Workflow (Active)</div>
+        <div class="card-val"><a href="https://n8n.tempa.dev/workflow/5IbDJYX9eThP9YUZ" target="_blank">Timbangan Digital Workflow (Generative Loop)</a></div>
+        <div class="card-sub">ID: 5IbDJYX9eThP9YUZ · Tag: timbangan-digital · 20 nodes</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Master Reference (All-in GSheet)</div>
+        <div class="card-val"><a href="https://docs.google.com/spreadsheets/d/14VoZHWdxZ0hXiTOdL6Mgd-1LPR4-dWtUj0CuIsrP874/edit" target="_blank">Master Reference Kalibrasi</a></div>
+        <div class="card-sub">ID: 14VoZHWdxZ0hXiTOdL6Mgd-1LPR4-dWtUj0CuIsrP874 · 5 tab (121 baris)</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Folder Eksperimen Drive</div>
+        <div class="card-val"><a href="https://drive.google.com/drive/folders/1eg0sQ88ZaPKejhIbJ6c-It8EjlASyzTm" target="_blank">Google Drive / KALIBRASI</a></div>
+        <div class="card-sub">ID: 1eg0sQ88ZaPKejhIbJ6c-It8EjlASyzTm</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Contoh Target Sheet</div>
+        <div class="card-val"><a href="https://docs.google.com/spreadsheets/d/17p8zmdnpPf9L5ybTIl04md0YHdjekQ4uwvlpep3_P0s/edit" target="_blank">1. Timbangan Digital 10 - 100 g</a></div>
+        <div class="card-sub">ID: 17p8zmdnpPf9L5ybTIl04md0YHdjekQ4uwvlpep3_P0s</div>
+      </div>
+    </div>
+
+    <h2>2. Alur Workflow (Generatif &amp; Looped)</h2>
+    <div class="flow">
+      <div class="nodes-row" style="margin-bottom: 12px;">
+        <div class="node-box trigger">▶ Start Calibration Sync (Manual Trigger)</div>
+      </div>
+
+      <div class="stage">
+        <div class="stage-label">Group 1 · Load References and Files (Dijalankan 1× di Awal)</div>
+        <div class="nodes-row">
+          <div class="node-box">Read Master Standar Massa</div>
+          <span class="arrow">→</span>
+          <div class="node-box">Read Master Standar Titik</div>
+          <span class="arrow">→</span>
+          <div class="node-box">Read Master MPE</div>
+          <span class="arrow">→</span>
+          <div class="node-box">Read Master Alat Lingkungan</div>
+          <span class="arrow">→</span>
+          <div class="node-box">List Calibration Sheets</div>
+          <span class="arrow">→</span>
+          <div class="node-box">Filter Target Sheets</div>
+        </div>
+      </div>
+
+      <div class="stage loop">
+        <div class="stage-label">Group 2 · Loop and Compute Calibration (Iterasi 1 File / Batch)</div>
+        <div class="nodes-row">
+          <div class="node-box">🔁 Loop Calibration Files (batchSize: 1)</div>
+          <span class="arrow">→</span>
+          <div class="node-box">Read Target Worksheet (tab: <code>worksheet data</code>)</div>
+          <span class="arrow">→</span>
+          <div class="node-box engine">⚙ Generative Metrology Engine</div>
+        </div>
+        <div class="branches">
+          <div class="branch-item"><strong>Branch 1:</strong> Split Job Record → Upsert <code>kalibrasi_job</code></div>
+          <div class="branch-item"><strong>Branch 2:</strong> Split Repeatability → Upsert <code>kalibrasi_repeatability</code></div>
+          <div class="branch-item"><strong>Branch 3:</strong> Split Reading Error → Upsert <code>kalibrasi_reading_error</code></div>
+          <div class="branch-item"><strong>Branch 4:</strong> Split Eccentricity → Upsert <code>kalibrasi_eccentricity</code></div>
+        </div>
+        <div class="nodes-row" style="margin-top: 12px;">
+          <div class="node-box db">Wait All Upserts (Merge 4 inputs · waitForAll)</div>
+          <span class="arrow">→</span>
+          <div class="node-box">↩ Kembali ke Loop Calibration Files (file berikutnya)</div>
+        </div>
+      </div>
+
+      <div class="nodes-row" style="margin-top: 12px;">
+        <div class="node-box trigger">✓ onDone → Sync Summary (status, files_processed, completed_at)</div>
+      </div>
+    </div>
+
+    <h2>3. Logika Komparasi Target Timbangan vs Reference</h2>
+    <p>
+      Workflow <strong>tidak lagi membaca tab hasil olahan Excel</strong> (<code>ANALISA</code>, <code>cmc</code>, <code>Hal 2</code>).
+      Cukup dari raw measurement di tab <code>worksheet data</code> + referensi live dari <code>Master Reference Kalibrasi</code>:
+    </p>
+
+    <h3>A. Pemilihan Standar &amp; Dekomposisi Keping</h3>
+    <ul>
+      <li>Engine otomatis memilih set standar aktif berdasarkan <code>rentang_ukur</code> (<code>≤ 500 g → SM 001</code>, <code>≤ 5000 g → SM 002</code>, <code>&gt; 5000 g → SM 004</code>).</li>
+      <li>Mengambil 2 versi sertifikat terbaru dari <code>ref_standar_massa_titik</code>: <strong>2025</strong> (aktif) dan <strong>2023</strong> (historis untuk drift).</li>
+      <li>Jika kolom <code>Standar</code> terisi (mis. <code>10 ~ 20</code> atau <code>20 ~ *20</code>), engine mem-parse keping persis termasuk keping kembar <code>*</code>. Jika dikosongkan, engine otomatis menyusun kombinasi keping via algoritma greedy.</li>
+    </ul>
+
+    <h3>B. Rumus Komparasi Diff, Koreksi &amp; Drift (Contoh Titik 30 g: <code>10 ~ 20</code>)</h3>
+    <div class="formula-grid">
+      <div class="formula-box">
+        <div class="formula-name">1. Koreksi Standar (c<sub>std</sub>)</div>
+        <div class="formula-eq">c_std = Σ koreksi_keping_2025</div>
+        <div class="formula-ex">30 g = -0.0000352 + (-0.000039) = -0.0000742 g</div>
+      </div>
+      <div class="formula-box">
+        <div class="formula-name">2. Massa Standar Sebenarnya (m<sub>std</sub>)</div>
+        <div class="formula-eq">m_std = Nominal + c_std</div>
+        <div class="formula-ex">30 + (-0.0000742) = 29.9999258 g</div>
+      </div>
+      <div class="formula-box">
+        <div class="formula-name">3. Diff Pembacaan Target Timbangan</div>
+        <div class="formula-eq">Diff = M1 - Z1</div>
+        <div class="formula-ex">29.9998 - 0 = 29.9998 g</div>
+      </div>
+      <div class="formula-box">
+        <div class="formula-name">4. Koreksi Target Alat (K)</div>
+        <div class="formula-eq">K = m_std - Diff</div>
+        <div class="formula-ex">29.9999258 - 29.9998 = +0.0001258 g</div>
+      </div>
+      <div class="formula-box">
+        <div class="formula-name">5. Pembacaan Terkoreksi (Sertifikat)</div>
+        <div class="formula-eq">I_corr = Nominal - K</div>
+        <div class="formula-ex">30 - 0.0001258 = 29.9998742 g</div>
+      </div>
+      <div class="formula-box">
+        <div class="formula-name">6. Drift Standar (2025 vs 2023)</div>
+        <div class="formula-eq">Drift = |U_2025 - U_2023| / 2</div>
+        <div class="formula-ex">|0.0183 - 0.019| / 2 = 0.00035 mg</div>
+      </div>
+    </div>
+
+    <h3>C. Budget Ketidakpastian (U<sub>95%</sub>) Generatif &amp; Limit of Performance</h3>
+    <ul>
+      <li><strong>Repeatability:</strong> hitung <code>M - Z</code> per ulangan, ambil <code>stdev_max = max(STDEV_50%, STDEV_100%)</code>.</li>
+      <li><strong>Eccentricity:</strong> <code>max(5 posisi pan) - min(5 posisi pan)</code>.</li>
+      <li><strong>Densitas Udara (&rho;<sub>u</sub>) &amp; U(&rho;<sub>u</sub>):</strong> dari suhu, kelembaban, tekanan + ketidakpastian Barometer (<code>0.58 hPa</code>), Hygrometer (<code>2.7 %RH</code>), dan Termometer (<code>1.03 °C</code>) dari tab <code>ref_alat_lingkungan</code>.</li>
+      <li><strong>6 Komponen Uncertainty Budget:</strong> Standar Massa (&nu;=20), Resolusi (&nu;=20), Repeatability (&nu;=9), Buoyancy Udara (&nu;=20), Drift (&nu;=20), dan Rounding (&nu;=1000) → <code>u_c</code>, Welch-Satterthwaite <code>&nu;_eff</code>, faktor cakupan <code>k = TINV(0.05, floor(&nu;_eff))</code>, dan <strong>U<sub>95%</sub> = k &times; u<sub>c</sub></strong>.</li>
+      <li><strong>Limit of Performance (LoP):</strong> <code>|max(K)| + max(U95%) &times; 0.001</code>.</li>
+    </ul>
+
+    <h2>4. Skema Data</h2>
+    <h3>Master Reference (Google Sheets: <code>Master Reference Kalibrasi</code>)</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Tab</th>
+          <th class="num">GID</th>
+          <th class="num">Baris</th>
+          <th>Kolom Utama</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><code>ref_standar_massa</code></td><td class="num">1145274473</td><td class="num">11</td><td><code>no_inv</code>, <code>tahun_sertifikat</code>, <code>nama_standar</code>, <code>merk</code>, <code>type_class</code>, <code>serial_no</code>, <code>kapasitas</code>, <code>tanggal_kalibrasi</code>, <code>tertelusur</code>, <code>is_active</code></td></tr>
+        <tr><td><code>ref_standar_massa_titik</code></td><td class="num">2004140431</td><td class="num">35</td><td><code>no_inv</code>, <code>tahun_sertifikat</code>, <code>label_keping</code>, <code>nominal_g</code>, <code>satuan_asli</code>, <code>is_bintang</code>, <code>konvensional_g</code>, <code>koreksi_g</code>, <code>u95_mg</code></td></tr>
+        <tr><td><code>ref_mpe_anak_timbang</code></td><td class="num">237104508</td><td class="num">30</td><td><code>nominal_label</code>, <code>nominal_g</code>, <code>class_e1_mg</code> s/d <code>class_m3_mg</code></td></tr>
+        <tr><td><code>ref_alat_lingkungan</code></td><td class="num">1670516698</td><td class="num">4</td><td><code>instrument_sn</code>, <code>jenis_alat</code>, <code>merk</code>, <code>tipe</code>, <code>lokasi_penggunaan</code>, <code>u_suhu_c</code>, <code>u_rh_pct</code>, <code>u_tekanan_hpa</code></td></tr>
+        <tr><td><code>ref_alat_lingkungan_koreksi</code></td><td class="num">880819222</td><td class="num">41</td><td><code>instrument_sn</code>, <code>parameter</code>, <code>nilai_nominal</code>, <code>nilai_aktual</code>, <code>koreksi</code>, <code>satuan</code></td></tr>
+      </tbody>
+    </table>
+
+    <h3>Data Transaksi Kalibrasi (n8n Data Tables)</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Data Table</th>
+          <th>Table ID</th>
+          <th>Upsert Key</th>
+          <th>Isi Data</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><code>kalibrasi_job</code></td><td><code>GuI8ZbSEj72f9g97</code></td><td><code>job_key</code></td><td>Header order/sertifikat, identitas alat &amp; pemilik, standar aktif, lingkungan, pre-cal, <code>stdev_max_g</code>, <code>eccentricity_max_diff_g</code>, <code>limit_of_performance_g</code></td></tr>
+        <tr><td><code>kalibrasi_repeatability</code></td><td><code>qOK2JTxSP284XxX2</code></td><td><code>record_key</code></td><td>Uji daya ulang baca (<code>nominal_g</code>, <code>urutan</code>, <code>nilai_z</code>, <code>nilai_m</code>, <code>selisih_m_z</code>)</td></tr>
+        <tr><td><code>kalibrasi_reading_error</code></td><td><code>mUWxcumVt3Wzyhjs</code></td><td><code>record_key</code></td><td>Komparasi per nominal: <code>kombinasi_standar</code>, <code>koreksi_standar_g</code>, <code>u_standar_2025_mg</code>, <code>u_standar_2023_mg</code>, <code>drift_mg</code>, <code>diff_r1_z1</code>, <code>koreksi_alat_g</code>, <code>pembacaan_terkoreksi_g</code>, <code>u95_mg</code></td></tr>
+        <tr><td><code>kalibrasi_eccentricity</code></td><td><code>EzceNUHy4GpW0D92</code></td><td><code>job_key</code></td><td>5 posisi pan (<code>tengah</code>, <code>depan_kiri</code>, <code>belakang_kiri</code>, <code>belakang_kanan</code>, <code>depan_kanan</code>) &amp; <code>perbedaan_maks</code></td></tr>
+      </tbody>
+    </table>
+
+    <h2>5. Hasil Uji Live (Excel <code>cmc</code> vs Generatif n8n)</h2>
+    <div class="callout">
+      <strong>Hasil Eksekusi #15:</strong> <code>status: success</code> · <code>files_processed: 1</code> ·
+      <code>stdev_max_g = 0.00004472 g</code> · <code>eccentricity_max_diff_g = 0.0001 g</code> · <code>limit_of_performance_g = 0.00037015 g</code>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th class="num">Nominal</th>
+          <th>Kombinasi Standar</th>
+          <th class="num">Koreksi Std (g)</th>
+          <th class="num">Koreksi Alat (g)</th>
+          <th class="num">Drift (mg)</th>
+          <th class="num">U<sub>95%</sub> Excel (mg)</th>
+          <th class="num">U<sub>95%</sub> n8n (mg)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td class="num">10 g</td><td><code>10</code></td><td class="num">-0.0000352</td><td class="num">0.0001648</td><td class="num">0.00015</td><td class="num">0.09280324</td><td class="num">0.09280187</td></tr>
+        <tr><td class="num">20 g</td><td><code>20</code></td><td class="num">-0.0000390</td><td class="num">0.0001610</td><td class="num">0.00050</td><td class="num">0.09298489</td><td class="num">0.09298352</td></tr>
+        <tr><td class="num">30 g</td><td><code>10 ~ 20</code></td><td class="num">-0.0000742</td><td class="num">0.0001258</td><td class="num">0.00035</td><td class="num">0.09415962</td><td class="num">0.09415827</td></tr>
+        <tr><td class="num">40 g</td><td><code>20 ~ *20</code></td><td class="num">-0.0000800</td><td class="num">0.0000200</td><td class="num">0.00100</td><td class="num">0.09441432</td><td class="num">0.09441298</td></tr>
+        <tr><td class="num">50 g</td><td><code>50</code></td><td class="num">0.0001320</td><td class="num">0.0002320</td><td class="num">0.00000</td><td class="num">0.09462201</td><td class="num">0.09462067</td></tr>
+        <tr><td class="num">60 g</td><td><code>50 ~ 10</code></td><td class="num">0.0000968</td><td class="num">0.0001968</td><td class="num">0.00015</td><td class="num">0.09654907</td><td class="num">0.09654777</td></tr>
+        <tr><td class="num">70 g</td><td><code>50 ~ 20</code></td><td class="num">0.0000930</td><td class="num">0.0001930</td><td class="num">0.00050</td><td class="num">0.09700419</td><td class="num">0.09700290</td></tr>
+        <tr><td class="num">80 g</td><td><code>50 ~ 10 ~ 20</code></td><td class="num">0.0000578</td><td class="num">0.0002578</td><td class="num">0.00035</td><td class="num">0.09977723</td><td class="num">0.09977598</td></tr>
+        <tr><td class="num">90 g</td><td><code>50 ~ 20 ~ *20</code></td><td class="num">0.0000520</td><td class="num">0.0002520</td><td class="num">0.00100</td><td class="num">0.10041625</td><td class="num">0.10041501</td></tr>
+        <tr><td class="num">100 g</td><td><code>100</code></td><td class="num">0.0000630</td><td class="num">0.0002630</td><td class="num">0.01400</td><td class="num">0.10715028</td><td class="num">0.10714913</td></tr>
+      </tbody>
+    </table>
+
+    <h2>6. Catatan Operasional &amp; Pengembangan Lanjutan</h2>
+    <ul>
+      <li><strong>Menambah file baru:</strong> cukup taruh file Google Sheet baru dengan tab <code>worksheet data</code> di dalam folder <code>KALIBRASI</code>, lalu jalankan workflow — semua file otomatis di-loop dan di-upsert tanpa duplikat.</li>
+      <li><strong>Next steps:</strong> auto-pilih alat lingkungan <code>INLAB</code> vs <code>ONSITE</code> + interpolasi koreksi suhu/RH, cek kelayakan MPE OIML R111, auto-generate PDF Sertifikat Kalibrasi, serta trigger otomatis (Schedule / Drive Trigger).</li>
+    </ul>
+    <div class="callout warn">
+      <strong>Catatan Keamanan:</strong> Pastikan file private key Google Service Account (<code>scenic-flux-*.json</code>) tidak ikut ter-commit ke GitHub (tambahkan ke <code>.gitignore</code> atau pindahkan ke luar repo).
+    </div>
+
+    <footer>
+      Dibuat untuk eksperimen otomasi kalibrasi <code>n8n-kalibrasi</code> · Metode: <code>IK DAS MS01</code> · Referensi: <code>Master Reference Kalibrasi</code>.
+    </footer>
+  </div>
+</body>
+</html>
