@@ -5,8 +5,8 @@ Sistem eksperimen otomasi kalibrasi **Timbangan Digital (`IK DAS MS01`)** berbas
 Teknisi cukup membuka **Google Sheet kosong baru** di folder Drive **`KALIBRASI`**, lalu menggunakan Side Panel Chrome Extension untuk membentuk lembar kerja langkah-demi-langkah (*one-click*):
 
 1. **Step 1 — Create New Worksheet Data:** Membuat tab `worksheet data` kosong siap isi (disalin dari template resmi tanpa menyentuh rumus atau layout).
-2. **Step 2 — Create Reference Data Tab:** Menarik data standar massa (`2025` + tahun sebelumnya untuk *drift*) dan alat lingkungan (`INLAB` / `ONSITE`) secara *live* dari **`Master Reference Kalibrasi`**.
-3. **Step 3 — Generate Analisa, CMC & Sertifikat + Bukukan:** Setelah `worksheet data` diisi, menghitung seluruh budget ketidakpastian ($U_{95\%}$), membuat tab `ANALISA`, `CMC Summary`, `Hal 1`, dan `Hal 2` (termasuk perbaikan referensi `Hal 2!W46`), sekaligus membukukan permanen ke **4 n8n Data Tables**.
+2. **Step 2 — Create Reference & Koreksi Suhu Ruang:** Membuat tab **`STD Sertifikat 2023`**, **`STD Sertifikat 2025`**, dan **`koreksi suhu ruang`** dengan format asli yang tersinkron *live* dari **`Master Reference Kalibrasi`**.
+3. **Step 3 — Generate Analisa, CMC & Sertifikat (100% Rumus Live Google Sheets) + Bukukan:** Setelah `worksheet data` diisi, n8n memasang rumus keping standar otomatis (`AF27:AJ36` & `AH23:AH32`), membuat tab **`ANALISA`**, **`cmc`** (format asli 10 blok, 549 baris), **`Hal 1`**, dan **`Hal 2`** (termasuk perbaikan `Hal 2!W46 =ANALISA!X36`) dalam urutan dependensi (*DAG order*), sekaligus membukukan permanen ke **4 n8n Data Tables**.
 
 ---
 
@@ -39,7 +39,7 @@ n8n-kalibrasi/
 
 | Komponen | Nama | Link / ID |
 |---|---|---|
-| **n8n Builder API (Live)** | `Kalibrasi Sheet Builder API (Chrome Extension)` | [Buka di n8n](https://n8n.tempa.dev/workflow/UVMLBK1dXuxattwK) (`UVMLBK1dXuxattwK`) |
+| **n8n Builder API (Live)** | `Kalibrasi Sheet Builder API (Chrome Extension)` | [Buka di n8n](https://n8n.tempa.dev/workflow/Xg09PVRfewKR1HIi) (`Xg09PVRfewKR1HIi`) |
 | **n8n Batch Sync Workflow** | `Timbangan Digital Workflow (Generative Loop)` | [Buka di n8n](https://n8n.tempa.dev/workflow/5IbDJYX9eThP9YUZ) (`5IbDJYX9eThP9YUZ`) |
 | **Folder Drive Target** | `KALIBRASI` | [Buka Folder Drive](https://drive.google.com/drive/folders/1eg0sQ88ZaPKejhIbJ6c-It8EjlASyzTm) |
 | **Master Reference Sheet** | `Master Reference Kalibrasi` | [Buka Google Sheet](https://docs.google.com/spreadsheets/d/14VoZHWdxZ0hXiTOdL6Mgd-1LPR4-dWtUj0CuIsrP874/edit) |

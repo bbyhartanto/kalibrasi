@@ -88,40 +88,22 @@
         <div class="step-header">
           <span class="step-badge step-2">2</span>
           <div>
-            <h2>Reference Data (Master Live)</h2>
-            <p class="step-desc">Tarik standar massa &amp; alat lingkungan dari <em>Master Reference Kalibrasi</em>.</p>
+            <h2>Reference &amp; Koreksi Suhu Ruang</h2>
+            <p class="step-desc">Buat tab <code>STD Sertifikat 2023</code>, <code>STD Sertifikat 2025</code>, &amp; <code>koreksi suhu ruang</code> (format asli, tersinkron live dari <em>Master Reference Kalibrasi</em>).</p>
           </div>
           <span id="step2Done" class="done-chip hidden">Ada</span>
         </div>
 
-        <div class="grid-2">
-          <div>
-            <label class="field-label" for="refYearSelect">Tahun Sertifikat</label>
-            <select id="refYearSelect" class="select"></select>
-          </div>
-          <div>
-            <label class="field-label" for="refEnvSelect">Alat Lingkungan</label>
-            <select id="refEnvSelect" class="select">
-              <option value="INLAB">INLAB (TH2023-01)</option>
-              <option value="ONSITE">ONSITE (TH2023-05)</option>
-            </select>
-          </div>
-        </div>
-
-        <label class="field-label">Standar Massa</label>
+        <label class="field-label">Standar Aktif di Master Reference (Live)</label>
         <div id="standardChecklist" class="checklist"></div>
 
         <label class="check-row">
-          <input id="refIncludeDrift" type="checkbox" checked />
-          <span>Sertakan tahun sebelumnya untuk perhitungan Drift</span>
-        </label>
-        <label class="check-row">
-          <input id="refIncludeEnv" type="checkbox" checked />
-          <span>Sertakan tabel Alat Lingkungan &amp; Koreksi</span>
+          <input id="refOverwrite" type="checkbox" checked />
+          <span>Timpa tab referensi &amp; koreksi ruang jika sudah ada</span>
         </label>
 
         <button id="btnCreateReference" class="btn btn-teal btn-full">
-          + Create Reference Data Tab
+          + Create Reference &amp; Koreksi Ruang
         </button>
       </section>
 
@@ -130,18 +112,18 @@
         <div class="step-header">
           <span class="step-badge step-3">3</span>
           <div>
-            <h2>Analisa, CMC &amp; Sertifikat</h2>
-            <p class="step-desc">Setelah <code>worksheet data</code> diisi, generate <code>ANALISA</code>, <code>CMC Summary</code>, <code>Hal 1</code>, <code>Hal 2</code> &amp; bukukan ke n8n.</p>
+            <h2>Analisa, CMC &amp; Sertifikat (Rumus Live)</h2>
+            <p class="step-desc">Setelah <code>worksheet data</code> diisi, pasang rumus keping otomatis &amp; generate <code>ANALISA</code>, <code>cmc</code> (format asli 10 blok), <code>Hal 1</code>, <code>Hal 2</code> + bukukan ke n8n.</p>
           </div>
           <span id="step3Done" class="done-chip hidden">Ada</span>
         </div>
 
         <div class="grid-2">
           <div>
-            <label class="field-label" for="genEnvSelect">Lokasi Kalibrasi</label>
+            <label class="field-label" for="genEnvSelect">Alat Lingkungan</label>
             <select id="genEnvSelect" class="select">
-              <option value="INLAB">INLAB</option>
-              <option value="ONSITE">ONSITE</option>
+              <option value="INLAB">INLAB (TH2023-01)</option>
+              <option value="ONSITE">ONSITE (TH2023-05)</option>
             </select>
           </div>
           <div class="align-end">
@@ -153,7 +135,7 @@
         </div>
 
         <button id="btnGenerateCert" class="btn btn-emerald btn-full">
-          &#x26A1; Generate Analisa &amp; Sertifikat + Bukukan
+          &#x26A1; Generate Analisa, CMC &amp; Sertifikat
         </button>
 
         <div id="genSummaryBox" class="summary-box hidden"></div>

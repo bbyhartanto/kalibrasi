@@ -44,11 +44,8 @@ const el = {
   wsOverwrite: document.getElementById('wsOverwrite'),
   btnCreateWorksheet: document.getElementById('btnCreateWorksheet'),
 
-  refYearSelect: document.getElementById('refYearSelect'),
-  refEnvSelect: document.getElementById('refEnvSelect'),
   standardChecklist: document.getElementById('standardChecklist'),
-  refIncludeDrift: document.getElementById('refIncludeDrift'),
-  refIncludeEnv: document.getElementById('refIncludeEnv'),
+  refOverwrite: document.getElementById('refOverwrite'),
   btnCreateReference: document.getElementById('btnCreateReference'),
 
   genEnvSelect: document.getElementById('genEnvSelect'),
@@ -126,10 +123,12 @@ function renderTabPills(status) {
   el.tabPills.replaceChildren();
   if (!status) return;
   const items = [
+    ['STD 2023', status.hasStd2023],
+    ['STD 2025', status.hasStd2025],
     ['worksheet data', status.hasWorksheetData],
-    ['Reference Data', status.hasReferenceData],
     ['ANALISA', status.hasAnalisa],
-    ['CMC Summary', status.hasCmc],
+    ['koreksi suhu ruang', status.hasKoreksiRuang],
+    ['cmc', status.hasCmc],
     ['Hal 1', status.hasHal1],
     ['Hal 2', status.hasHal2],
   ];
@@ -141,8 +140,8 @@ function renderTabPills(status) {
   }
 
   el.step1Done.classList.toggle('hidden', !status.hasWorksheetData);
-  el.step2Done.classList.toggle('hidden', !status.hasReferenceData);
-  el.step3Done.classList.toggle('hidden', !(status.hasAnalisa && status.hasHal1 && status.hasHal2));
+  el.step2Done.classList.toggle('hidden', !(status.hasStd2025 && status.hasStd2023 && status.hasKoreksiRuang));
+  el.step3Done.classList.toggle('hidden', !(status.hasAnalisa && status.hasCmc && status.hasHal1 && status.hasHal2));
 }
 
 function renderTemplates(templates) {
@@ -159,57 +158,32 @@ function renderTemplates(templates) {
   }
 }
 
-function renderStandardChecklist(year) {
-  const standards = state.inspectData?.referenceCatalog?.standards || [];
-  const filtered = standards.filter((s) => Number(s.tahun_sertifikat) === Number(year));
+function renderReferenceCatalog(catalog) {
+  const standards = (catalog?.standards || []).filter((s) => s.is_active);
   el.standardChecklist.replaceChildren();
 
-  if (filtered.length === 0) {
+  if (standards.length === 0) {
     const p = document.createElement('div');
     p.className = 'muted';
-    p.textContent = 'Tidak ada standar untuk tahun ini.';
+    p.textContent = 'Tidak ada standar aktif di Master Reference.';
     el.standardChecklist.appendChild(p);
     return;
   }
 
-  for (const std of filtered) {
-    const label = document.createElement('label');
-    label.className = 'check-row';
-
-    const cb = document.createElement('input');
-    cb.type = 'checkbox';
-    cb.value = std.no_inv;
-    cb.checked = std.no_inv === 'SM 001';
-
+  for (const std of standards) {
+    const row = document.createElement('div');
+    row.className = 'check-row';
     const wrap = document.createElement('span');
     const title = document.createElement('strong');
-    title.textContent = `${std.no_inv} (${std.type_class})`;
+    title.textContent = `${std.no_inv} (${std.type_class} · ${std.tahun_sertifikat})`;
     const sub = document.createElement('span');
     sub.className = 'check-sub';
     sub.textContent = `${std.nama_standar} · ${std.kapasitas}`;
-
     wrap.appendChild(title);
     wrap.appendChild(sub);
-    label.appendChild(cb);
-    label.appendChild(wrap);
-    el.standardChecklist.appendChild(label);
+    row.appendChild(wrap);
+    el.standardChecklist.appendChild(row);
   }
-}
-
-function renderReferenceCatalog(catalog) {
-  const years = catalog?.years || [2025];
-  const prevYear = el.refYearSelect.value;
-  el.refYearSelect.replaceChildren();
-  for (const y of years) {
-    const opt = document.createElement('option');
-    opt.value = String(y);
-    opt.textContent = `STD Sertifikat ${y}`;
-    el.refYearSelect.appendChild(opt);
-  }
-  if (prevYear && years.map(String).includes(prevYear)) {
-    el.refYearSelect.value = prevYear;
-  }
-  renderStandardChecklist(Number(el.refYearSelect.value || years[0]));
 }
 
 function renderGenSummary(res) {
@@ -347,27 +321,16 @@ async function handleCreateWorksheet() {
 
 async function handleCreateReference() {
   if (!state.spreadsheetId || state.busy) return;
-  const checkedInvs = [...el.standardChecklist.querySelectorAll('input[type="checkbox"]:checked')].map((c) => c.value);
-  if (checkedInvs.length === 0) {
-    showDiagnostic('warn', 'Pilih minimal 1 standar massa terlebih dahulu.');
-    return;
-  }
-
-  setBusy(true, el.btnCreateReference, 'Menarik Master Reference...');
+  setBusy(true, el.btnCreateReference, 'Membuat STD 2023/2025 & koreksi ruang...');
   hideDiagnostic();
   try {
     const res = await createReference({
       spreadsheetId: state.spreadsheetId,
-      year: Number(el.refYearSelect.value || 2025),
-      standardInvs: checkedInvs,
-      includeDriftYear: el.refIncludeDrift.checked,
-      includeEnv: el.refIncludeEnv.checked,
-      envLocation: el.refEnvSelect.value || 'INLAB',
-      overwrite: true,
+      overwrite: el.refOverwrite.checked,
     });
     if (!res.ok) {
-      showDiagnostic('warn', res.message || 'Gagal membuat tab Reference Data.');
-      addLog(res.message || 'Gagal membuat Reference Data.', 'err');
+      showDiagnostic('warn', res.message || 'Gagal membuat tab referensi.');
+      addLog(res.message || 'Gagal membuat tab referensi.', 'err');
     } else {
       addLog(res.message, 'ok');
       await detectAndInspect();
@@ -423,9 +386,6 @@ el.btnResetSettings.addEventListener('click', async () => {
   await setApiBase(DEFAULT_API_BASE);
   el.apiBaseInput.value = DEFAULT_API_BASE;
   addLog('Webhook Base URL dikembalikan ke default.', 'info');
-});
-el.refYearSelect.addEventListener('change', () => {
-  renderStandardChecklist(Number(el.refYearSelect.value));
 });
 el.btnCreateWorksheet.addEventListener('click', handleCreateWorksheet);
 el.btnCreateReference.addEventListener('click', handleCreateReference);

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Kalibrasi Sheet Builder",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "One-click Google Sheets calibration builder (Worksheet Data, Reference Data, Analisa, CMC & Sertifikat) powered by n8n.",
   "permissions": [
     "sidePanel",

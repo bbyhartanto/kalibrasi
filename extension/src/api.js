@@ -48,24 +48,8 @@ export function createWorksheet({ spreadsheetId, templateId, overwrite }) {
   return postEndpoint('worksheet', { spreadsheetId, templateId, overwrite });
 }
 
-export function createReference({
-  spreadsheetId,
-  year,
-  standardInvs,
-  includeDriftYear,
-  includeEnv,
-  envLocation,
-  overwrite,
-}) {
-  return postEndpoint('reference', {
-    spreadsheetId,
-    year,
-    standardInvs,
-    includeDriftYear,
-    includeEnv,
-    envLocation,
-    overwrite,
-  });
+export function createReference({ spreadsheetId, overwrite = true }) {
+  return postEndpoint('reference', { spreadsheetId, overwrite });
 }
 
 export function generateCertificate({ spreadsheetId, envLocation, overwrite }) {

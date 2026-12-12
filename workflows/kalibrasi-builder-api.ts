@@ -181,6 +181,10 @@ const envInstruments = envRows.map((r) => ({
   u_tekanan_hpa: r.u_tekanan_hpa ?? null,
 }));
 
+const hasStd2023 = lowerTitles.includes('std sertifikat 2023');
+const hasStd2025 = lowerTitles.includes('std sertifikat 2025');
+const hasKoreksiRuang = lowerTitles.includes('koreksi suhu ruang');
+
 return [{
   json: {
     ok: true,
@@ -190,9 +194,12 @@ return [{
     sheets,
     status: {
       hasWorksheetData: lowerTitles.includes('worksheet data'),
-      hasReferenceData: lowerTitles.some((t) => t.startsWith('reference data') || t.startsWith('std sertifikat')),
+      hasStd2023,
+      hasStd2025,
+      hasKoreksiRuang,
+      hasReferenceData: hasStd2025 && hasStd2023 && hasKoreksiRuang,
       hasAnalisa: lowerTitles.includes('analisa'),
-      hasCmc: lowerTitles.includes('cmc summary') || lowerTitles.includes('cmc'),
+      hasCmc: lowerTitles.includes('cmc'),
       hasHal1: lowerTitles.includes('hal 1'),
       hasHal2: lowerTitles.includes('hal 2'),
     },
@@ -494,13 +501,13 @@ const clearWorksheetInputCells = node({
     credentials: googleCred,
     parameters: {
       method: 'POST',
-      url: expr('https://sheets.googleapis.com/v4/spreadsheets/{{ $("Prepare WS Rename & Clear").item.json.spreadsheetId }}/values:batchClear'),
+      url: expr('https://sheets.googleapis.com/v4/spreadsheets/{{ $("Prepare WS Rename & Clear").first().json.spreadsheetId }}/values:batchClear'),
       authentication: 'predefinedCredentialType',
       nodeCredentialType: 'googleApi',
       sendBody: true,
       contentType: 'json',
       specifyBody: 'json',
-      jsonBody: expr('{{ JSON.stringify($("Prepare WS Rename & Clear").item.json.clearBody) }}'),
+      jsonBody: expr('{{ JSON.stringify($("Prepare WS Rename & Clear").first().json.clearBody) }}'),
     },
   },
   output: [{ spreadsheetId: 'test', clearedRanges: [] }],
@@ -559,7 +566,7 @@ const webhookCreateRef = trigger({
       options: { allowedOrigins: '*' },
     },
   },
-  output: [{ body: { spreadsheetId: 'test', year: 2025, standardInvs: ['SM 001'], includeDriftYear: true, includeEnv: true, envLocation: 'INLAB', overwrite: true } }],
+  output: [{ body: { spreadsheetId: 'test', overwrite: true } }],
 });
 
 const fetchTargetMetaRef = node({
@@ -621,7 +628,7 @@ const readMasterTitikRef = node({
       options: { outputFormatting: { values: { general: 'UNFORMATTED_VALUE', date: 'FORMATTED_STRING' } } },
     },
   },
-  output: [{ no_inv: 'SM 001', tahun_sertifikat: 2025, label_keping: '10', nominal_g: 10, koreksi_g: -0.0000352, u95_mg: 0.0083 }],
+  output: [{ no_inv: 'SM 001', tahun_sertifikat: 2025, label_keping: '10', nominal_g: 10, konvensional_g: 9.9999648, u95_mg: 0.0083 }],
 });
 
 const readMasterEnvRef = node({
@@ -640,26 +647,7 @@ const readMasterEnvRef = node({
       options: { outputFormatting: { values: { general: 'UNFORMATTED_VALUE', date: 'FORMATTED_STRING' } } },
     },
   },
-  output: [{ instrument_sn: 'TH2023-01', jenis_alat: 'Thermo Hygrometer', lokasi_penggunaan: 'INLAB' }],
-});
-
-const readMasterEnvCorrRef = node({
-  type: 'n8n-nodes-base.googleSheets',
-  version: 4.7,
-  config: {
-    name: 'Read Ref Alat Koreksi (Ref)',
-    executeOnce: true,
-    credentials: googleCred,
-    parameters: {
-      authentication: 'serviceAccount',
-      resource: 'sheet',
-      operation: 'read',
-      documentId: masterDocRl,
-      sheetName: { __rl: true, mode: 'list', value: '880819222', cachedResultName: 'ref_alat_lingkungan_koreksi' },
-      options: { outputFormatting: { values: { general: 'UNFORMATTED_VALUE', date: 'FORMATTED_STRING' } } },
-    },
-  },
-  output: [{ instrument_sn: 'TH2023-01', parameter: 'suhu_c', nilai_nominal: 20, koreksi: -0.2 }],
+  output: [{ instrument_sn: 'TH2023-01', jenis_alat: 'Thermo Hygrometer', lokasi_penggunaan: 'INLAB', u_suhu_c: 1.03, u_rh_pct: 2.7 }],
 });
 
 const buildRefSheetPlan = node({
@@ -673,12 +661,6 @@ const buildRefSheetPlan = node({
       jsCode: `const req = $('POST Create Reference').first().json;
 const body = req.body || req || {};
 const spreadsheetId = String(body.spreadsheetId || '').trim();
-const year = Number(body.year || 2025);
-const standardInvsRaw = Array.isArray(body.standardInvs) && body.standardInvs.length > 0 ? body.standardInvs : ['SM 001'];
-const standardInvs = standardInvsRaw.map((s) => String(s).trim());
-const includeDriftYear = body.includeDriftYear !== false;
-const includeEnv = body.includeEnv !== false;
-const envLocation = String(body.envLocation || 'INLAB').toUpperCase();
 const overwrite = body.overwrite !== false;
 
 const metaRes = $('Fetch Target Meta (Ref)').first().json;
@@ -699,25 +681,28 @@ if (statusCode !== 200) {
   }];
 }
 
-const tabName = 'Reference Data ' + year;
-const sheets = (metaRes.body?.sheets || []).map((s) => s.properties);
-const existingTab = sheets.find((s) => String(s.title || '').trim().toLowerCase() === tabName.toLowerCase());
-
-if (existingTab && !overwrite) {
-  return [{
-    json: {
-      canProceed: false,
-      ok: false,
-      code: 'TAB_EXISTS',
-      message: 'Tab "' + tabName + '" sudah ada. Aktifkan opsi timpa untuk memperbarui.',
-    },
-  }];
+const existingSheets = (metaRes.body?.sheets || []).map((s) => s.properties);
+const managedNames = ['std sertifikat 2023', 'std sertifikat 2025', 'koreksi suhu ruang'];
+const deleteIds = [];
+for (const s of existingSheets) {
+  if (managedNames.includes(String(s.title || '').trim().toLowerCase())) {
+    if (!overwrite) {
+      return [{
+        json: {
+          canProceed: false,
+          ok: false,
+          code: 'TAB_EXISTS',
+          message: 'Tab "' + s.title + '" sudah ada. Aktifkan opsi timpa untuk memperbarui.',
+        },
+      }];
+    }
+    deleteIds.push(s.sheetId);
+  }
 }
 
 const stdMassa = $('Read Ref Standar Massa (Ref)').all().map((i) => i.json);
 const stdTitik = $('Read Ref Standar Titik (Ref)').all().map((i) => i.json);
 const envAlat = $('Read Ref Alat Lingkungan (Ref)').all().map((i) => i.json);
-const envCorr = $('Read Ref Alat Koreksi (Ref)').all().map((i) => i.json);
 
 const str = (v) => (v === undefined || v === null ? '' : String(v).trim());
 const num = (v) => {
@@ -725,151 +710,107 @@ const num = (v) => {
   return Number.isFinite(n) ? n : 0;
 };
 
-const allYears = [...new Set(stdTitik.map((t) => Number(t.tahun_sertifikat)).filter(Boolean))].sort((a, b) => b - a);
-const prevYear = allYears.find((y) => y < year) || null;
+const findTitik = (inv, yr, lbl) =>
+  stdTitik.find((t) => str(t.no_inv) === inv && Number(t.tahun_sertifikat) === yr && str(t.label_keping) === lbl);
 
-const selectedStds = stdMassa.filter(
-  (s) => standardInvs.includes(str(s.no_inv)) && Number(s.tahun_sertifikat) === year
-);
-const selectedTitik = stdTitik.filter(
-  (t) => standardInvs.includes(str(t.no_inv)) && Number(t.tahun_sertifikat) === year
-);
+const findStd = (inv, yr) =>
+  stdMassa.find((s) => str(s.no_inv) === inv && Number(s.tahun_sertifikat) === yr);
 
-const prevMap = {};
-if (includeDriftYear && prevYear) {
-  for (const t of stdTitik) {
-    if (standardInvs.includes(str(t.no_inv)) && Number(t.tahun_sertifikat) === prevYear) {
-      prevMap[str(t.no_inv) + '__' + str(t.label_keping)] = t;
-    }
-  }
+const syncData = [];
+
+const sm1_25_labels = ['10', '20', '*20', '50', '100', '200', '*200', '500'];
+const sm1_25_konv = [];
+const sm1_25_u95 = [];
+for (const lbl of sm1_25_labels) {
+  const t = findTitik('SM 001', 2025, lbl);
+  sm1_25_konv.push([t ? num(t.konvensional_g) : '']);
+  sm1_25_u95.push([t ? num(t.u95_mg) : '']);
+}
+syncData.push({ range: "'STD Sertifikat 2025'!G13:G20", values: sm1_25_konv });
+syncData.push({ range: "'STD Sertifikat 2025'!P13:P20", values: sm1_25_u95 });
+
+const sm1_25_meta = findStd('SM 001', 2025);
+if (sm1_25_meta) {
+  syncData.push({
+    range: "'STD Sertifikat 2025'!I3:I10",
+    values: [
+      [str(sm1_25_meta.nama_standar)],
+      [str(sm1_25_meta.merk)],
+      [str(sm1_25_meta.type_class)],
+      [str(sm1_25_meta.serial_no)],
+      [str(sm1_25_meta.no_inv)],
+      [str(sm1_25_meta.kapasitas)],
+      [str(sm1_25_meta.tanggal_kalibrasi)],
+      [str(sm1_25_meta.tertelusur)],
+    ],
+  });
 }
 
-const rows = [];
-const sectionHeaderRows = [];
-const tableHeaderRows = [];
-
-rows.push(['MASTER REFERENCE KALIBRASI — STANDAR MASSA (' + year + ')', '', '', '', '', '', '', '', '', '']);
-rows.push(['Sumber Live: Master Reference Kalibrasi', '', 'Standar Dipilih: ' + standardInvs.join(', '), '', '', 'Lokasi Env: ' + envLocation, '', 'Disinkronkan: ' + new Date().toISOString(), '', '']);
-rows.push([]);
-
-sectionHeaderRows.push(rows.length);
-rows.push(['1. IDENTITAS STANDAR MASSA AKTIF (' + year + ')']);
-tableHeaderRows.push(rows.length);
-rows.push(['No. Inv', 'Tahun', 'Nama Standar', 'Merk', 'Type / Class', 'Serial No', 'Kapasitas', 'Tanggal Kalibrasi', 'Tertelusur', 'Aktif']);
-for (const s of selectedStds) {
-  rows.push([
-    str(s.no_inv),
-    Number(s.tahun_sertifikat),
-    str(s.nama_standar),
-    str(s.merk),
-    str(s.type_class),
-    str(s.serial_no),
-    str(s.kapasitas),
-    str(s.tanggal_kalibrasi),
-    str(s.tertelusur),
-    s.is_active === true || str(s.is_active).toUpperCase() === 'TRUE' ? 'TRUE' : 'FALSE',
-  ]);
+const sm2_25_labels = ['1000', '2000', '*2000', '5000'];
+const sm2_25_konv = [];
+const sm2_25_u95 = [];
+for (const lbl of sm2_25_labels) {
+  const t = findTitik('SM 002', 2025, lbl);
+  sm2_25_konv.push([t ? num(t.konvensional_g) : '']);
+  sm2_25_u95.push([t ? num(t.u95_mg) : '']);
 }
-rows.push([]);
+syncData.push({ range: "'STD Sertifikat 2025'!Z13:Z16", values: sm2_25_konv });
+syncData.push({ range: "'STD Sertifikat 2025'!AM13:AM16", values: sm2_25_u95 });
 
-sectionHeaderRows.push(rows.length);
-const driftLabel = includeDriftYear && prevYear ? ' & Drift vs ' + prevYear : '';
-rows.push(['2. DATA KEPING & KOREKSI STANDAR (' + year + driftLabel + ')']);
-tableHeaderRows.push(rows.length);
-rows.push(['No. Inv', 'Label Keping', 'Nominal (g)', 'Satuan Asli', 'Konvensional (g)', 'Koreksi ' + year + ' (g)', 'U95% ' + year + ' (mg)', prevYear ? 'U95% ' + prevYear + ' (mg)' : 'U95% Prev (mg)', 'Drift (mg)']);
-for (const t of selectedTitik) {
-  const key = str(t.no_inv) + '__' + str(t.label_keping);
-  const prev = prevMap[key];
-  const uCurr = num(t.u95_mg);
-  const uPrev = prev ? num(prev.u95_mg) : '';
-  const drift = prev ? Math.round((Math.abs(uCurr - num(prev.u95_mg)) / 2) * 1e8) / 1e8 : '';
-  rows.push([
-    str(t.no_inv),
-    str(t.label_keping),
-    num(t.nominal_g),
-    str(t.satuan_asli),
-    num(t.konvensional_g),
-    num(t.koreksi_g),
-    uCurr,
-    uPrev,
-    drift,
-  ]);
+const sm1_23_labels = ['1', '2', '*2', '5', '10', '20', '*20', '50', '100', '200', '*200', '500'];
+const sm1_23_konv = [];
+const sm1_23_u95 = [];
+for (const lbl of sm1_23_labels) {
+  const t = findTitik('SM 001', 2023, lbl);
+  sm1_23_konv.push([t ? num(t.konvensional_g) : '']);
+  sm1_23_u95.push([t ? num(t.u95_mg) : '']);
 }
+syncData.push({ range: "'STD Sertifikat 2023'!G13:G24", values: sm1_23_konv });
+syncData.push({ range: "'STD Sertifikat 2023'!P13:P24", values: sm1_23_u95 });
 
-if (includeEnv) {
-  rows.push([]);
-  sectionHeaderRows.push(rows.length);
-  rows.push(['3. ALAT LINGKUNGAN (' + envLocation + ' + BAROMETER)']);
-  tableHeaderRows.push(rows.length);
-  rows.push(['Instrument SN', 'Jenis Alat', 'Merk', 'Tipe', 'Lokasi', 'U Suhu (°C)', 'U RH (%RH)', 'U Tekanan (hPa)']);
-  const selectedEnv = envAlat.filter(
-    (a) => str(a.lokasi_penggunaan).toUpperCase() === envLocation || str(a.jenis_alat).toLowerCase().includes('barometer')
-  );
-  const selectedEnvSns = new Set(selectedEnv.map((a) => str(a.instrument_sn)));
-  for (const a of selectedEnv) {
-    rows.push([
-      str(a.instrument_sn),
-      str(a.jenis_alat),
-      str(a.merk),
-      str(a.tipe),
-      str(a.lokasi_penggunaan),
-      a.u_suhu_c ?? '',
-      a.u_rh_pct ?? '',
-      a.u_tekanan_hpa ?? '',
-    ]);
-  }
-  rows.push([]);
-  sectionHeaderRows.push(rows.length);
-  rows.push(['4. TABEL KOREKSI ALAT LINGKUNGAN']);
-  tableHeaderRows.push(rows.length);
-  rows.push(['Instrument SN', 'Parameter', 'Nominal', 'Aktual', 'Koreksi', 'Satuan']);
-  for (const c of envCorr) {
-    if (!selectedEnvSns.has(str(c.instrument_sn))) continue;
-    rows.push([
-      str(c.instrument_sn),
-      str(c.parameter),
-      num(c.nilai_nominal),
-      num(c.nilai_aktual),
-      num(c.koreksi),
-      str(c.satuan),
-    ]);
-  }
+const w27Formulas = [];
+const y23Formulas = [];
+for (let i = 0; i < 10; i++) {
+  w27Formulas.push(["='worksheet data'!B" + (37 + i)]);
+  y23Formulas.push(["='STD Sertifikat 2025'!W" + (27 + i)]);
 }
+syncData.push({ range: "'STD Sertifikat 2025'!W27:W36", values: w27Formulas });
+syncData.push({ range: "'STD Sertifikat 2023'!Y23:Y32", values: y23Formulas });
 
-const createRequests = [];
-if (existingTab) {
-  createRequests.push({ deleteSheet: { sheetId: existingTab.sheetId } });
+const thInlab = envAlat.find((a) => str(a.instrument_sn) === 'TH2023-01');
+const baro = envAlat.find((a) => str(a.jenis_alat).toLowerCase().includes('barometer'));
+const thOn1 = envAlat.find((a) => str(a.instrument_sn) === 'TH2023-05');
+const thOn2 = envAlat.find((a) => str(a.instrument_sn) === 'TH2023-04');
+if (thInlab) {
+  syncData.push({ range: "'koreksi suhu ruang'!C26", values: [[num(thInlab.u_suhu_c)]] });
+  syncData.push({ range: "'koreksi suhu ruang'!F26", values: [[num(thInlab.u_rh_pct)]] });
 }
-createRequests.push({
-  addSheet: {
-    properties: {
-      title: tabName,
-      tabColorStyle: { rgbColor: { red: 0.05, green: 0.58, blue: 0.53 } },
-      gridProperties: { rowCount: Math.max(60, rows.length + 10), columnCount: 12 },
-    },
-  },
-});
+if (baro) {
+  syncData.push({ range: "'koreksi suhu ruang'!I25", values: [[num(baro.u_tekanan_hpa)]] });
+}
+if (thOn1) {
+  syncData.push({ range: "'koreksi suhu ruang'!C51", values: [[num(thOn1.u_suhu_c)]] });
+  syncData.push({ range: "'koreksi suhu ruang'!F51", values: [[num(thOn1.u_rh_pct)]] });
+}
+if (thOn2) {
+  syncData.push({ range: "'koreksi suhu ruang'!C76", values: [[num(thOn2.u_suhu_c)]] });
+  syncData.push({ range: "'koreksi suhu ruang'!F76", values: [[num(thOn2.u_rh_pct)]] });
+}
 
 return [{
   json: {
     canProceed: true,
     spreadsheetId,
-    tabName,
-    year,
-    prevYear,
-    standardInvs,
-    envLocation,
-    piecesCount: selectedTitik.length,
-    standardsCount: selectedStds.length,
-    createBody: { requests: createRequests },
-    rows,
-    sectionHeaderRows,
-    tableHeaderRows,
+    deleteIds,
+    syncBody: {
+      valueInputOption: 'USER_ENTERED',
+      data: syncData,
+    },
   },
 }];`,
     },
   },
-  output: [{ canProceed: true, spreadsheetId: 'test', tabName: 'Reference Data 2025', createBody: {}, rows: [] }],
+  output: [{ canProceed: true, spreadsheetId: 'test', deleteIds: [], syncBody: {} }],
 });
 
 const ifRefReady = ifElse({
@@ -906,11 +847,133 @@ const respondRefError = node({
   output: [{ ok: false, message: 'Error' }],
 });
 
-const createRefTab = node({
+const copyStd2023 = node({
   type: 'n8n-nodes-base.httpRequest',
   version: 4.5,
   config: {
-    name: 'Create Reference Sheet Tab',
+    name: 'Copy STD Sertifikat 2023',
+    credentials: googleCred,
+    parameters: {
+      method: 'POST',
+      url: 'https://sheets.googleapis.com/v4/spreadsheets/17p8zmdnpPf9L5ybTIl04md0YHdjekQ4uwvlpep3_P0s/sheets/1351073284:copyTo',
+      authentication: 'predefinedCredentialType',
+      nodeCredentialType: 'googleApi',
+      sendBody: true,
+      contentType: 'json',
+      specifyBody: 'json',
+      jsonBody: expr('{{ JSON.stringify({ destinationSpreadsheetId: $("Build Reference Tab Plan").first().json.spreadsheetId }) }}'),
+    },
+  },
+  output: [{ sheetId: 301 }],
+});
+
+const copyStd2025 = node({
+  type: 'n8n-nodes-base.httpRequest',
+  version: 4.5,
+  config: {
+    name: 'Copy STD Sertifikat 2025',
+    credentials: googleCred,
+    parameters: {
+      method: 'POST',
+      url: 'https://sheets.googleapis.com/v4/spreadsheets/17p8zmdnpPf9L5ybTIl04md0YHdjekQ4uwvlpep3_P0s/sheets/45280003:copyTo',
+      authentication: 'predefinedCredentialType',
+      nodeCredentialType: 'googleApi',
+      sendBody: true,
+      contentType: 'json',
+      specifyBody: 'json',
+      jsonBody: expr('{{ JSON.stringify({ destinationSpreadsheetId: $("Build Reference Tab Plan").first().json.spreadsheetId }) }}'),
+    },
+  },
+  output: [{ sheetId: 302 }],
+});
+
+const copyKoreksiRuang = node({
+  type: 'n8n-nodes-base.httpRequest',
+  version: 4.5,
+  config: {
+    name: 'Copy koreksi suhu ruang',
+    credentials: googleCred,
+    parameters: {
+      method: 'POST',
+      url: 'https://sheets.googleapis.com/v4/spreadsheets/17p8zmdnpPf9L5ybTIl04md0YHdjekQ4uwvlpep3_P0s/sheets/1105172461:copyTo',
+      authentication: 'predefinedCredentialType',
+      nodeCredentialType: 'googleApi',
+      sendBody: true,
+      contentType: 'json',
+      specifyBody: 'json',
+      jsonBody: expr('{{ JSON.stringify({ destinationSpreadsheetId: $("Build Reference Tab Plan").first().json.spreadsheetId }) }}'),
+    },
+  },
+  output: [{ sheetId: 303 }],
+});
+
+const prepareRefRenameBatch = node({
+  type: 'n8n-nodes-base.code',
+  version: 2,
+  config: {
+    name: 'Prepare Ref Rename Batch',
+    parameters: {
+      mode: 'runOnceForAllItems',
+      language: 'javaScript',
+      jsCode: `const plan = $('Build Reference Tab Plan').first().json;
+const id23 = $('Copy STD Sertifikat 2023').first().json.sheetId;
+const id25 = $('Copy STD Sertifikat 2025').first().json.sheetId;
+const idEnv = $('Copy koreksi suhu ruang').first().json.sheetId;
+
+const requests = [];
+for (const delId of plan.deleteIds || []) {
+  requests.push({ deleteSheet: { sheetId: delId } });
+}
+requests.push({
+  updateSheetProperties: {
+    properties: {
+      sheetId: id23,
+      title: 'STD Sertifikat 2023',
+      index: 0,
+      tabColorStyle: { rgbColor: { red: 0.45, green: 0.55, blue: 0.65 } },
+    },
+    fields: 'title,index,tabColorStyle',
+  },
+});
+requests.push({
+  updateSheetProperties: {
+    properties: {
+      sheetId: id25,
+      title: 'STD Sertifikat 2025',
+      index: 1,
+      tabColorStyle: { rgbColor: { red: 0.05, green: 0.58, blue: 0.53 } },
+    },
+    fields: 'title,index,tabColorStyle',
+  },
+});
+requests.push({
+  updateSheetProperties: {
+    properties: {
+      sheetId: idEnv,
+      title: 'koreksi suhu ruang',
+      tabColorStyle: { rgbColor: { red: 0.02, green: 0.62, blue: 0.78 } },
+    },
+    fields: 'title,tabColorStyle',
+  },
+});
+
+return [{
+  json: {
+    spreadsheetId: plan.spreadsheetId,
+    renameBody: { requests },
+    syncBody: plan.syncBody,
+  },
+}];`,
+    },
+  },
+  output: [{ spreadsheetId: 'test', renameBody: {}, syncBody: {} }],
+});
+
+const renameRefTabs = node({
+  type: 'n8n-nodes-base.httpRequest',
+  version: 4.5,
+  config: {
+    name: 'Rename Reference Tabs',
     credentials: googleCred,
     parameters: {
       method: 'POST',
@@ -920,156 +983,30 @@ const createRefTab = node({
       sendBody: true,
       contentType: 'json',
       specifyBody: 'json',
-      jsonBody: expr('{{ JSON.stringify($json.createBody) }}'),
-    },
-  },
-  output: [{ spreadsheetId: 'test', replies: [{ addSheet: { properties: { sheetId: 99999 } } }] }],
-});
-
-const buildRefValuesAndStyles = node({
-  type: 'n8n-nodes-base.code',
-  version: 2,
-  config: {
-    name: 'Prepare Ref Values & Styles',
-    parameters: {
-      mode: 'runOnceForAllItems',
-      language: 'javaScript',
-      jsCode: `const plan = $('Build Reference Tab Plan').first().json;
-const createRes = $input.first().json;
-const addReply = (createRes.replies || []).find((r) => r && r.addSheet);
-const newSheetId = addReply?.addSheet?.properties?.sheetId;
-
-const valuesBody = {
-  valueInputOption: 'USER_ENTERED',
-  data: [
-    {
-      range: "'" + plan.tabName + "'!A1",
-      values: plan.rows,
-    },
-  ],
-};
-
-const styleRequests = [
-  {
-    repeatCell: {
-      range: { sheetId: newSheetId, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: 10 },
-      cell: {
-        userEnteredFormat: {
-          backgroundColor: { red: 0.06, green: 0.15, blue: 0.30 },
-          textFormat: { foregroundColor: { red: 1, green: 1, blue: 1 }, bold: true, fontSize: 12 },
-          verticalAlignment: 'MIDDLE',
-        },
-      },
-      fields: 'userEnteredFormat(backgroundColor,textFormat,verticalAlignment)',
-    },
-  },
-  {
-    repeatCell: {
-      range: { sheetId: newSheetId, startRowIndex: 1, endRowIndex: 2, startColumnIndex: 0, endColumnIndex: 10 },
-      cell: {
-        userEnteredFormat: {
-          backgroundColor: { red: 0.93, green: 0.96, blue: 0.99 },
-          textFormat: { italic: true, fontSize: 9, foregroundColor: { red: 0.25, green: 0.33, blue: 0.45 } },
-        },
-      },
-      fields: 'userEnteredFormat(backgroundColor,textFormat)',
-    },
-  },
-];
-
-for (const rIdx of plan.sectionHeaderRows || []) {
-  styleRequests.push({
-    repeatCell: {
-      range: { sheetId: newSheetId, startRowIndex: rIdx, endRowIndex: rIdx + 1, startColumnIndex: 0, endColumnIndex: 10 },
-      cell: {
-        userEnteredFormat: {
-          backgroundColor: { red: 0.88, green: 0.95, blue: 0.94 },
-          textFormat: { bold: true, fontSize: 10, foregroundColor: { red: 0.05, green: 0.35, blue: 0.32 } },
-        },
-      },
-      fields: 'userEnteredFormat(backgroundColor,textFormat)',
-    },
-  });
-}
-
-for (const rIdx of plan.tableHeaderRows || []) {
-  styleRequests.push({
-    repeatCell: {
-      range: { sheetId: newSheetId, startRowIndex: rIdx, endRowIndex: rIdx + 1, startColumnIndex: 0, endColumnIndex: 10 },
-      cell: {
-        userEnteredFormat: {
-          backgroundColor: { red: 0.12, green: 0.24, blue: 0.40 },
-          textFormat: { bold: true, fontSize: 10, foregroundColor: { red: 1, green: 1, blue: 1 } },
-        },
-      },
-      fields: 'userEnteredFormat(backgroundColor,textFormat)',
-    },
-  });
-}
-
-styleRequests.push({
-  autoResizeDimensions: {
-    dimensions: { sheetId: newSheetId, dimension: 'COLUMNS', startIndex: 0, endIndex: 10 },
-  },
-});
-
-return [{
-  json: {
-    spreadsheetId: plan.spreadsheetId,
-    newSheetId,
-    tabName: plan.tabName,
-    year: plan.year,
-    prevYear: plan.prevYear,
-    standardInvs: plan.standardInvs,
-    standardsCount: plan.standardsCount,
-    piecesCount: plan.piecesCount,
-    valuesBody,
-    styleBody: { requests: styleRequests },
-  },
-}];`,
-    },
-  },
-  output: [{ spreadsheetId: 'test', newSheetId: 99999, tabName: 'Reference Data 2025', valuesBody: {}, styleBody: {} }],
-});
-
-const writeRefTabValues = node({
-  type: 'n8n-nodes-base.httpRequest',
-  version: 4.5,
-  config: {
-    name: 'Write Reference Data Values',
-    credentials: googleCred,
-    parameters: {
-      method: 'POST',
-      url: expr('https://sheets.googleapis.com/v4/spreadsheets/{{ $json.spreadsheetId }}/values:batchUpdate'),
-      authentication: 'predefinedCredentialType',
-      nodeCredentialType: 'googleApi',
-      sendBody: true,
-      contentType: 'json',
-      specifyBody: 'json',
-      jsonBody: expr('{{ JSON.stringify($json.valuesBody) }}'),
-    },
-  },
-  output: [{ spreadsheetId: 'test', totalUpdatedCells: 120 }],
-});
-
-const styleRefTab = node({
-  type: 'n8n-nodes-base.httpRequest',
-  version: 4.5,
-  config: {
-    name: 'Style Reference Sheet Tab',
-    credentials: googleCred,
-    parameters: {
-      method: 'POST',
-      url: expr('https://sheets.googleapis.com/v4/spreadsheets/{{ $("Prepare Ref Values & Styles").item.json.spreadsheetId }}:batchUpdate'),
-      authentication: 'predefinedCredentialType',
-      nodeCredentialType: 'googleApi',
-      sendBody: true,
-      contentType: 'json',
-      specifyBody: 'json',
-      jsonBody: expr('{{ JSON.stringify($("Prepare Ref Values & Styles").item.json.styleBody) }}'),
+      jsonBody: expr('{{ JSON.stringify($json.renameBody) }}'),
     },
   },
   output: [{ spreadsheetId: 'test', replies: [] }],
+});
+
+const syncRefValuesLive = node({
+  type: 'n8n-nodes-base.httpRequest',
+  version: 4.5,
+  config: {
+    name: 'Sync Live Master Reference Values',
+    credentials: googleCred,
+    parameters: {
+      method: 'POST',
+      url: expr('https://sheets.googleapis.com/v4/spreadsheets/{{ $("Prepare Ref Rename Batch").first().json.spreadsheetId }}/values:batchUpdate'),
+      authentication: 'predefinedCredentialType',
+      nodeCredentialType: 'googleApi',
+      sendBody: true,
+      contentType: 'json',
+      specifyBody: 'json',
+      jsonBody: expr('{{ JSON.stringify($("Prepare Ref Rename Batch").first().json.syncBody) }}'),
+    },
+  },
+  output: [{ spreadsheetId: 'test', totalUpdatedCells: 60 }],
 });
 
 const formatRefResponse = node({
@@ -1080,25 +1017,19 @@ const formatRefResponse = node({
     parameters: {
       mode: 'runOnceForAllItems',
       language: 'javaScript',
-      jsCode: `const prep = $('Prepare Ref Values & Styles').first().json;
+      jsCode: `const prep = $('Prepare Ref Rename Batch').first().json;
 return [{
   json: {
     ok: true,
     action: 'create_reference',
     spreadsheetId: prep.spreadsheetId,
-    sheetId: prep.newSheetId,
-    tabName: prep.tabName,
-    year: prep.year,
-    prevYear: prep.prevYear,
-    standardInvs: prep.standardInvs,
-    standardsCount: prep.standardsCount,
-    piecesCount: prep.piecesCount,
-    message: 'Tab "' + prep.tabName + '" berhasil dibuat dengan ' + prep.standardsCount + ' set standar (' + prep.piecesCount + ' keping) dari Master Reference Kalibrasi.',
+    createdTabs: ['STD Sertifikat 2023', 'STD Sertifikat 2025', 'koreksi suhu ruang'],
+    message: 'Tab "STD Sertifikat 2023", "STD Sertifikat 2025", dan "koreksi suhu ruang" berhasil dibuat (format asli + nilai tersinkron live dari Master Reference Kalibrasi).',
   },
 }];`,
     },
   },
-  output: [{ ok: true, tabName: 'Reference Data 2025', message: 'Success' }],
+  output: [{ ok: true, createdTabs: ['STD Sertifikat 2023', 'STD Sertifikat 2025', 'koreksi suhu ruang'] }],
 });
 
 const respondRefSuccess = node({
@@ -1241,7 +1172,7 @@ const computeMetrologyPlan = node({
   type: 'n8n-nodes-base.code',
   version: 2,
   config: {
-    name: 'Compute Metrology Plan',
+    name: 'Compute Metrology & Formula Plan',
     parameters: {
       mode: 'runOnceForAllItems',
       language: 'javaScript',
@@ -1258,9 +1189,20 @@ if (!spreadsheetId || statusCode !== 200) {
 }
 
 const existingSheets = (metaRes.body?.sheets || []).map((s) => s.properties);
-const hasWs = existingSheets.some((s) => String(s.title || '').trim().toLowerCase() === 'worksheet data');
-if (!hasWs) {
+const findSheet = (name) => existingSheets.find((s) => String(s.title || '').trim().toLowerCase() === name.toLowerCase());
+
+if (!findSheet('worksheet data')) {
   return [{ json: { canProceed: false, ok: false, code: 'NO_WORKSHEET', message: 'Tab "worksheet data" belum ditemukan. Jalankan Step 1 terlebih dahulu.' } }];
+}
+if (!findSheet('STD Sertifikat 2025') || !findSheet('STD Sertifikat 2023') || !findSheet('koreksi suhu ruang')) {
+  return [{
+    json: {
+      canProceed: false,
+      ok: false,
+      code: 'NO_REFERENCE',
+      message: 'Tab referensi ("STD Sertifikat 2023", "STD Sertifikat 2025", "koreksi suhu ruang") belum lengkap. Jalankan Step 2 terlebih dahulu agar seluruh rumus Google Sheets tersambung live.',
+    },
+  }];
 }
 
 const wsRows = $('Read Target Worksheet (Gen)').all().map((i) => i.json).filter((r) => r && r.row_number !== undefined);
@@ -1398,6 +1340,22 @@ const autoComposePieces = (targetG) => {
   return chosen;
 };
 
+const rowMap25_SM001 = { '10': 13, '20': 14, '*20': 15, '50': 16, '100': 17, '200': 18, '*200': 19, '500': 20 };
+const rowMap23_SM001 = { '1': 13, '2': 14, '*2': 15, '5': 16, '10': 17, '20': 18, '*20': 19, '50': 20, '100': 21, '200': 22, '*200': 23, '500': 24 };
+const rowMap25_SM002 = { '1000': 13, '2000': 14, '*2000': 15, '5000': 16 };
+const rowMap23_SM002 = { '1000': 13, '2000': 14, '*2000': 15, '5000': 16 };
+
+const buildPieceFormula = (parts, rowMap, colLetter, fallbackNum) => {
+  if (!parts.length) return fallbackNum;
+  const refs = [];
+  for (const p of parts) {
+    const r = rowMap[p];
+    if (!r) return fallbackNum;
+    refs.push(colLetter + r);
+  }
+  return '=' + refs.join('+');
+};
+
 const lookupCombo = (comboRaw, nominalG) => {
   const parts = hasVal(comboRaw)
     ? str(comboRaw).split('~').map((p) => p.trim()).filter(Boolean)
@@ -1416,12 +1374,22 @@ const lookupCombo = (comboRaw, nominalG) => {
       uPrev += num(tP.u95_mg);
     }
   }
+  const map25 = standarNoInv === 'SM 002' ? rowMap25_SM002 : rowMap25_SM001;
+  const map23 = standarNoInv === 'SM 002' ? rowMap23_SM002 : rowMap23_SM001;
+  const korCol25 = standarNoInv === 'SM 002' ? 'AE' : 'L';
+  const uCol25 = standarNoInv === 'SM 002' ? 'AM' : 'P';
+  const uCol23 = standarNoInv === 'SM 002' ? 'AI' : 'P';
+
   return {
+    parts,
     kombinasi_standar: parts.join(' ~ '),
     koreksi_standar_g: r8(koreksi),
     u_standar_2025_mg: r8(uLatest),
     u_standar_2023_mg: r8(uPrev),
     drift_mg: r8(Math.abs(uLatest - uPrev) / 2),
+    formulaKoreksi25: buildPieceFormula(parts, map25, korCol25, r8(koreksi)),
+    formulaU95_25: buildPieceFormula(parts, map25, uCol25, r8(uLatest)),
+    formulaU95_23: buildPieceFormula(parts, map23, uCol23, r8(uPrev)),
   };
 };
 
@@ -1512,13 +1480,30 @@ const veffAir = sumAir4 > 0 ? Math.pow(ucAir, 4) / sumAir4 : 1000;
 const uRhoU = tinv95(veffAir) * ucAir;
 
 const readingErrors = [];
-const cmcDetails = [];
-for (let row = readStart; row <= readEnd; row++) {
+const std25W = [];
+const std25AF = [];
+const std25AJ = [];
+const std23Y = [];
+const std23AH = [];
+
+for (let i = 0; i < 10; i++) {
+  const row = readStart + i;
   const wsRow = byRow[row];
-  if (!wsRow || !hasVal(wsRow.col_2) || !hasVal(wsRow.col_18)) continue;
+  std25W.push(["='worksheet data'!B" + row]);
+  std23Y.push(["='STD Sertifikat 2025'!W" + (27 + i)]);
+  if (!wsRow || !hasVal(wsRow.col_2) || !hasVal(wsRow.col_18)) {
+    std25AF.push(['']);
+    std25AJ.push(['']);
+    std23AH.push(['']);
+    continue;
+  }
   const nominalVal = num(wsRow.col_2);
   const nominalG = nominalVal * unitMultToG;
   const ref = lookupCombo(wsRow.col_9, nominalG);
+
+  std25AF.push([ref.formulaKoreksi25]);
+  std25AJ.push([ref.formulaU95_25]);
+  std23AH.push([ref.formulaU95_23]);
 
   const z1 = num(wsRow.col_12);
   const m1 = num(wsRow.col_18);
@@ -1563,22 +1548,6 @@ for (let row = readStart; row <= readEnd; row++) {
     diff_r1_z1: diffR1Z1,
     koreksi_alat_g: koreksiAlatG,
     pembacaan_terkoreksi_g: pembacaanTerkoreksiG,
-    u95_mg: u95Mg,
-  });
-
-  cmcDetails.push({
-    nominal_g: nominalG,
-    kombinasi_standar: ref.kombinasi_standar,
-    koreksi_standar_g: ref.koreksi_standar_g,
-    u1: r8(u1),
-    u2: r8(u2),
-    u3: r8(u3),
-    u4: r8(u4),
-    u5: r8(u5),
-    u6: r8(u6),
-    uc: r8(uc),
-    veff: r8(veff),
-    k: r8(kFactor),
     u95_mg: u95Mg,
   });
 }
@@ -1676,50 +1645,83 @@ const job = {
   synced_at: new Date().toISOString(),
 };
 
-const targetsToDelete = [];
-const managedNames = ['analisa', 'cmc summary', 'hal 1', 'hal 2'];
-for (const s of existingSheets) {
-  if (managedNames.includes(String(s.title || '').trim().toLowerCase())) {
-    if (!overwrite) {
-      return [{
-        json: {
-          canProceed: false,
-          ok: false,
-          code: 'TAB_EXISTS',
-          message: 'Tab "' + s.title + '" sudah ada. Aktifkan opsi timpa untuk generate ulang.',
-        },
-      }];
-    }
-    targetsToDelete.push(s.sheetId);
+const oldAnalisa = findSheet('ANALISA');
+const oldCmc = findSheet('cmc');
+const oldCmcSummary = findSheet('CMC Summary');
+const oldHal1 = findSheet('Hal 1');
+const oldHal2 = findSheet('Hal 2');
+for (const existing of [oldAnalisa, oldCmc, oldCmcSummary, oldHal1, oldHal2]) {
+  if (existing && !overwrite) {
+    return [{
+      json: {
+        canProceed: false,
+        ok: false,
+        code: 'TAB_EXISTS',
+        message: 'Tab "' + existing.title + '" sudah ada. Aktifkan opsi timpa untuk generate ulang.',
+      },
+    }];
   }
+}
+
+const stdFormulasBody = {
+  valueInputOption: 'USER_ENTERED',
+  data: [
+    { range: "'STD Sertifikat 2025'!W27:W36", values: std25W },
+    { range: "'STD Sertifikat 2025'!AF27:AF36", values: std25AF },
+    { range: "'STD Sertifikat 2025'!AJ27:AJ36", values: std25AJ },
+    { range: "'STD Sertifikat 2023'!Y23:Y32", values: std23Y },
+    { range: "'STD Sertifikat 2023'!AH23:AH32", values: std23AH },
+  ],
+};
+
+const postFormulaData = [
+  { range: "'Hal 2'!W46", values: [['=ANALISA!X36']] },
+];
+
+const bRows = [40, 95, 150, 205, 260, 315, 370, 425, 480, 535];
+for (let i = 0; i < bRows.length; i++) {
+  postFormulaData.push({
+    range: "'cmc'!B" + bRows[i],
+    values: [["='STD Sertifikat 2025'!AJ" + (27 + i) + '*3*1000']],
+  });
+}
+
+if (standarNoInv === 'SM 002') {
+  postFormulaData.push({ range: "'Hal 1'!I15", values: [["='STD Sertifikat 2025'!AB3"]] });
+  postFormulaData.push({ range: "'Hal 1'!I17", values: [["='STD Sertifikat 2025'!AB4"]] });
+  postFormulaData.push({ range: "'Hal 1'!I19", values: [['=CONCATENATE(\'STD Sertifikat 2025\'!AB5," / ",\'STD Sertifikat 2025\'!AB6)']] });
+} else if (standarNoInv === 'SM 004') {
+  postFormulaData.push({ range: "'Hal 1'!I15", values: [["='STD Sertifikat 2025'!AX17"]] });
+  postFormulaData.push({ range: "'Hal 1'!I17", values: [["='STD Sertifikat 2025'!AX18"]] });
+  postFormulaData.push({ range: "'Hal 1'!I19", values: [['=CONCATENATE(\'STD Sertifikat 2025\'!AX19," / ",\'STD Sertifikat 2025\'!AX20)']] });
+}
+
+if (envLocation === 'ONSITE') {
+  postFormulaData.push({ range: "'Hal 1'!J32", values: [["='koreksi suhu ruang'!D32"]] });
+  postFormulaData.push({ range: "'Hal 1'!K32", values: [["='koreksi suhu ruang'!F38"]] });
+  postFormulaData.push({ range: "'Hal 1'!Q32", values: [["='koreksi suhu ruang'!I32"]] });
+  postFormulaData.push({ range: "'Hal 1'!R32", values: [["='koreksi suhu ruang'!F39"]] });
+  postFormulaData.push({ range: "'cmc'!D23", values: [["='koreksi suhu ruang'!F51"]] });
+  postFormulaData.push({ range: "'cmc'!D24", values: [["='koreksi suhu ruang'!C51"]] });
 }
 
 return [{
   json: {
     canProceed: true,
     spreadsheetId,
-    templateSpreadsheetId: '17p8zmdnpPf9L5ybTIl04md0YHdjekQ4uwvlpep3_P0s',
-    targetsToDelete,
     envLocation,
-    activeStd: {
-      no_inv: standarNoInv,
-      nama_standar: str(activeStd.nama_standar),
-      merk: str(activeStd.merk),
-      type_class: str(activeStd.type_class),
-      serial_no: str(activeStd.serial_no),
-      tertelusur: str(activeStd.tertelusur),
+    oldIds: {
+      analisa: oldAnalisa ? oldAnalisa.sheetId : null,
+      cmc: oldCmc ? oldCmc.sheetId : null,
+      cmcSummary: oldCmcSummary ? oldCmcSummary.sheetId : null,
+      hal1: oldHal1 ? oldHal1.sheetId : null,
+      hal2: oldHal2 ? oldHal2.sheetId : null,
     },
-    envSummary: {
-      suhuRata2,
-      rhRata2,
-      uThermo,
-      uHygro,
-      uBaro,
-      rhoU_kgm3: r8(rhoU_kgm3),
-      uRhoU: r8(uRhoU),
-      instrument_sn: str(thSelected.instrument_sn),
+    stdFormulasBody,
+    postFormulasBody: {
+      valueInputOption: 'USER_ENTERED',
+      data: postFormulaData,
     },
-    cmcDetails,
     jobs: [job],
     repeatability,
     reading_errors: readingErrors,
@@ -1728,7 +1730,7 @@ return [{
 }];`,
     },
   },
-  output: [{ canProceed: true, spreadsheetId: 'test', templateSpreadsheetId: '17p8zmdnpPf9L5ybTIl04md0YHdjekQ4uwvlpep3_P0s', jobs: [], repeatability: [], reading_errors: [], eccentricities: [] }],
+  output: [{ canProceed: true, spreadsheetId: 'test', stdFormulasBody: {}, postFormulasBody: {}, jobs: [], repeatability: [], reading_errors: [], eccentricities: [] }],
 });
 
 const ifGenReady = ifElse({
@@ -1765,6 +1767,26 @@ const respondGenError = node({
   output: [{ ok: false, message: 'Error' }],
 });
 
+const writeStdFormulas = node({
+  type: 'n8n-nodes-base.httpRequest',
+  version: 4.5,
+  config: {
+    name: 'Write Live STD Piece Formulas',
+    credentials: googleCred,
+    parameters: {
+      method: 'POST',
+      url: expr('https://sheets.googleapis.com/v4/spreadsheets/{{ $json.spreadsheetId }}/values:batchUpdate'),
+      authentication: 'predefinedCredentialType',
+      nodeCredentialType: 'googleApi',
+      sendBody: true,
+      contentType: 'json',
+      specifyBody: 'json',
+      jsonBody: expr('{{ JSON.stringify($json.stdFormulasBody) }}'),
+    },
+  },
+  output: [{ spreadsheetId: 'test', totalUpdatedCells: 50 }],
+});
+
 const copyTemplateAnalisa = node({
   type: 'n8n-nodes-base.httpRequest',
   version: 4.5,
@@ -1779,10 +1801,70 @@ const copyTemplateAnalisa = node({
       sendBody: true,
       contentType: 'json',
       specifyBody: 'json',
-      jsonBody: expr('{{ JSON.stringify({ destinationSpreadsheetId: $("Compute Metrology Plan").item.json.spreadsheetId }) }}'),
+      jsonBody: expr('{{ JSON.stringify({ destinationSpreadsheetId: $("Compute Metrology & Formula Plan").first().json.spreadsheetId }) }}'),
     },
   },
   output: [{ sheetId: 201 }],
+});
+
+const renameAnalisaTab = node({
+  type: 'n8n-nodes-base.httpRequest',
+  version: 4.5,
+  config: {
+    name: 'Rename ANALISA Tab',
+    credentials: googleCred,
+    parameters: {
+      method: 'POST',
+      url: expr('https://sheets.googleapis.com/v4/spreadsheets/{{ $("Compute Metrology & Formula Plan").first().json.spreadsheetId }}:batchUpdate'),
+      authentication: 'predefinedCredentialType',
+      nodeCredentialType: 'googleApi',
+      sendBody: true,
+      contentType: 'json',
+      specifyBody: 'json',
+      jsonBody: expr('{{ JSON.stringify({ requests: [...($("Compute Metrology & Formula Plan").first().json.oldIds.analisa !== null ? [{ deleteSheet: { sheetId: $("Compute Metrology & Formula Plan").first().json.oldIds.analisa } }] : []), { updateSheetProperties: { properties: { sheetId: $json.sheetId, title: "ANALISA", tabColorStyle: { rgbColor: { red: 0.96, green: 0.62, blue: 0.04 } } }, fields: "title,tabColorStyle" } }] }) }}'),
+    },
+  },
+  output: [{ spreadsheetId: 'test', replies: [] }],
+});
+
+const copyTemplateCmc = node({
+  type: 'n8n-nodes-base.httpRequest',
+  version: 4.5,
+  config: {
+    name: 'Copy Template cmc',
+    credentials: googleCred,
+    parameters: {
+      method: 'POST',
+      url: 'https://sheets.googleapis.com/v4/spreadsheets/17p8zmdnpPf9L5ybTIl04md0YHdjekQ4uwvlpep3_P0s/sheets/1190319111:copyTo',
+      authentication: 'predefinedCredentialType',
+      nodeCredentialType: 'googleApi',
+      sendBody: true,
+      contentType: 'json',
+      specifyBody: 'json',
+      jsonBody: expr('{{ JSON.stringify({ destinationSpreadsheetId: $("Compute Metrology & Formula Plan").first().json.spreadsheetId }) }}'),
+    },
+  },
+  output: [{ sheetId: 202 }],
+});
+
+const renameCmcTab = node({
+  type: 'n8n-nodes-base.httpRequest',
+  version: 4.5,
+  config: {
+    name: 'Rename cmc Tab',
+    credentials: googleCred,
+    parameters: {
+      method: 'POST',
+      url: expr('https://sheets.googleapis.com/v4/spreadsheets/{{ $("Compute Metrology & Formula Plan").first().json.spreadsheetId }}:batchUpdate'),
+      authentication: 'predefinedCredentialType',
+      nodeCredentialType: 'googleApi',
+      sendBody: true,
+      contentType: 'json',
+      specifyBody: 'json',
+      jsonBody: expr('{{ JSON.stringify({ requests: [...($("Compute Metrology & Formula Plan").first().json.oldIds.cmc !== null ? [{ deleteSheet: { sheetId: $("Compute Metrology & Formula Plan").first().json.oldIds.cmc } }] : []), ...($("Compute Metrology & Formula Plan").first().json.oldIds.cmcSummary !== null ? [{ deleteSheet: { sheetId: $("Compute Metrology & Formula Plan").first().json.oldIds.cmcSummary } }] : []), { updateSheetProperties: { properties: { sheetId: $json.sheetId, title: "cmc", tabColorStyle: { rgbColor: { red: 0.49, green: 0.23, blue: 0.93 } } }, fields: "title,tabColorStyle" } }] }) }}'),
+    },
+  },
+  output: [{ spreadsheetId: 'test', replies: [] }],
 });
 
 const copyTemplateHal1 = node({
@@ -1799,10 +1881,30 @@ const copyTemplateHal1 = node({
       sendBody: true,
       contentType: 'json',
       specifyBody: 'json',
-      jsonBody: expr('{{ JSON.stringify({ destinationSpreadsheetId: $("Compute Metrology Plan").item.json.spreadsheetId }) }}'),
+      jsonBody: expr('{{ JSON.stringify({ destinationSpreadsheetId: $("Compute Metrology & Formula Plan").first().json.spreadsheetId }) }}'),
     },
   },
-  output: [{ sheetId: 202 }],
+  output: [{ sheetId: 203 }],
+});
+
+const renameHal1Tab = node({
+  type: 'n8n-nodes-base.httpRequest',
+  version: 4.5,
+  config: {
+    name: 'Rename Hal 1 Tab',
+    credentials: googleCred,
+    parameters: {
+      method: 'POST',
+      url: expr('https://sheets.googleapis.com/v4/spreadsheets/{{ $("Compute Metrology & Formula Plan").first().json.spreadsheetId }}:batchUpdate'),
+      authentication: 'predefinedCredentialType',
+      nodeCredentialType: 'googleApi',
+      sendBody: true,
+      contentType: 'json',
+      specifyBody: 'json',
+      jsonBody: expr('{{ JSON.stringify({ requests: [...($("Compute Metrology & Formula Plan").first().json.oldIds.hal1 !== null ? [{ deleteSheet: { sheetId: $("Compute Metrology & Formula Plan").first().json.oldIds.hal1 } }] : []), { updateSheetProperties: { properties: { sheetId: $json.sheetId, title: "Hal 1", tabColorStyle: { rgbColor: { red: 0.09, green: 0.64, blue: 0.29 } } }, fields: "title,tabColorStyle" } }] }) }}'),
+    },
+  },
+  output: [{ spreadsheetId: 'test', replies: [] }],
 });
 
 const copyTemplateHal2 = node({
@@ -1819,274 +1921,50 @@ const copyTemplateHal2 = node({
       sendBody: true,
       contentType: 'json',
       specifyBody: 'json',
-      jsonBody: expr('{{ JSON.stringify({ destinationSpreadsheetId: $("Compute Metrology Plan").item.json.spreadsheetId }) }}'),
+      jsonBody: expr('{{ JSON.stringify({ destinationSpreadsheetId: $("Compute Metrology & Formula Plan").first().json.spreadsheetId }) }}'),
     },
   },
-  output: [{ sheetId: 203 }],
+  output: [{ sheetId: 204 }],
 });
 
-const prepareGenTabsBatch = node({
-  type: 'n8n-nodes-base.code',
-  version: 2,
-  config: {
-    name: 'Prepare Gen Tab Structure',
-    parameters: {
-      mode: 'runOnceForAllItems',
-      language: 'javaScript',
-      jsCode: `const plan = $('Compute Metrology Plan').first().json;
-const analisaId = $('Copy Template ANALISA').first().json.sheetId;
-const hal1Id = $('Copy Template Hal 1').first().json.sheetId;
-const hal2Id = $('Copy Template Hal 2').first().json.sheetId;
-
-const requests = [];
-for (const delId of plan.targetsToDelete || []) {
-  requests.push({ deleteSheet: { sheetId: delId } });
-}
-requests.push({
-  updateSheetProperties: {
-    properties: {
-      sheetId: analisaId,
-      title: 'ANALISA',
-      tabColorStyle: { rgbColor: { red: 0.96, green: 0.62, blue: 0.04 } },
-    },
-    fields: 'title,tabColorStyle',
-  },
-});
-requests.push({
-  addSheet: {
-    properties: {
-      title: 'CMC Summary',
-      tabColorStyle: { rgbColor: { red: 0.49, green: 0.23, blue: 0.93 } },
-      gridProperties: { rowCount: 40, columnCount: 14 },
-    },
-  },
-});
-requests.push({
-  updateSheetProperties: {
-    properties: {
-      sheetId: hal1Id,
-      title: 'Hal 1',
-      tabColorStyle: { rgbColor: { red: 0.09, green: 0.64, blue: 0.29 } },
-    },
-    fields: 'title,tabColorStyle',
-  },
-});
-requests.push({
-  updateSheetProperties: {
-    properties: {
-      sheetId: hal2Id,
-      title: 'Hal 2',
-      tabColorStyle: { rgbColor: { red: 0.09, green: 0.64, blue: 0.29 } },
-    },
-    fields: 'title,tabColorStyle',
-  },
-});
-
-return [{
-  json: {
-    spreadsheetId: plan.spreadsheetId,
-    analisaId,
-    hal1Id,
-    hal2Id,
-    batchBody: { requests },
-  },
-}];`,
-    },
-  },
-  output: [{ spreadsheetId: 'test', batchBody: {} }],
-});
-
-const applyGenTabStructure = node({
+const renameHal2Tab = node({
   type: 'n8n-nodes-base.httpRequest',
   version: 4.5,
   config: {
-    name: 'Apply Gen Tab Structure',
+    name: 'Rename Hal 2 Tab',
     credentials: googleCred,
     parameters: {
       method: 'POST',
-      url: expr('https://sheets.googleapis.com/v4/spreadsheets/{{ $json.spreadsheetId }}:batchUpdate'),
+      url: expr('https://sheets.googleapis.com/v4/spreadsheets/{{ $("Compute Metrology & Formula Plan").first().json.spreadsheetId }}:batchUpdate'),
       authentication: 'predefinedCredentialType',
       nodeCredentialType: 'googleApi',
       sendBody: true,
       contentType: 'json',
       specifyBody: 'json',
-      jsonBody: expr('{{ JSON.stringify($json.batchBody) }}'),
-    },
-  },
-  output: [{ spreadsheetId: 'test', replies: [{ addSheet: { properties: { sheetId: 204 } } }] }],
-});
-
-const prepareGenValuesAndStyles = node({
-  type: 'n8n-nodes-base.code',
-  version: 2,
-  config: {
-    name: 'Prepare Gen Values & Styles',
-    parameters: {
-      mode: 'runOnceForAllItems',
-      language: 'javaScript',
-      jsCode: `const plan = $('Compute Metrology Plan').first().json;
-const structRes = $input.first().json;
-const addReply = (structRes.replies || []).find((r) => r && r.addSheet);
-const cmcSheetId = addReply?.addSheet?.properties?.sheetId;
-const job = plan.jobs[0];
-const std = plan.activeStd;
-const env = plan.envSummary;
-
-const analisaKoreksiCol = [];
-const hal2U95Col = [];
-for (let i = 0; i < 10; i++) {
-  const re = plan.reading_errors[i];
-  analisaKoreksiCol.push([re ? re.koreksi_standar_g : '']);
-  hal2U95Col.push([re ? re.u95_mg : '']);
-}
-
-const cmcRows = [
-  ['UNCERTAINTY BUDGET SUMMARY (CMC — GENERATIVE ENGINE IK DAS MS01)'],
-  ['Job Key: ' + job.job_key, '', 'Alat: ' + job.nama_alat, '', 'Standar: ' + std.no_inv + ' (' + std.nama_standar + ')', '', 'Env: ' + plan.envLocation + ' (' + env.instrument_sn + ')'],
-  [],
-  ['1. PARAMETER LINGKUNGAN & DENSITAS UDARA'],
-  ['Suhu Rata-rata (°C)', 'RH Rata-rata (%RH)', 'Tekanan (mmHg)', 'U Thermo (°C)', 'U Hygro (%RH)', 'U Baro (hPa)', 'Densitas Udara ρu (kg/m3)', 'Uρu (mg/cm3)', 'STDEV Max (g)', 'Limit of Performance (g)'],
-  [env.suhuRata2, env.rhRata2, job.tekanan_udara_mmhg, env.uThermo, env.uHygro, env.uBaro, env.rhoU_kgm3, env.uRhoU, job.stdev_max_g, job.limit_of_performance_g],
-  [],
-  ['2. 6-COMPONENT UNCERTAINTY BUDGET PER TITIK NOMINAL (mg)'],
-  ['Nominal (g)', 'Kombinasi Standar', 'Koreksi Std (g)', 'u1 Standar', 'u2 Resolusi', 'u3 Repeat', 'u4 Buoyancy', 'u5 Drift', 'u6 Rounding', 'uc (mg)', 'νeff', 'k (95%)', 'U95% (mg)'],
-];
-for (const c of plan.cmcDetails) {
-  cmcRows.push([
-    c.nominal_g,
-    c.kombinasi_standar,
-    c.koreksi_standar_g,
-    c.u1,
-    c.u2,
-    c.u3,
-    c.u4,
-    c.u5,
-    c.u6,
-    c.uc,
-    c.veff,
-    c.k,
-    c.u95_mg,
-  ]);
-}
-
-const valuesBody = {
-  valueInputOption: 'USER_ENTERED',
-  data: [
-    { range: "'ANALISA'!I22:I31", values: analisaKoreksiCol },
-    { range: "'Hal 1'!I15", values: [[std.nama_standar]] },
-    { range: "'Hal 1'!I17", values: [[std.merk]] },
-    { range: "'Hal 1'!I19", values: [[std.type_class + ' / ' + std.serial_no]] },
-    { range: "'Hal 1'!J32", values: [[env.suhuRata2]] },
-    { range: "'Hal 1'!K32", values: [['± ' + String(env.uThermo).replace('.', ',')]] },
-    { range: "'Hal 1'!Q32", values: [[env.rhRata2]] },
-    { range: "'Hal 1'!R32", values: [['± ' + String(env.uHygro).replace('.', ',')]] },
-    { range: "'Hal 2'!AA31:AA40", values: hal2U95Col },
-    { range: "'Hal 2'!W46", values: [['=ANALISA!X36']] },
-    { range: "'CMC Summary'!A1", values: cmcRows },
-  ],
-};
-
-const styleBody = {
-  requests: [
-    {
-      repeatCell: {
-        range: { sheetId: cmcSheetId, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: 13 },
-        cell: {
-          userEnteredFormat: {
-            backgroundColor: { red: 0.24, green: 0.13, blue: 0.48 },
-            textFormat: { foregroundColor: { red: 1, green: 1, blue: 1 }, bold: true, fontSize: 12 },
-          },
-        },
-        fields: 'userEnteredFormat(backgroundColor,textFormat)',
-      },
-    },
-    {
-      repeatCell: {
-        range: { sheetId: cmcSheetId, startRowIndex: 4, endRowIndex: 5, startColumnIndex: 0, endColumnIndex: 10 },
-        cell: {
-          userEnteredFormat: {
-            backgroundColor: { red: 0.12, green: 0.24, blue: 0.40 },
-            textFormat: { foregroundColor: { red: 1, green: 1, blue: 1 }, bold: true, fontSize: 10 },
-          },
-        },
-        fields: 'userEnteredFormat(backgroundColor,textFormat)',
-      },
-    },
-    {
-      repeatCell: {
-        range: { sheetId: cmcSheetId, startRowIndex: 8, endRowIndex: 9, startColumnIndex: 0, endColumnIndex: 13 },
-        cell: {
-          userEnteredFormat: {
-            backgroundColor: { red: 0.12, green: 0.24, blue: 0.40 },
-            textFormat: { foregroundColor: { red: 1, green: 1, blue: 1 }, bold: true, fontSize: 10 },
-          },
-        },
-        fields: 'userEnteredFormat(backgroundColor,textFormat)',
-      },
-    },
-    {
-      autoResizeDimensions: {
-        dimensions: { sheetId: cmcSheetId, dimension: 'COLUMNS', startIndex: 0, endIndex: 13 },
-      },
-    },
-  ],
-};
-
-return [{
-  json: {
-    spreadsheetId: plan.spreadsheetId,
-    cmcSheetId,
-    valuesBody,
-    styleBody,
-    jobs: plan.jobs,
-    repeatability: plan.repeatability,
-    reading_errors: plan.reading_errors,
-    eccentricities: plan.eccentricities,
-  },
-}];`,
-    },
-  },
-  output: [{ spreadsheetId: 'test', valuesBody: {}, styleBody: {}, jobs: [], repeatability: [], reading_errors: [], eccentricities: [] }],
-});
-
-const writeGenTabValues = node({
-  type: 'n8n-nodes-base.httpRequest',
-  version: 4.5,
-  config: {
-    name: 'Write Analisa CMC Hal 1 & 2',
-    credentials: googleCred,
-    parameters: {
-      method: 'POST',
-      url: expr('https://sheets.googleapis.com/v4/spreadsheets/{{ $json.spreadsheetId }}/values:batchUpdate'),
-      authentication: 'predefinedCredentialType',
-      nodeCredentialType: 'googleApi',
-      sendBody: true,
-      contentType: 'json',
-      specifyBody: 'json',
-      jsonBody: expr('{{ JSON.stringify($json.valuesBody) }}'),
-    },
-  },
-  output: [{ spreadsheetId: 'test', totalUpdatedCells: 180 }],
-});
-
-const styleCmcSummaryTab = node({
-  type: 'n8n-nodes-base.httpRequest',
-  version: 4.5,
-  config: {
-    name: 'Style CMC Summary Tab',
-    credentials: googleCred,
-    parameters: {
-      method: 'POST',
-      url: expr('https://sheets.googleapis.com/v4/spreadsheets/{{ $("Prepare Gen Values & Styles").item.json.spreadsheetId }}:batchUpdate'),
-      authentication: 'predefinedCredentialType',
-      nodeCredentialType: 'googleApi',
-      sendBody: true,
-      contentType: 'json',
-      specifyBody: 'json',
-      jsonBody: expr('{{ JSON.stringify($("Prepare Gen Values & Styles").item.json.styleBody) }}'),
+      jsonBody: expr('{{ JSON.stringify({ requests: [...($("Compute Metrology & Formula Plan").first().json.oldIds.hal2 !== null ? [{ deleteSheet: { sheetId: $("Compute Metrology & Formula Plan").first().json.oldIds.hal2 } }] : []), { updateSheetProperties: { properties: { sheetId: $json.sheetId, title: "Hal 2", tabColorStyle: { rgbColor: { red: 0.09, green: 0.64, blue: 0.29 } } }, fields: "title,tabColorStyle" } }] }) }}'),
     },
   },
   output: [{ spreadsheetId: 'test', replies: [] }],
+});
+
+const applyPostFormulas = node({
+  type: 'n8n-nodes-base.httpRequest',
+  version: 4.5,
+  config: {
+    name: 'Apply Live Formula Patches',
+    credentials: googleCred,
+    parameters: {
+      method: 'POST',
+      url: expr('https://sheets.googleapis.com/v4/spreadsheets/{{ $("Compute Metrology & Formula Plan").first().json.spreadsheetId }}/values:batchUpdate'),
+      authentication: 'predefinedCredentialType',
+      nodeCredentialType: 'googleApi',
+      sendBody: true,
+      contentType: 'json',
+      specifyBody: 'json',
+      jsonBody: expr('{{ JSON.stringify($("Compute Metrology & Formula Plan").first().json.postFormulasBody) }}'),
+    },
+  },
+  output: [{ spreadsheetId: 'test', totalUpdatedCells: 15 }],
 });
 
 const emitDbPayload = node({
@@ -2097,7 +1975,7 @@ const emitDbPayload = node({
     parameters: {
       mode: 'runOnceForAllItems',
       language: 'javaScript',
-      jsCode: `const plan = $('Compute Metrology Plan').first().json;
+      jsCode: `const plan = $('Compute Metrology & Formula Plan').first().json;
 return [{
   json: {
     jobs: plan.jobs,
@@ -2241,7 +2119,7 @@ const formatGenResponse = node({
     parameters: {
       mode: 'runOnceForAllItems',
       language: 'javaScript',
-      jsCode: `const plan = $('Compute Metrology Plan').first().json;
+      jsCode: `const plan = $('Compute Metrology & Formula Plan').first().json;
 const job = plan.jobs[0];
 const maxU95 = Math.max(...plan.reading_errors.map((e) => e.u95_mg));
 return [{
@@ -2254,7 +2132,8 @@ return [{
     noSertifikat: job.no_sertifikat,
     standarNoInv: job.standar_no_inv,
     standarNama: job.standar_nama,
-    createdTabs: ['ANALISA', 'CMC Summary', 'Hal 1', 'Hal 2'],
+    createdTabs: ['ANALISA', 'cmc', 'Hal 1', 'Hal 2'],
+    formulaMode: 'google_sheets_live_formulas',
     summary: {
       pointsComputed: plan.reading_errors.length,
       stdevMaxG: job.stdev_max_g,
@@ -2263,12 +2142,12 @@ return [{
       limitOfPerformanceG: job.limit_of_performance_g,
       bookedToDataTables: true,
     },
-    message: 'Tab ANALISA, CMC Summary, Hal 1, dan Hal 2 berhasil dibuat & dibukukan ke 4 n8n Data Tables.',
+    message: 'Tab ANALISA, cmc (format asli 10 blok), Hal 1, dan Hal 2 berhasil dibuat dengan 100% rumus live Google Sheets & dibukukan ke 4 n8n Data Tables.',
   },
 }];`,
     },
   },
-  output: [{ ok: true, createdTabs: ['ANALISA', 'CMC Summary', 'Hal 1', 'Hal 2'] }],
+  output: [{ ok: true, createdTabs: ['ANALISA', 'cmc', 'Hal 1', 'Hal 2'] }],
 });
 
 const respondGenSuccess = node({
@@ -2284,7 +2163,7 @@ const respondGenSuccess = node({
   output: [{ ok: true }],
 });
 
-export default workflow('kalibrasi-sheet-builder-api', 'Kalibrasi Sheet Builder API (Chrome Extension)', {
+export default workflow('kalibrasi-sheet-builder-api-v2', 'Kalibrasi Sheet Builder API (Chrome Extension)', {
   settings: {
     timezone: 'Asia/Jakarta',
     executionOrder: 'v1',
@@ -2316,15 +2195,16 @@ export default workflow('kalibrasi-sheet-builder-api', 'Kalibrasi Sheet Builder 
   .to(readMasterMassaRef)
   .to(readMasterTitikRef)
   .to(readMasterEnvRef)
-  .to(readMasterEnvCorrRef)
   .to(buildRefSheetPlan)
   .to(
     ifRefReady
       .onTrue(
-        createRefTab
-          .to(buildRefValuesAndStyles)
-          .to(writeRefTabValues)
-          .to(styleRefTab)
+        copyStd2023
+          .to(copyStd2025)
+          .to(copyKoreksiRuang)
+          .to(prepareRefRenameBatch)
+          .to(renameRefTabs)
+          .to(syncRefValuesLive)
           .to(formatRefResponse)
           .to(respondRefSuccess)
       )
@@ -2340,14 +2220,16 @@ export default workflow('kalibrasi-sheet-builder-api', 'Kalibrasi Sheet Builder 
   .to(
     ifGenReady
       .onTrue(
-        copyTemplateAnalisa
+        writeStdFormulas
+          .to(copyTemplateAnalisa)
+          .to(renameAnalisaTab)
+          .to(copyTemplateCmc)
+          .to(renameCmcTab)
           .to(copyTemplateHal1)
+          .to(renameHal1Tab)
           .to(copyTemplateHal2)
-          .to(prepareGenTabsBatch)
-          .to(applyGenTabStructure)
-          .to(prepareGenValuesAndStyles)
-          .to(writeGenTabValues)
-          .to(styleCmcSummaryTab)
+          .to(renameHal2Tab)
+          .to(applyPostFormulas)
           .to(emitDbPayload)
       )
       .onFalse(respondGenError)
@@ -2366,7 +2248,7 @@ export default workflow('kalibrasi-sheet-builder-api', 'Kalibrasi Sheet Builder 
   .group(
     'Route 1 - Inspect Sheet & Catalog',
     [fetchTargetMetaInspect, readMasterMassaInspect, readMasterEnvInspect, buildInspectPayload, respondInspect],
-    { description: 'Checks Service Account access, lists tabs, and loads live Master Reference catalog' }
+    { description: 'Checks Service Account access, lists all 8 calibration tabs, and loads live Master Reference catalog' }
   )
   .group(
     'Route 2 - Step 1 Create Worksheet Data',
@@ -2385,27 +2267,28 @@ export default workflow('kalibrasi-sheet-builder-api', 'Kalibrasi Sheet Builder 
     { description: 'Copies blank worksheet data template into active Google Sheet and clears sample inputs' }
   )
   .group(
-    'Route 3 - Step 2 Create Reference Tab',
+    'Route 3 - Step 2 Create Reference & Koreksi Ruang',
     [
       fetchTargetMetaRef,
       readMasterMassaRef,
       readMasterTitikRef,
       readMasterEnvRef,
-      readMasterEnvCorrRef,
       buildRefSheetPlan,
       ifRefReady,
       respondRefError,
-      createRefTab,
-      buildRefValuesAndStyles,
-      writeRefTabValues,
-      styleRefTab,
+      copyStd2023,
+      copyStd2025,
+      copyKoreksiRuang,
+      prepareRefRenameBatch,
+      renameRefTabs,
+      syncRefValuesLive,
       formatRefResponse,
       respondRefSuccess,
     ],
-    { description: 'Pulls selected standard year and env instruments from Master Reference into a new tab' }
+    { description: 'Copies STD Sertifikat 2023, STD Sertifikat 2025, and koreksi suhu ruang synced live from Master Reference' }
   )
   .group(
-    'Route 4 - Step 3 Generate Cert & Bookkeep',
+    'Route 4 - Step 3 Generate Live Formula Cert & Bookkeep',
     [
       fetchTargetMetaGen,
       readTargetWsGen,
@@ -2415,14 +2298,16 @@ export default workflow('kalibrasi-sheet-builder-api', 'Kalibrasi Sheet Builder 
       computeMetrologyPlan,
       ifGenReady,
       respondGenError,
+      writeStdFormulas,
       copyTemplateAnalisa,
+      renameAnalisaTab,
+      copyTemplateCmc,
+      renameCmcTab,
       copyTemplateHal1,
+      renameHal1Tab,
       copyTemplateHal2,
-      prepareGenTabsBatch,
-      applyGenTabStructure,
-      prepareGenValuesAndStyles,
-      writeGenTabValues,
-      styleCmcSummaryTab,
+      renameHal2Tab,
+      applyPostFormulas,
       emitDbPayload,
       splitJobGen,
       upsertJobGen,
@@ -2436,5 +2321,5 @@ export default workflow('kalibrasi-sheet-builder-api', 'Kalibrasi Sheet Builder 
       formatGenResponse,
       respondGenSuccess,
     ],
-    { description: 'Computes U95% metrology, generates ANALISA, CMC Summary, Hal 1 & 2, and upserts Data Tables' }
+    { description: 'Wires live GSheet formulas in STD/ANALISA/cmc/Hal 1/Hal 2 in DAG order and upserts 4 Data Tables' }
   );
