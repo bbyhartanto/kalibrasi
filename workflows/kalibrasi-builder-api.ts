@@ -1689,11 +1689,11 @@ for (let i = 0; i < bRows.length; i++) {
 if (standarNoInv === 'SM 002') {
   postFormulaData.push({ range: "'Hal 1'!I15", values: [["='STD Sertifikat 2025'!AB3"]] });
   postFormulaData.push({ range: "'Hal 1'!I17", values: [["='STD Sertifikat 2025'!AB4"]] });
-  postFormulaData.push({ range: "'Hal 1'!I19", values: [['=CONCATENATE(\'STD Sertifikat 2025\'!AB5," / ",\'STD Sertifikat 2025\'!AB6)']] });
+  postFormulaData.push({ range: "'Hal 1'!I19", values: [['=CONCATENATE(' + "'STD Sertifikat 2025'!AB5" + '," / ",' + "'STD Sertifikat 2025'!AB6)"]] });
 } else if (standarNoInv === 'SM 004') {
   postFormulaData.push({ range: "'Hal 1'!I15", values: [["='STD Sertifikat 2025'!AX17"]] });
   postFormulaData.push({ range: "'Hal 1'!I17", values: [["='STD Sertifikat 2025'!AX18"]] });
-  postFormulaData.push({ range: "'Hal 1'!I19", values: [['=CONCATENATE(\'STD Sertifikat 2025\'!AX19," / ",\'STD Sertifikat 2025\'!AX20)']] });
+  postFormulaData.push({ range: "'Hal 1'!I19", values: [['=CONCATENATE(' + "'STD Sertifikat 2025'!AX19" + '," / ",' + "'STD Sertifikat 2025'!AX20)"]] });
 }
 
 if (envLocation === 'ONSITE') {
