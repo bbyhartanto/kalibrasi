@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Skenario Demo Live: KAN Audit Readiness &amp; Kalibrasi Builder</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --navy: #0f294a;
+      --blue: #1d4ed8;
+      --teal: #0f766e;
+      --indigo: #4338ca;
+      --emerald: #15803d;
+      --ok-bg: #f0fdf4;
+      --ok-border: #bbf7d0;
+      --ok-text: #166534;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+      --warn-text: #92400e;
+      --err-bg: #fef2f2;
+      --err-border: #fecaca;
+      --err-text: #991b1b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    header {
+      background: linear-gradient(135deg, #0f294a 0%, #0f4c64 60%, #1e3a8a 100%);
+      color: #ffffff;
+      padding: 28px 24px;
+      box-shadow: 0 3px 14px rgba(15, 23, 42, 0.2);
+    }
+    .header-inner {
+      max-width: 1080px;
+      margin: 0 auto;
+    }
+    .eyebrow {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 24px;
+      letter-spacing: -0.02em;
+    }
+    header p {
+      margin: 8px 0 0;
+      color: #dbeafe;
+      max-width: 780px;
+      font-size: 14px;
+    }
+    .quick-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 16px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      border: none;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn-glass {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+    }
+    .btn-glass:hover { background: rgba(255, 255, 255, 0.24); }
+    .btn-accent {
+      background: #14b8a6;
+      color: #042f2e;
+    }
+    .btn-accent:hover { background: #2dd4bf; }
+    .btn-copy {
+      background: #e2e8f0;
+      color: #0f172a;
+      padding: 3px 8px;
+      font-size: 11px;
+      border-radius: 6px;
+      font-weight: 600;
+      border: 1px solid #cbd5e1;
+      cursor: pointer;
+    }
+    .btn-copy:hover { background: #cbd5e1; }
+    .btn-copy.copied { background: var(--ok-bg); color: var(--ok-text); border-color: var(--ok-border); }
+
+    main {
+      max-width: 1080px;
+      margin: 22px auto 60px;
+      padding: 0 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 22px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .card h2 {
+      margin: 0;
+      font-size: 17px;
+      color: var(--navy);
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .badge-blue { background: #dbeafe; color: #1e40af; }
+    .badge-teal { background: #ccfbf1; color: #115e59; }
+    .badge-indigo { background: #e0e7ff; color: #3730a3; }
+    .badge-ok { background: var(--ok-bg); color: var(--ok-text); border: 1px solid var(--ok-border); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); }
+    .badge-err { background: var(--err-bg); color: var(--err-text); border: 1px solid var(--err-border); }
+
+    .timeline {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+    }
+    .tl-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 15px;
+      background: #f8fafc;
+    }
+    .tl-time {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--indigo);
+      letter-spacing: 0.04em;
+    }
+    .tl-title {
+      font-weight: 700;
+      font-size: 14px;
+      margin: 4px 0;
+      color: var(--navy);
+    }
+    .tl-desc { font-size: 12.5px; color: var(--muted); margin: 0; }
+
+    .checklist {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .checklist li label {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: #f8fafc;
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+    .checklist li label:hover { background: #eff6ff; }
+    .checklist input[type="checkbox"] {
+      margin-top: 3px;
+      width: 16px;
+      height: 16px;
+      accent-color: var(--teal);
+      flex-shrink: 0;
+    }
+    .checklist li.done label {
+      background: var(--ok-bg);
+      border-color: var(--ok-border);
+      color: var(--ok-text);
+    }
+
+    .act-card {
+      border-left: 5px solid var(--blue);
+    }
+    .act-card.act-2 { border-left-color: var(--indigo); }
+    .act-card.act-3 { border-left-color: var(--teal); }
+
+    .steps-ol {
+      margin: 10px 0 14px;
+      padding-left: 20px;
+    }
+    .steps-ol li {
+      margin-bottom: 8px;
+    }
+
+    .script-quote {
+      background: #f8fafc;
+      border-left: 3px solid var(--navy);
+      padding: 11px 14px;
+      border-radius: 0 9px 9px 0;
+      margin: 12px 0;
+      font-size: 13.5px;
+      color: #1e293b;
+    }
+    .script-quote .speaker {
+      display: block;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--indigo);
+      margin-bottom: 3px;
+    }
+
+    .split-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 14px;
+      margin: 12px 0;
+    }
+    .panel {
+      border-radius: 10px;
+      padding: 14px;
+      border: 1px solid var(--border);
+    }
+    .panel-err { background: var(--err-bg); border-color: var(--err-border); }
+    .panel-ok { background: var(--ok-bg); border-color: var(--ok-border); }
+    .panel h3 {
+      margin: 0 0 8px;
+      font-size: 13.5px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      background: #ffffff;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    th, td {
+      text-align: left;
+      padding: 7px 9px;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      background: #f8fafc;
+      font-size: 11px;
+      text-transform: uppercase;
+      color: #475569;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12px;
+      background: rgba(15, 23, 42, 0.06);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    .qa-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      background: #f8fafc;
+    }
+    .qa-q {
+      font-weight: 700;
+      color: var(--navy);
+      margin-bottom: 4px;
+    }
+    .qa-a {
+      margin: 0;
+      font-size: 13px;
+      color: #334155;
+    }
+
+    .footer-note {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    @media print {
+      body { background: #ffffff; }
+      header { box-shadow: none; }
+      .btn-copy, .no-print { display: none !important; }
+      .card { break-inside: avoid; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <span class="eyebrow">Demo Playbook &middot; ISO/IEC 17025 &amp; KAN Readiness</span>
+      <h1>Skenario Demo Live: Kalibrasi Builder + Pre-Audit KAN &amp; Telusur Vertikal</h1>
+      <p>
+        Panduan langkah demi langkah berdurasi <strong>4&ndash;5 menit</strong> untuk memperlihatkan <em>a glimpse</em> bagaimana
+        <strong>Google Sheets (Rumus Live) + Chrome Extension v0.3.0 + n8n</strong> mencegah kesalahan teknisi sebelum sertifikat terbit
+        sekaligus menjawab permintaan audit tahunan KAN dalam hitungan detik.
+      </p>
+      <div class="quick-links no-print">
+        <a class="btn btn-accent" href="https://n8n.tempa.dev/webhook/kalibrasi/audit/register" target="_blank" rel="noreferrer">&#x1F4CB; Buka KAN Audit Register (Live)</a>
+        <a class="btn btn-glass" href="https://drive.google.com/drive/folders/1eg0sQ88ZaPKejhIbJ6c-It8EjlASyzTm" target="_blank" rel="noreferrer">&#x1F4C1; Folder Drive KALIBRASI</a>
+        <a class="btn btn-glass" href="https://docs.google.com/spreadsheets/d/14VoZHWdxZ0hXiTOdL6Mgd-1LPR4-dWtUj0CuIsrP874/edit" target="_blank" rel="noreferrer">&#x1F4D2; Master Reference Kalibrasi</a>
+        <a class="btn btn-glass" href="https://n8n.tempa.dev/workflow/Xg09PVRfewKR1HIi" target="_blank" rel="noreferrer">&#x2699; n8n Builder API</a>
+        <a class="btn btn-glass" href="https://n8n.tempa.dev/workflow/XRodax9rhyrDLmBA" target="_blank" rel="noreferrer">&#x1F6E1; n8n KAN Audit Pack</a>
+        <button class="btn btn-glass" onclick="window.print()">&#x1F5A8; Cetak Playbook</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Overview Timeline -->
+    <section class="card">
+      <div class="card-head">
+        <h2>Alur Demo 3 Babak (4&ndash;5 Menit)</h2>
+        <span class="badge badge-indigo">Template Aktif: 1. Timbangan Digital 10&ndash;100 g (IK DAS MS01)</span>
+      </div>
+      <div class="timeline">
+        <div class="tl-box">
+          <div class="tl-time">Babak 1 &middot; 1 Menit</div>
+          <div class="tl-title">Zero Re-Learning &amp; Master Reference Live</div>
+          <p class="tl-desc">Buat form worksheet kosong &amp; tarik data standar aktif dari <em>Master Reference</em> tanpa copy-paste file lama.</p>
+        </div>
+        <div class="tl-box">
+          <div class="tl-time">Babak 2 &middot; 1,5 Menit</div>
+          <div class="tl-title">Pre-Audit Guardrails (Tangkap Error Sebelum Terbit)</div>
+          <p class="tl-desc">Sengaja masukkan 3 kesalahan klasik teknisi &rarr; diblokir oleh 8 cek ISO 17025 &rarr; perbaiki &rarr; PASS 100% &rarr; Generate 8 tab rumus live.</p>
+        </div>
+        <div class="tl-box">
+          <div class="tl-time">Babak 3 &middot; 1,5 Menit</div>
+          <div class="tl-title">Simulasi Asesor KAN (&lt; 10 Detik)</div>
+          <p class="tl-desc">Buka <strong>KAN Audit Register</strong>, tunjukkan Radar Masa Berlaku Standar, cari order, buka <em>Vertical Audit Pack</em> &amp; export CSV.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pre-Demo Checklist -->
+    <section class="card">
+      <div class="card-head">
+        <h2>Persiapan Sebelum Demo (Pre-Flight Checklist)</h2>
+        <div>
+          <span id="checkProgress" class="badge badge-blue">0 / 5 Siap</span>
+          <button id="btnResetChecklist" class="btn-copy no-print" style="margin-left:6px;">Reset</button>
+        </div>
+      </div>
+      <ul class="checklist" id="preChecklist">
+        <li data-key="chk1">
+          <label><input type="checkbox" /> <span><strong>Reload Chrome Extension ke v0.3.0:</strong> Buka <code>chrome://extensions</code> &rarr; klik tombol Reload pada <em>Kalibrasi Sheet Builder</em> (pastikan ada tombol <code>📋 Audit</code> di header &amp; kartu <em>Pre-Audit Check</em>).</span></label>
+        </li>
+        <li data-key="chk2">
+          <label><input type="checkbox" /> <span><strong>Siapkan 1 Google Sheet kosong baru</strong> di dalam folder Drive <code>KALIBRASI</code> (mis. beri judul <code>DEMO KAN - Timbangan Mettler 100g</code>).</span></label>
+        </li>
+        <li data-key="chk3">
+          <label><input type="checkbox" /> <span><strong>Siapkan tab pembanding (opsional):</strong> Buka tab <a href="https://docs.google.com/spreadsheets/d/17p8zmdnpPf9L5ybTIl04md0YHdjekQ4uwvlpep3_P0s/edit" target="_blank" rel="noreferrer">Template 1. Timbangan Digital 10 - 100 g</a> supaya cepat menyalin blok angka Repeatability, Reading Error &amp; Eccentricity saat Babak 2.</span></label>
+        </li>
+        <li data-key="chk4">
+          <label><input type="checkbox" /> <span><strong>Tes buka KAN Audit Register:</strong> Klik <a href="https://n8n.tempa.dev/webhook/kalibrasi/audit/register" target="_blank" rel="noreferrer">KAN Audit Register Live</a> di tab terpisah, pastikan KPI &amp; Radar Standar tampil normal.</span></label>
+        </li>
+        <li data-key="chk5">
+          <label><input type="checkbox" /> <span><strong>Posisikan jendela:</strong> Google Sheet di sisi kiri (~75% layar) dan Side Panel Chrome Extension terbuka di sisi kanan (~25% layar).</span></label>
+        </li>
+      </ul>
+    </section>
+
+    <!-- BABAK 1 -->
+    <section class="card act-card">
+      <div class="card-head">
+        <h2>Babak 1: Dari Sheet Kosong ke Worksheet &amp; Standar Live</h2>
+        <span class="badge badge-blue">Durasi ~1 Menit &middot; Klausul 6.5 &amp; 7.5</span>
+      </div>
+      <ol class="steps-ol">
+        <li>Buka Google Sheet kosong baru di folder <code>KALIBRASI</code>, lalu klik ikon <strong>Kalibrasi Builder</strong> sehingga Side Panel terbuka.</li>
+        <li>Perlihatkan bahwa Extension otomatis mendeteksi ID sheet dan menampilkan 8 indikator tab (semuanya masih abu-abu).</li>
+        <li>Di <strong>Step 1</strong>, pilih <code>1. Timbangan Digital 10 - 100 g (IK DAS MS01)</code> &rarr; klik <strong><code>+ Create New Worksheet Data</code></strong>. Tab <code>worksheet data</code> kosong siap isi langsung muncul.</li>
+        <li>Di <strong>Step 2</strong>, tunjukkan daftar <em>Standar Aktif di Master Reference (Live)</em> &rarr; klik <strong><code>+ Create Reference &amp; Koreksi Ruang</code></strong>. Tiga tab (<code>STD Sertifikat 2023</code>, <code>STD Sertifikat 2025</code>, <code>koreksi suhu ruang</code>) terbentuk otomatis dan sinkron dari <em>Master Reference Kalibrasi</em>.</li>
+      </ol>
+      <div class="script-quote">
+        <span class="speaker">Talking Point ke Manager Mutu / Teknisi</span>
+        &ldquo;Teknisi tidak perlu belajar aplikasi baru dan tidak lagi copy-paste dari file bulan lalu yang rawan memakai sertifikat standar kedaluwarsa. Semua angka acuan ditarik live dari satu <em>Master Reference</em>, sedangkan tampilan spreadsheet tetap 100% sama persis dengan lembar kerja yang biasa dipakai lab.&rdquo;
+      </div>
+    </section>
+
+    <!-- BABAK 2 -->
+    <section class="card act-card act-2">
+      <div class="card-head">
+        <h2>Babak 2: &ldquo;Caught in Action&rdquo; &mdash; Pre-Audit Guardrails ISO/IEC 17025</h2>
+        <span class="badge badge-indigo">Durasi ~1,5 Menit &middot; Klausul 6.3, 6.5, 7.1, 7.5, 7.6, 7.8</span>
+      </div>
+      <p style="margin-top:0;">
+        Salin blok pembacaan standar (baris <code>28&ndash;32</code> Repeatability, <code>37&ndash;46</code> Reading Error, <code>51</code> Eccentricity) dari sheet template ke tab <code>worksheet data</code>,
+        isi identitas alat berikut, lalu <strong>sengaja masukkan 3 kesalahan klasik teknisi</strong>:
+      </p>
+
+      <div class="split-grid">
+        <div class="panel panel-err">
+          <h3>&#x26D4; Skenario A: Input Sengaja Salah (Trigger REJECT)</h3>
+          <table>
+            <thead>
+              <tr><th>Sel</th><th>Field</th><th>Nilai Demo</th><th></th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>AE3</code></td><td>No Order</td><td><code>ORD-2026-DEMO-01</code></td><td><button class="btn-copy" data-copy="ORD-2026-DEMO-01">Copy</button></td></tr>
+              <tr><td><code>AE4</code></td><td>No Sertifikat</td><td><code>SERT-2026-DEMO-01</code></td><td><button class="btn-copy" data-copy="SERT-2026-DEMO-01">Copy</button></td></tr>
+              <tr><td><code>I8</code> / <code>I10</code></td><td>Merk / S/N</td><td><code>Mettler Toledo</code> / <code>SN-DEMO-881</code></td><td><button class="btn-copy" data-copy="Mettler Toledo">Copy</button></td></tr>
+              <tr><td><code>I16</code> / <code>AC13</code></td><td>Pemilik / Teknisi</td><td><code>PT Lab Nusantara</code> / <code>TEK-01</code></td><td><button class="btn-copy" data-copy="PT Lab Nusantara">Copy</button></td></tr>
+              <tr><td><code>I13:I15</code></td><td><strong>[SALAH 1]</strong> Tanggal Terbalik</td><td>Terima <code>12 Februari 2026</code><br>Kal <code>15 Februari 2026</code><br>Terbit <code>10 Februari 2026</code></td><td><button class="btn-copy" data-copy="10 Februari 2026">Copy</button></td></tr>
+              <tr><td><code>AC7:AC10</code></td><td><strong>[SALAH 2]</strong> Suhu &amp; RH Over</td><td>Suhu <code>25.5</code> &rarr; <code>26.8</code><br>RH <code>72</code> &rarr; <code>74</code></td><td><button class="btn-copy" data-copy="25.5">Copy</button></td></tr>
+              <tr><td><code>R40</code></td><td><strong>[SALAH 3]</strong> Typo Outlier 40 g</td><td><code>39.9500</code></td><td><button class="btn-copy" data-copy="39.9500">Copy</button></td></tr>
+            </tbody>
+          </table>
+          <p style="margin:8px 0 0;font-size:12px;color:var(--err-text);">
+            <strong>Aksi:</strong> Klik <code>&#x1F50D; Run Pre-Audit Check (KAN)</code> &rarr; sistem langsung memunculkan <strong>⛔ REJECT</strong> dengan 3 temuan merah (<code>§7.1 SLA</code>, <code>§6.3 Lingkungan</code>, <code>§7.5 Outlier baris 40</code>).
+          </p>
+        </div>
+
+        <div class="panel panel-ok">
+          <h3>&#x2705; Skenario B: Perbaikan Data (Trigger PASS 100%)</h3>
+          <table>
+            <thead>
+              <tr><th>Sel</th><th>Perbaikan</th><th>Nilai Benar</th><th></th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>I13</code></td><td>Tgl Terima</td><td><code>10 Februari 2026</code></td><td><button class="btn-copy" data-copy="10 Februari 2026">Copy</button></td></tr>
+              <tr><td><code>I14</code></td><td>Tgl Kalibrasi</td><td><code>12 Februari 2026</code></td><td><button class="btn-copy" data-copy="12 Februari 2026">Copy</button></td></tr>
+              <tr><td><code>I15</code></td><td>Tgl Terbit (SLA 3 hr)</td><td><code>13 Februari 2026</code></td><td><button class="btn-copy" data-copy="13 Februari 2026">Copy</button></td></tr>
+              <tr><td><code>AC7</code> / <code>AC8</code></td><td>Suhu Awal / Akhir</td><td><code>20.3</code> / <code>20.5</code></td><td><button class="btn-copy" data-copy="20.3">Copy</button></td></tr>
+              <tr><td><code>AC9</code> / <code>AC10</code></td><td>RH Awal / Akhir</td><td><code>58</code> / <code>59</code></td><td><button class="btn-copy" data-copy="58">Copy</button></td></tr>
+              <tr><td><code>R40</code></td><td>Pembacaan M1 (40 g)</td><td><code>40.0001</code></td><td><button class="btn-copy" data-copy="40.0001">Copy</button></td></tr>
+            </tbody>
+          </table>
+          <p style="margin:8px 0 0;font-size:12px;color:var(--ok-text);">
+            <strong>Aksi:</strong> Klik <code>&#x1F50D; Run Pre-Audit Check (KAN)</code> lagi &rarr; berubah menjadi <strong>✅ PASS (Skor 100%)</strong>. Lalu klik <strong>Step 3 (<code>&#x26A1; Generate Analisa, CMC &amp; Sertifikat</code>)</strong>!
+          </p>
+        </div>
+      </div>
+
+      <ol class="steps-ol">
+        <li>Setelah Step 3 selesai, buka tab <code>ANALISA</code>, <code>cmc</code>, <code>Hal 1</code>, dan <code>Hal 2</code> &rarr; klik salah satu sel hasil (mis. <code>Hal 2!W46</code> atau <code>ANALISA!C17</code>) untuk menunjukkan bahwa <strong>seluruh perhitungan tetap memakai rumus live Google Sheets</strong>, bukan angka tempelan.</li>
+        <li>Tunjukkan kotak ringkasan hijau di Side Panel: <code>Job Key</code>, <code>Max U95%</code>, dan <code>Limit of Performance</code> otomatis terbukukan ke database n8n.</li>
+      </ol>
+      <div class="script-quote">
+        <span class="speaker">Talking Point</span>
+        &ldquo;Sebelum sertifikat sampai ke meja Penyelia atau Manager Mutu, 8 guardrail ISO/IEC 17025 sudah menyaring typo, suhu ruang keluar batas, tanggal terbalik, hingga standar expired. Begitu lolos, sertifikat ter-generate 1 klik sambil otomatis terbukukan.&rdquo;
+      </div>
+    </section>
+
+    <!-- BABAK 3 -->
+    <section class="card act-card act-3">
+      <div class="card-head">
+        <h2>Babak 3: Simulasi Asesor KAN &mdash; Audit Register &amp; Telusur Vertikal (&lt; 10 Detik)</h2>
+        <span class="badge badge-teal">Durasi ~1,5 Menit &middot; Audit Tahunan KAN</span>
+      </div>
+      <div class="script-quote">
+        <span class="speaker">Roleplay Pertanyaan Asesor KAN</span>
+        &ldquo;Bapak/Ibu, untuk audit tahunan ini saya ingin melihat daftar seluruh sertifikat timbangan yang diterbitkan tahun ini, status masa berlaku anak timbang standar yang digunakan, lalu tolong lakukan <strong>telusur vertikal</strong> dari sertifikat <code>SERT-2026-DEMO-01</code> sampai ke raw data dan lembar ketidakpastiannya.&rdquo;
+      </div>
+      <ol class="steps-ol">
+        <li>Klik tombol <strong><code>&#x1F4CB; Audit</code></strong> di pojok kanan atas Chrome Extension (atau klik <a href="https://n8n.tempa.dev/webhook/kalibrasi/audit/register" target="_blank" rel="noreferrer">link live ini</a>).</li>
+        <li><strong>Bagian Atas (KPI + Radar Standar):</strong> Tunjukkan bahwa status masa berlaku seluruh anak timbang (<code>SM 001</code>, <code>SM 002</code>, <code>SM 004</code>) dipantau live dari <em>Master Reference</em> lengkap dengan sisa hari / status jatuh tempo.</li>
+        <li><strong>Buku Register + Export CSV:</strong> Ketik <code>DEMO-01</code> di kolom pencarian &rarr; baris order yang baru saja kita generate 30 detik lalu sudah muncul di register! Tunjukkan tombol <strong><code>Export Register CSV</code></strong> untuk menyerahkan rekap 1 tahun ke asesor dalam 1 klik.</li>
+        <li><strong>Telusur Vertikal (Vertical Audit Pack):</strong> Klik baris <code>ORD-2026-DEMO-01</code> &rarr; modal <em>Vertical Audit Pack</em> terbuka, menampilkan rantai bukti utuh: Identitas Alat, Standar Acuan (Klausul 6.5), Suhu/RH (Klausul 6.3), SLA (Klausul 7.1), Tabel Reading Error + U95%, dan Eccentricity.</li>
+        <li>Klik <strong><code>Buka Google Sheet (Raw + Hal 1/2)</code></strong> untuk melompat langsung ke bukti rekaman asli, atau klik <strong><code>Cetak Bukti Audit</code></strong> untuk print/PDF paket audit.</li>
+      </ol>
+      <div class="script-quote">
+        <span class="speaker">Kalimat Penutup Demo</span>
+        &ldquo;Yang biasanya memakan waktu berjam-jam mengumpulkan folder sertifikat dan mencari raw data menjelang audit tahunan KAN, sekarang terjadi otomatis sebagai efek samping dari kerja harian teknisi &mdash; tanpa memaksa tim belajar sistem baru.&rdquo;
+      </div>
+    </section>
+
+    <!-- Q&A Cheatsheet -->
+    <section class="card">
+      <div class="card-head">
+        <h2>Cheatsheet Q&amp;A Stakeholder &amp; Asesor</h2>
+        <span class="badge badge-warn">Antisipasi Pertanyaan Kritis</span>
+      </div>
+      <div class="qa-item">
+        <div class="qa-q">Q1: Apakah perhitungan ketidakpastian (U95% &amp; CMC) jadi &ldquo;black box&rdquo; di dalam script?</div>
+        <p class="qa-a">Tidak. Semua tab <code>ANALISA</code>, <code>koreksi suhu ruang</code>, <code>cmc</code> (10 blok), dan <code>Hal 1/2</code> berisi <strong>100% rumus Google Sheets asli</strong> yang bisa diklik dan diaudit sel-per-sel oleh asesor KAN. n8n hanya membangun struktur, mencocokkan referensi keping standar, menjalankan pre-audit, dan membukukan ringkasan ke database.</p>
+      </div>
+      <div class="qa-item">
+        <div class="qa-q">Q2: Bagaimana jika nanti ingin menambah AI Reviewer yang lebih cerdas (membaca catatan naratif / pola drift historis)?</div>
+        <p class="qa-a">Arsitektur saat ini sudah <strong>hybrid-ready</strong>: 8 aturan deterministik (angka, tanggal, batas SOP) dijalankan secara pasti oleh kode di workflow <code>Kalibrasi KAN Pre-Audit</code> (tanpa halusinasi). Di tahap berikutnya, cukup menambahkan 1 node LLM di belakangnya dengan <em>context injection</em> ringkas (SOP + hasil guardrail + histori alat sejenis dari Data Tables) tanpa perlu fine-tuning atau vector database rumit.</p>
+      </div>
+      <div class="qa-item">
+        <div class="qa-q">Q3: Bagaimana mencegah teknisi mengubah rumus di tab ANALISA / CMC atau mengedit sertifikat setelah terbit?</div>
+        <p class="qa-a">Google Sheets API mendukung <em>Protected Ranges / Lock Sheet</em> secara penuh. Untuk fase produksi, n8n bisa otomatis mengunci tab <code>STD Sertifikat</code>, <code>ANALISA</code>, <code>cmc</code>, dan <code>Hal 1/2</code> (hanya Service Account &amp; Manager Mutu yang bisa edit), serta mengunci seluruh sheet menjadi read-only setelah disetujui.</p>
+      </div>
+      <div class="qa-item">
+        <div class="qa-q">Q4: Berapa lama menambah jenis alat lain selain Timbangan Digital 10&ndash;100 g?</div>
+        <p class="qa-a">Karena mesin Chrome Extension dan KAN Audit Register sudah generik, penambahan alat baru (mis. Timbangan 500 g, Anak Timbang, Termometer) cukup mendaftarkan template sheet &amp; mapping cell di workflow n8n tanpa mengubah alur kerja teknisi.</p>
+      </div>
+    </section>
+
+    <div class="footer-note">
+      Disimpan di repo <code>docs/demo-scenario-kan-audit.html</code> &middot; Kalibrasi Sheet Builder v0.3.0 &middot; Powered by Google Sheets + n8n
+    </div>
+  </main>
+
+  <script>
+    // Persist checklist in localStorage
+    const STORAGE_KEY = 'kalibrasi_kan_demo_checklist_v1';
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    const items = [...document.querySelectorAll('#preChecklist li')];
+    const progressEl = document.getElementById('checkProgress');
+
+    function updateProgress() {
+      const done = items.filter((li) => li.querySelector('input').checked).length;
+      progressEl.textContent = `${done} / ${items.length} Siap`;
+      progressEl.className = done === items.length ? 'badge badge-ok' : 'badge badge-blue';
+    }
+
+    items.forEach((li) => {
+      const key = li.dataset.key;
+      const cb = li.querySelector('input');
+      if (saved[key]) {
+        cb.checked = true;
+        li.classList.add('done');
+      }
+      cb.addEventListener('change', () => {
+        saved[key] = cb.checked;
+        li.classList.toggle('done', cb.checked);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+        updateProgress();
+      });
+    });
+    updateProgress();
+
+    document.getElementById('btnResetChecklist').addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEY);
+      items.forEach((li) => {
+        li.querySelector('input').checked = false;
+        li.classList.remove('done');
+      });
+      updateProgress();
+    });
+
+    // 1-click Copy buttons
+    document.querySelectorAll('.btn-copy[data-copy]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const val = btn.dataset.copy;
+        try {
+          await navigator.clipboard.writeText(val);
+          const orig = btn.textContent;
+          btn.textContent = 'Copied!';
+          btn.classList.add('copied');
+          setTimeout(() => {
+            btn.textContent = orig;
+            btn.classList.remove('copied');
+          }, 1200);
+        } catch {
+          prompt('Salin nilai berikut:', val);
+        }
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,4 +1,6 @@
 export const DEFAULT_API_BASE = 'https://n8n.tempa.dev/webhook/kalibrasi/builder';
+export const DEFAULT_AUDIT_BASE = 'https://n8n.tempa.dev/webhook/kalibrasi/audit';
+export const AUDIT_REGISTER_URL = `${DEFAULT_AUDIT_BASE}/register`;
 export const KALIBRASI_FOLDER_URL = 'https://drive.google.com/drive/folders/1eg0sQ88ZaPKejhIbJ6c-It8EjlASyzTm';
 export const MASTER_REF_URL = 'https://docs.google.com/spreadsheets/d/14VoZHWdxZ0hXiTOdL6Mgd-1LPR4-dWtUj0CuIsrP874/edit';
 
@@ -20,9 +22,21 @@ export async function setApiBase(url) {
   return cleaned || DEFAULT_API_BASE;
 }
 
-async function postEndpoint(path, payload) {
-  const base = await getApiBase();
-  const res = await fetch(`${base}/${path}`, {
+export async function getAuditBase() {
+  const apiBase = await getApiBase();
+  if (/\/builder$/i.test(apiBase)) {
+    return apiBase.replace(/\/builder$/i, '/audit');
+  }
+  return DEFAULT_AUDIT_BASE;
+}
+
+export async function getAuditRegisterUrl() {
+  const auditBase = await getAuditBase();
+  return `${auditBase}/register`;
+}
+
+async function postUrl(fullUrl, payload) {
+  const res = await fetch(fullUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -40,6 +54,11 @@ async function postEndpoint(path, payload) {
   return data;
 }
 
+async function postEndpoint(path, payload) {
+  const base = await getApiBase();
+  return postUrl(`${base}/${path}`, payload);
+}
+
 export function inspectSheet(spreadsheetId) {
   return postEndpoint('inspect', { spreadsheetId });
 }
@@ -54,4 +73,9 @@ export function createReference({ spreadsheetId, overwrite = true }) {
 
 export function generateCertificate({ spreadsheetId, envLocation, overwrite }) {
   return postEndpoint('generate', { spreadsheetId, envLocation, overwrite });
+}
+
+export async function runPreAuditCheck({ spreadsheetId, envLocation = 'INLAB' }) {
+  const auditBase = await getAuditBase();
+  return postUrl(`${auditBase}/check`, { spreadsheetId, envLocation });
 }

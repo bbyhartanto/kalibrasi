@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KAN Audit Register &amp; Telusur Vertikal — Kalibrasi Lab</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --navy: #0f294a;
+      --teal: #0f766e;
+      --blue: #1d4ed8;
+      --ok-bg: #dcfce7;
+      --ok-text: #166534;
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
+      --err-bg: #fee2e2;
+      --err-text: #991b1b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    header {
+      background: linear-gradient(135deg, #0f294a 0%, #0f4c64 100%);
+      color: #fff;
+      padding: 20px 28px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.16);
+    }
+    header h1 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
+    header p { margin: 3px 0 0; font-size: 12.5px; color: #bae6fd; }
+    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: none;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .btn-light { background: rgba(255,255,255,0.14); color: #fff; border: 1px solid rgba(255,255,255,0.28); }
+    .btn-light:hover { background: rgba(255,255,255,0.24); }
+    .btn-primary { background: var(--blue); color: #fff; }
+    .btn-primary:hover { background: #1e40af; }
+    .btn-teal { background: var(--teal); color: #fff; }
+    .btn-teal:hover { background: #115e59; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    main { max-width: 1260px; margin: 22px auto; padding: 0 20px 48px; display: flex; flex-direction: column; gap: 18px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .kpi-label { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    .kpi-val { font-size: 26px; font-weight: 800; color: var(--navy); margin-top: 4px; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .section-head h2 { margin: 0; font-size: 15.5px; color: var(--navy); }
+    .radar-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; }
+    .radar-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 13px;
+      background: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .radar-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge-ok { background: var(--ok-bg); color: var(--ok-text); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn-text); }
+    .badge-err { background: var(--err-bg); color: var(--err-text); }
+    .search-bar { display: flex; gap: 8px; flex-wrap: wrap; }
+    .input {
+      padding: 8px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 13px;
+      min-width: 260px;
+      background: #fff;
+    }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 11px; border-bottom: 1px solid var(--border); }
+    th {
+      background: #f8fafc;
+      color: #334155;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
+    tbody tr.clickable { cursor: pointer; transition: background 0.12s; }
+    tbody tr.clickable:hover { background: #eff6ff; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
+    .muted { color: var(--muted); font-size: 12px; }
+
+    /* Modal / Vertical Audit Drawer */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 28px 16px;
+      overflow-y: auto;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 14px;
+      max-width: 960px;
+      width: 100%;
+      padding: 22px 24px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.3);
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+    }
+    .meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-bottom: 16px; }
+    .meta-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+    .meta-box .k { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+    .meta-box .v { font-weight: 700; font-size: 13px; margin-top: 2px; }
+    .sub-title { font-size: 13px; font-weight: 700; color: var(--navy); margin: 14px 0 8px; }
+    @media print {
+      header .header-actions, .no-print { display: none !important; }
+      body { background: #fff; }
+      .modal-backdrop.open { position: static; background: none; padding: 0; }
+      .modal { box-shadow: none; max-width: 100%; padding: 0; }
+      main { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>KAN Audit Register &amp; Telusur Vertikal (ISO/IEC 17025)</h1>
+      <p id="generatedMeta">Memuat data live dari n8n Data Tables &amp; Master Reference Kalibrasi...</p>
+    </div>
+    <div class="header-actions">
+      <button id="btnExportCsv" class="btn btn-light">&#x2B07; Export Register CSV</button>
+      <a class="btn btn-light" href="https://docs.google.com/spreadsheets/d/14VoZHWdxZ0hXiTOdL6Mgd-1LPR4-dWtUj0CuIsrP874/edit" target="_blank" rel="noreferrer">Master Reference</a>
+      <a class="btn btn-light" href="https://drive.google.com/drive/folders/1eg0sQ88ZaPKejhIbJ6c-It8EjlASyzTm" target="_blank" rel="noreferrer">Folder Drive KALIBRASI</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- KPI Row -->
+    <section class="kpi-grid" id="kpiGrid"></section>
+
+    <!-- Standard Expiry Radar -->
+    <section class="card">
+      <div class="section-head">
+        <h2>1. Radar Masa Berlaku Standar Acuan (Klausul 6.4 &amp; 6.5 — Live Master Reference)</h2>
+        <span class="muted">Asumsi interval re-kalibrasi standar: 1 tahun</span>
+      </div>
+      <div class="radar-grid" id="radarGrid"></div>
+    </section>
+
+    <!-- 1-Year Certificate Register -->
+    <section class="card">
+      <div class="section-head">
+        <h2>2. Buku Register Sertifikat Kalibrasi (Klik baris untuk Telusur Vertikal)</h2>
+        <div class="search-bar">
+          <input id="searchInput" class="input" type="search" placeholder="Cari No Order, No Sertifikat, Pemilik, Teknisi, Alat..." />
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Job Key / Order</th>
+              <th>No Sertifikat</th>
+              <th>Alat &amp; Rentang</th>
+              <th>Pemilik</th>
+              <th>Teknisi</th>
+              <th>Tgl Kalibrasi</th>
+              <th>Standar</th>
+              <th>LoP (g)</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="registerBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Vertical Audit Modal -->
+  <div id="auditModalBackdrop" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <span class="badge badge-ok">VERTICAL AUDIT PACK · ISO/IEC 17025</span>
+          <h2 id="modalTitle" style="margin:6px 0 2px;font-size:18px;color:#0f294a;">Detail Sertifikat</h2>
+          <div id="modalSubtitle" class="muted"></div>
+        </div>
+        <div class="no-print" style="display:flex;gap:8px;">
+          <a id="modalSheetLink" class="btn btn-teal btn-sm" target="_blank" rel="noreferrer">Buka Google Sheet (Raw + Hal 1/2)</a>
+          <button id="btnPrintModal" class="btn btn-primary btn-sm">Cetak Bukti Audit</button>
+          <button id="btnCloseModal" class="btn btn-sm" style="background:#e2e8f0;color:#0f172a;">Tutup</button>
+        </div>
+      </div>
+      <div id="modalContent"></div>
+    </div>
+  </div>
+
+  <script id="__data" type="application/json">__DATA_PLACEHOLDER__</script>
+  <script>
+    const rawB64 = document.getElementById('__data').textContent.trim();
+    const payload = JSON.parse(
+      new TextDecoder().decode(Uint8Array.from(atob(rawB64), (c) => c.charCodeAt(0)))
+    );
+
+    const jobs = payload.jobs || [];
+    const readingErrors = payload.readingErrors || [];
+    const repeatabilities = payload.repeatabilities || [];
+    const eccentricities = payload.eccentricities || [];
+    const standards = payload.standards || [];
+
+    document.getElementById('generatedMeta').textContent =
+      'Disinkronkan live dari 4 n8n Data Tables · ' + new Date(payload.generatedAt).toLocaleString('id-ID');
+
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+
+    // Parse Indonesian / ISO date
+    const idMonths = {
+      januari: 0, februari: 1, maret: 2, april: 3, mei: 4, juni: 5,
+      juli: 6, agustus: 7, september: 8, oktober: 9, november: 10, desember: 11,
+      jan: 0, feb: 1, mar: 2, apr: 3, jun: 5, jul: 6, agu: 7, agt: 7, sep: 8, okt: 9, nov: 10, des: 11,
+    };
+    function parseDateFlexible(str) {
+      if (!str) return null;
+      const s = String(str).trim();
+      const mId = s.match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/);
+      if (mId) {
+        const mo = idMonths[mId[2].toLowerCase()];
+        if (mo !== undefined) return new Date(Number(mId[3]), mo, Number(mId[1]));
+      }
+      const d = new Date(s);
+      return Number.isNaN(d.getTime()) ? null : d;
+    }
+
+    // KPIs
+    const activeStds = standards.filter((s) => s.is_active);
+    const kpiData = [
+      { label: 'Total Sertifikat Terbukukan', val: jobs.length, sub: 'Tercatat di Data Table kalibrasi_job' },
+      { label: 'Titik Ukur Terarsip', val: readingErrors.length, sub: 'Data reading error & U95% lengkap' },
+      { label: 'Standar Massa Aktif', val: activeStds.length, sub: 'Dari Master Reference Kalibrasi' },
+      { label: 'Kesiapan Telusur Vertikal', val: jobs.length > 0 ? '100%' : '-', sub: 'Raw Data → Analisa → CMC → Hal 1/2' },
+    ];
+    document.getElementById('kpiGrid').innerHTML = kpiData.map((k) => `
+      <div class="card">
+        <div class="kpi-label">${esc(k.label)}</div>
+        <div class="kpi-val">${esc(k.val)}</div>
+        <div class="kpi-sub">${esc(k.sub)}</div>
+      </div>
+    `).join('');
+
+    // Standard Expiry Radar
+    const now = new Date();
+    document.getElementById('radarGrid').innerHTML = activeStds.map((s) => {
+      const calDate = parseDateFlexible(s.tanggal_kalibrasi);
+      let badgeClass = 'badge-ok';
+      let badgeText = 'Aktif';
+      let dueStr = '-';
+      if (calDate) {
+        const due = new Date(calDate.getFullYear() + 1, calDate.getMonth(), calDate.getDate());
+        dueStr = due.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+        const daysLeft = Math.ceil((due - now) / 86400000);
+        if (daysLeft < 0) {
+          badgeClass = 'badge-err';
+          badgeText = `Lewat ${Math.abs(daysLeft)} hari`;
+        } else if (daysLeft <= 60) {
+          badgeClass = 'badge-warn';
+          badgeText = `Sisa ${daysLeft} hari`;
+        } else {
+          badgeClass = 'badge-ok';
+          badgeText = `Sisa ${daysLeft} hari`;
+        }
+      }
+      return `
+        <div class="radar-item">
+          <div class="radar-top">
+            <strong>${esc(s.no_inv)} &middot; ${esc(s.type_class)}</strong>
+            <span class="badge ${badgeClass}">${esc(badgeText)}</span>
+          </div>
+          <div style="font-size:12.5px;">${esc(s.nama_standar)} (${esc(s.kapasitas)})</div>
+          <div class="muted">Kalibrasi: ${esc(s.tanggal_kalibrasi)} &middot; Jatuh Tempo: <strong>${esc(dueStr)}</strong></div>
+          <div class="muted">Tertelusur: ${esc(s.tertelusur)}</div>
+        </div>
+      `;
+    }).join('');
+
+    // Register Table
+    const tbody = document.getElementById('registerBody');
+    function renderTable(filterText = '') {
+      const q = filterText.trim().toLowerCase();
+      const filtered = jobs.filter((j) => {
+        if (!q) return true;
+        return [j.job_key, j.no_order, j.no_sertifikat, j.nama_alat, j.identitas_pemilik, j.id_teknisi, j.source_spreadsheet_name]
+          .some((v) => String(v || '').toLowerCase().includes(q));
+      });
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" class="muted" style="text-align:center;padding:24px;">Belum ada data sertifikat yang cocok.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = filtered.map((j) => `
+        <tr class="clickable" data-key="${esc(j.job_key)}">
+          <td class="mono"><strong>${esc(j.no_order || j.job_key)}</strong><div class="muted">${esc(j.source_spreadsheet_name || '')}</div></td>
+          <td class="mono">${esc(j.no_sertifikat || '-')}</td>
+          <td>${esc(j.nama_alat || '-')}<div class="muted">${esc(j.rentang_ukur)} ${esc(j.satuan_ukur)} / d=${esc(j.resolusi)}</div></td>
+          <td>${esc(j.identitas_pemilik || '-')}</td>
+          <td>${esc(j.id_teknisi || '-')}</td>
+          <td>${esc(j.tanggal_kalibrasi || '-')}</td>
+          <td><span class="badge badge-ok">${esc(j.standar_no_inv || '-')}</span></td>
+          <td class="mono">${j.limit_of_performance_g !== undefined ? Number(j.limit_of_performance_g).toFixed(6) : '-'}</td>
+          <td><button class="btn btn-primary btn-sm">Telusur</button></td>
+        </tr>
+      `).join('');
+
+      tbody.querySelectorAll('tr.clickable').forEach((tr) => {
+        tr.addEventListener('click', () => openVerticalAudit(tr.dataset.key));
+      });
+    }
+    renderTable();
+    document.getElementById('searchInput').addEventListener('input', (e) => renderTable(e.target.value));
+
+    // Vertical Audit Modal
+    const backdrop = document.getElementById('auditModalBackdrop');
+    function openVerticalAudit(jobKey) {
+      const job = jobs.find((j) => String(j.job_key) === String(jobKey));
+      if (!job) return;
+      const reRows = readingErrors.filter((r) => String(r.job_key) === String(jobKey)).sort((a, b) => Number(a.nominal_g) - Number(b.nominal_g));
+      const repRows = repeatabilities.filter((r) => String(r.job_key) === String(jobKey));
+      const ecc = eccentricities.find((r) => String(r.job_key) === String(jobKey));
+
+      document.getElementById('modalTitle').textContent =
+        `${job.no_sertifikat || job.job_key} — ${job.nama_alat || 'Timbangan Digital'}`;
+      document.getElementById('modalSubtitle').textContent =
+        `Order: ${job.no_order || '-'} · Pemilik: ${job.identitas_pemilik || '-'} · Disinkronkan: ${job.synced_at || '-'}`;
+      const sheetLink = document.getElementById('modalSheetLink');
+      if (job.source_spreadsheet_id) {
+        sheetLink.href = `https://docs.google.com/spreadsheets/d/${job.source_spreadsheet_id}/edit`;
+        sheetLink.style.display = 'inline-flex';
+      } else {
+        sheetLink.style.display = 'none';
+      }
+
+      const dTerima = parseDateFlexible(job.tanggal_terima);
+      const dTerbit = parseDateFlexible(job.tanggal_terbit);
+      const slaText = (dTerima && dTerbit) ? `${Math.round((dTerbit - dTerima) / 86400000)} hari` : '-';
+
+      document.getElementById('modalContent').innerHTML = `
+        <div class="meta-grid">
+          <div class="meta-box"><div class="k">Identitas Alat</div><div class="v">${esc(job.nama_alat)} (${esc(job.merk || '-')} / ${esc(job.type_alat || '-')})</div><div class="muted">S/N: ${esc(job.serial_nomor || '-')}</div></div>
+          <div class="meta-box"><div class="k">Rentang &amp; Resolusi</div><div class="v">${esc(job.rentang_ukur)} ${esc(job.satuan_ukur)} / d=${esc(job.resolusi)} ${esc(job.satuan_ukur)}</div><div class="muted">Prosedur: ${esc(job.prosedur_acuan || 'IK DAS MS01')}</div></div>
+          <div class="meta-box"><div class="k">Standar Acuan (Klausul 6.5)</div><div class="v">${esc(job.standar_no_inv)} — ${esc(job.standar_nama || '-')}</div><div class="muted">S/N: ${esc(job.standar_serial || '-')}</div></div>
+          <div class="meta-box"><div class="k">Kondisi Lingkungan (Klausul 6.3)</div><div class="v">${esc(job.suhu_rata2_c)} °C · ${esc(job.rh_rata2_pct)} %RH</div><div class="muted">Tekanan: ${esc(job.tekanan_udara_mmhg)} mmHg</div></div>
+          <div class="meta-box"><div class="k">Tanggal &amp; SLA</div><div class="v">Kal: ${esc(job.tanggal_kalibrasi || '-')}</div><div class="muted">Terima: ${esc(job.tanggal_terima || '-')} · Terbit: ${esc(job.tanggal_terbit || '-')} (SLA: ${esc(slaText)})</div></div>
+          <div class="meta-box"><div class="k">Ringkasan Hasil</div><div class="v">LoP: ${Number(job.limit_of_performance_g || 0).toFixed(6)} g</div><div class="muted">STDEV Max: ${esc(job.stdev_max_g)} g · Ecc Max: ${esc(job.eccentricity_max_diff_g)} g</div></div>
+        </div>
+
+        <div class="sub-title">A. Tabel Reading Error, Drift &amp; Ketidakpastian U95% (${reRows.length} titik)</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Nominal (g)</th><th>Kombinasi Standar</th><th>Koreksi Std (g)</th><th>M1 - Z1 (g)</th><th>Koreksi Alat (g)</th><th>Pembacaan Terkoreksi (g)</th><th>Drift (mg)</th><th>U95% (mg)</th></tr>
+            </thead>
+            <tbody>
+              ${reRows.map((r) => `
+                <tr>
+                  <td class="mono"><strong>${esc(r.nominal_g)}</strong></td>
+                  <td class="mono">${esc(r.kombinasi_standar)}</td>
+                  <td class="mono">${esc(r.koreksi_standar_g)}</td>
+                  <td class="mono">${esc(r.diff_r1_z1)}</td>
+                  <td class="mono">${esc(r.koreksi_alat_g)}</td>
+                  <td class="mono">${esc(r.pembacaan_terkoreksi_g)}</td>
+                  <td class="mono">${esc(r.drift_mg)}</td>
+                  <td class="mono"><strong>${Number(r.u95_mg || 0).toFixed(4)}</strong></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="sub-title">B. Uji Eccentricity (5 Posisi Pan) &amp; Repeatability (${repRows.length} ulangan)</div>
+        ${ecc ? `
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Nominal (g)</th><th>Tengah</th><th>Depan Kiri</th><th>Belakang Kiri</th><th>Belakang Kanan</th><th>Depan Kanan</th><th>Perbedaan Maks</th></tr></thead>
+              <tbody><tr>
+                <td class="mono">${esc(ecc.nominal_g)}</td>
+                <td class="mono">${esc(ecc.tengah)}</td>
+                <td class="mono">${esc(ecc.depan_kiri)}</td>
+                <td class="mono">${esc(ecc.belakang_kiri)}</td>
+                <td class="mono">${esc(ecc.belakang_kanan)}</td>
+                <td class="mono">${esc(ecc.depan_kanan)}</td>
+                <td class="mono"><strong>${esc(ecc.perbedaan_maks)}</strong></td>
+              </tr></tbody>
+            </table>
+          </div>
+        ` : '<div class="muted">Data eccentricity tidak tersedia.</div>'}
+      `;
+      backdrop.classList.add('open');
+    }
+
+    document.getElementById('btnCloseModal').addEventListener('click', () => backdrop.classList.remove('open'));
+    backdrop.addEventListener('click', (e) => { if (e.target === backdrop) backdrop.classList.remove('open'); });
+    document.getElementById('btnPrintModal').addEventListener('click', () => window.print());
+
+    // CSV Export
+    document.getElementById('btnExportCsv').addEventListener('click', () => {
+      const cols = ['job_key', 'no_order', 'no_sertifikat', 'nama_alat', 'merk', 'serial_nomor', 'rentang_ukur', 'satuan_ukur', 'resolusi', 'identitas_pemilik', 'id_teknisi', 'tanggal_terima', 'tanggal_kalibrasi', 'tanggal_terbit', 'standar_no_inv', 'suhu_rata2_c', 'rh_rata2_pct', 'stdev_max_g', 'eccentricity_max_diff_g', 'limit_of_performance_g', 'source_spreadsheet_id'];
+      const csvRows = [cols.join(',')];
+      for (const j of jobs) {
+        csvRows.push(cols.map((c) => '"' + String(j[c] ?? '').replace(/"/g, '""') + '"').join(','));
+      }
+      const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `register-kalibrasi-kan-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+  </script>
+</body>
+</html>

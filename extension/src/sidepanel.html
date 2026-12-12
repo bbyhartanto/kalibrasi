@@ -16,6 +16,7 @@
       </div>
     </div>
     <div class="header-actions">
+      <a id="btnAuditRegister" class="icon-btn icon-btn-pill" target="_blank" rel="noreferrer" title="Buka KAN Audit Register &amp; Telusur Vertikal">&#x1F4CB; Audit</a>
       <button id="btnRefresh" class="icon-btn" title="Refresh status sheet">&#x21bb;</button>
       <button id="btnSettings" class="icon-btn" title="Pengaturan Webhook">&#x2699;</button>
     </div>
@@ -54,6 +55,7 @@
       <div class="stack-actions">
         <a id="linkKalibrasiFolder" class="btn btn-primary" target="_blank" rel="noreferrer">Buka Folder Drive KALIBRASI</a>
         <a id="linkMasterRef" class="btn btn-secondary" target="_blank" rel="noreferrer">Buka Master Reference Kalibrasi</a>
+        <a id="linkAuditRegisterEmpty" class="btn btn-indigo" target="_blank" rel="noreferrer">&#x1F4CB; Buka KAN Audit Register (1-Tahun)</a>
       </div>
     </section>
 
@@ -105,6 +107,24 @@
         <button id="btnCreateReference" class="btn btn-teal btn-full">
           + Create Reference &amp; Koreksi Ruang
         </button>
+      </section>
+
+      <!-- PRE-AUDIT CHECK (KAN / ISO 17025) -->
+      <section class="card step-card audit-card" id="auditCard">
+        <div class="step-header">
+          <span class="step-badge step-audit">&#x2713;</span>
+          <div>
+            <h2>Pre-Audit Check (KAN / ISO 17025)</h2>
+            <p class="step-desc">Cek 8 guardrail SOP <code>IK DAS MS01</code>, SLA, lingkungan, outlier &amp; masa berlaku standar sebelum generate sertifikat.</p>
+          </div>
+          <span id="auditVerdictChip" class="done-chip hidden">-</span>
+        </div>
+
+        <button id="btnRunPreAudit" class="btn btn-indigo btn-full">
+          &#x1F50D; Run Pre-Audit Check (KAN)
+        </button>
+
+        <div id="auditResultBox" class="audit-result hidden"></div>
       </section>
 
       <!-- STEP 3 -->

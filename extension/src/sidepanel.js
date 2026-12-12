@@ -1,14 +1,17 @@
 import {
   DEFAULT_API_BASE,
+  AUDIT_REGISTER_URL,
   KALIBRASI_FOLDER_URL,
   MASTER_REF_URL,
   extractSpreadsheetId,
   getApiBase,
   setApiBase,
+  getAuditRegisterUrl,
   inspectSheet,
   createWorksheet,
   createReference,
   generateCertificate,
+  runPreAuditCheck,
 } from './api.js';
 
 const state = {
@@ -18,6 +21,7 @@ const state = {
 };
 
 const el = {
+  btnAuditRegister: document.getElementById('btnAuditRegister'),
   btnRefresh: document.getElementById('btnRefresh'),
   btnSettings: document.getElementById('btnSettings'),
   settingsPanel: document.getElementById('settingsPanel'),
@@ -34,6 +38,7 @@ const el = {
   emptyState: document.getElementById('emptyState'),
   linkKalibrasiFolder: document.getElementById('linkKalibrasiFolder'),
   linkMasterRef: document.getElementById('linkMasterRef'),
+  linkAuditRegisterEmpty: document.getElementById('linkAuditRegisterEmpty'),
   builderSteps: document.getElementById('builderSteps'),
 
   step1Done: document.getElementById('step1Done'),
@@ -48,6 +53,10 @@ const el = {
   refOverwrite: document.getElementById('refOverwrite'),
   btnCreateReference: document.getElementById('btnCreateReference'),
 
+  auditVerdictChip: document.getElementById('auditVerdictChip'),
+  btnRunPreAudit: document.getElementById('btnRunPreAudit'),
+  auditResultBox: document.getElementById('auditResultBox'),
+
   genEnvSelect: document.getElementById('genEnvSelect'),
   genOverwrite: document.getElementById('genOverwrite'),
   btnGenerateCert: document.getElementById('btnGenerateCert'),
@@ -59,6 +68,14 @@ const el = {
 
 el.linkKalibrasiFolder.href = KALIBRASI_FOLDER_URL;
 el.linkMasterRef.href = MASTER_REF_URL;
+el.btnAuditRegister.href = AUDIT_REGISTER_URL;
+el.linkAuditRegisterEmpty.href = AUDIT_REGISTER_URL;
+
+async function syncAuditRegisterLinks() {
+  const url = await getAuditRegisterUrl();
+  el.btnAuditRegister.href = url;
+  el.linkAuditRegisterEmpty.href = url;
+}
 
 function addLog(message, type = 'info') {
   const li = document.createElement('li');
@@ -74,7 +91,13 @@ function setDot(mode) {
 
 function setBusy(isBusy, activeBtn = null, loadingLabel = '') {
   state.busy = isBusy;
-  const buttons = [el.btnCreateWorksheet, el.btnCreateReference, el.btnGenerateCert, el.btnRefresh];
+  const buttons = [
+    el.btnCreateWorksheet,
+    el.btnCreateReference,
+    el.btnRunPreAudit,
+    el.btnGenerateCert,
+    el.btnRefresh,
+  ];
   for (const b of buttons) {
     b.disabled = isBusy;
   }
@@ -183,6 +206,123 @@ function renderReferenceCatalog(catalog) {
     wrap.appendChild(sub);
     row.appendChild(wrap);
     el.standardChecklist.appendChild(row);
+  }
+}
+
+function renderPreAuditResult(res) {
+  el.auditResultBox.replaceChildren();
+  if (!res || !res.ok) {
+    el.auditResultBox.classList.add('hidden');
+    el.auditVerdictChip.classList.add('hidden');
+    return;
+  }
+
+  const verdict = String(res.verdict || 'WARNING').toUpperCase();
+  const vKey = verdict === 'PASS' ? 'pass' : (verdict === 'REJECT' ? 'reject' : 'warn');
+
+  el.auditVerdictChip.textContent = `${verdict} · ${res.score ?? 0}%`;
+  el.auditVerdictChip.className = `done-chip chip-${vKey}`;
+
+  const banner = document.createElement('div');
+  banner.className = `audit-banner verdict-${vKey}`;
+
+  const top = document.createElement('div');
+  top.className = 'audit-banner-top';
+  const title = document.createElement('strong');
+  title.textContent =
+    verdict === 'PASS'
+      ? '✅ Pre-Audit LOLOS'
+      : verdict === 'WARNING'
+        ? '⚠️ Pre-Audit Catatan Peringatan'
+        : '⛔ Pre-Audit DITEMUKAN TEMUAN KRITIS';
+  const scoreEl = document.createElement('span');
+  scoreEl.className = 'audit-score';
+  scoreEl.textContent = `Skor ${res.score ?? 0}% (${res.passCount ?? 0}✓ / ${res.warnCount ?? 0}! / ${res.failCount ?? 0}✕)`;
+  top.appendChild(title);
+  top.appendChild(scoreEl);
+
+  const summary = document.createElement('div');
+  summary.textContent = res.narrativeSummary || '';
+  banner.appendChild(top);
+  banner.appendChild(summary);
+  el.auditResultBox.appendChild(banner);
+
+  const list = document.createElement('div');
+  list.className = 'audit-check-list';
+  for (const chk of res.checks || []) {
+    const item = document.createElement('div');
+    item.className = 'audit-check-item';
+
+    const head = document.createElement('div');
+    head.className = 'audit-check-head';
+
+    const left = document.createElement('div');
+    const clause = document.createElement('span');
+    clause.className = 'audit-clause';
+    clause.textContent = chk.clause || '';
+    const chkTitle = document.createElement('div');
+    chkTitle.className = 'audit-check-title';
+    chkTitle.textContent = chk.title || '';
+    left.appendChild(clause);
+    left.appendChild(chkTitle);
+
+    const status = String(chk.status || 'WARN').toUpperCase();
+    const badge = document.createElement('span');
+    badge.className = `audit-badge ${
+      status === 'PASS' ? 'badge-pass' : status === 'FAIL' ? 'badge-fail' : 'badge-warn'
+    }`;
+    badge.textContent = status;
+
+    head.appendChild(left);
+    head.appendChild(badge);
+    item.appendChild(head);
+
+    if (chk.detail) {
+      const detail = document.createElement('div');
+      detail.className = 'audit-detail';
+      detail.textContent = chk.detail;
+      item.appendChild(detail);
+    }
+    if (chk.hint) {
+      const hint = document.createElement('div');
+      hint.className = 'audit-hint';
+      hint.textContent = `Saran: ${chk.hint}`;
+      item.appendChild(hint);
+    }
+    list.appendChild(item);
+  }
+
+  el.auditResultBox.appendChild(list);
+  el.auditResultBox.classList.remove('hidden');
+}
+
+async function handlePreAuditCheck() {
+  if (!state.spreadsheetId || state.busy) return;
+  setBusy(true, el.btnRunPreAudit, 'Menjalankan 8 cek ISO 17025...');
+  hideDiagnostic();
+  try {
+    const res = await runPreAuditCheck({
+      spreadsheetId: state.spreadsheetId,
+      envLocation: el.genEnvSelect.value || 'INLAB',
+    });
+    if (!res.ok) {
+      showDiagnostic('warn', res.message || 'Gagal menjalankan Pre-Audit Check.');
+      addLog(res.message || 'Pre-Audit gagal.', 'err');
+      el.auditResultBox.classList.add('hidden');
+      el.auditVerdictChip.classList.add('hidden');
+    } else {
+      renderPreAuditResult(res);
+      const logType = res.verdict === 'PASS' ? 'ok' : res.verdict === 'REJECT' ? 'err' : 'info';
+      addLog(
+        `Pre-Audit KAN: ${res.verdict} (Skor ${res.score}% · ${res.passCount} PASS, ${res.warnCount} WARN, ${res.failCount} FAIL).`,
+        logType
+      );
+    }
+  } catch (err) {
+    showDiagnostic('err', `Error Pre-Audit: ${err.message}`);
+    addLog(`Pre-Audit error: ${err.message}`, 'err');
+  } finally {
+    setBusy(false, el.btnRunPreAudit);
   }
 }
 
@@ -378,17 +518,20 @@ el.btnSettings.addEventListener('click', async () => {
 });
 el.btnSaveSettings.addEventListener('click', async () => {
   const saved = await setApiBase(el.apiBaseInput.value);
+  await syncAuditRegisterLinks();
   addLog(`Webhook Base URL disimpan: ${saved}`, 'info');
   el.settingsPanel.classList.add('hidden');
   detectAndInspect();
 });
 el.btnResetSettings.addEventListener('click', async () => {
   await setApiBase(DEFAULT_API_BASE);
+  await syncAuditRegisterLinks();
   el.apiBaseInput.value = DEFAULT_API_BASE;
   addLog('Webhook Base URL dikembalikan ke default.', 'info');
 });
 el.btnCreateWorksheet.addEventListener('click', handleCreateWorksheet);
 el.btnCreateReference.addEventListener('click', handleCreateReference);
+el.btnRunPreAudit.addEventListener('click', handlePreAuditCheck);
 el.btnGenerateCert.addEventListener('click', handleGenerateCert);
 el.btnClearLog.addEventListener('click', () => {
   el.activityLog.replaceChildren();
@@ -399,10 +542,13 @@ chrome.runtime.onMessage.addListener((msg) => {
     const nextId = extractSpreadsheetId(msg.url);
     if (nextId !== state.spreadsheetId) {
       el.genSummaryBox.classList.add('hidden');
+      el.auditResultBox.classList.add('hidden');
+      el.auditVerdictChip.classList.add('hidden');
       detectAndInspect(msg.url);
     }
   }
 });
 
 // Initial load
+syncAuditRegisterLinks();
 detectAndInspect();
