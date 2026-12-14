@@ -59,6 +59,48 @@ Membangun **Spreadsheet-Native Calibration Automation & ISO/IEC 17025 (KAN) Audi
 - **Fase 2 (Minggu 2):** Bangun Thin Web App CP 1–3 (`/orders`, `/receiving`, `/assignments`) dan uji *end-to-end* hingga auto-create Google Sheet terisi header.
 - **Fase 3 (Minggu 3):** Tutup loop CP 5–7 (Pre-Audit baca `audit_rules_config` + tulis ke Ledger, halaman `/audit` Approval + Lock Sheet + Export PDF ber-hash).
 
+### 3.5 Agentic Workflow Diagram (Hybrid Deterministic + AI Agents)
+
+```mermaid
+flowchart TD
+    subgraph CP13["Hulu: Intake, Penerimaan & Penugasan (CP 1-3)"]
+        A["Klien: PO / Email / WA"] --> B["Agent 1: Intake & Kaji Ulang Agent (ISO 17025 7.1)"]
+        B -->|"Ekstrak PO + Cek Ruang Lingkup & Standar Aktif"| C["Admin CS: Konfirmasi Order"]
+        C --> D["Meja Penerimaan: Foto Kamera HP + QR Label (7.4)"]
+        D --> E["Penyelia: Pilih Teknisi (Guardrail SK Kompetensi 6.2)"]
+        E --> F["n8n Provisioning: Auto-Create Google Sheet + Pre-fill Header"]
+    end
+
+    subgraph CP45["Meja Lab: Pengukuran & Hybrid Pre-Audit (CP 4-5)"]
+        F --> G["Teknisi: Ukur & Isi worksheet data (Google Sheets + Chrome Ext)"]
+        G --> H["Deterministic Engine: 8 Guardrail ISO 17025 (Nol Halusinasi)"]
+        H --> I["Agent 2: AI Quality Reviewer (Konteks SOP/IK + Histori Drift Alat)"]
+        I --> J{"Pre-Audit Verdict?"}
+        J -->|"REJECT / Perlu Perbaikan"| G
+        J -->|"PASS"| K["n8n Builder: Generate 8 Tab (100% Rumus Live GSheet)"]
+    end
+
+    subgraph CP67["Hilir: Approval, Immutable Ledger & KAN Audit (CP 6-7)"]
+        K --> L["Penyelia / Manager Mutu: Review & Approve (Segregation of Duties 7.8)"]
+        L -->|"Revisi"| G
+        L -->|"Approved"| M["n8n Release: Lock Sheet Read-Only + Export PDF (SHA-256)"]
+        M --> N[("PostgreSQL Append-Only Audit Ledger (ALCOA+)")]
+        C -.->|"EVENT: ORDER_REVIEWED"| N
+        D -.->|"EVENT: ITEM_RECEIVED + Foto Hash"| N
+        E -.->|"EVENT: ASSIGNED + SK Check"| N
+        J -.->|"EVENT: PRE_AUDIT_LOG"| N
+    end
+
+    subgraph AUDIT["Audit Readiness & Proactive Watchdog"]
+        N --> O["Agent 3: KAN Audit Co-Pilot (Query Natural + Vertical Audit Pack)"]
+        N --> P["Watchdog Agent (Cron): Radar Expiry Standar 6.5 & SK Teknisi 6.2"]
+        O --> Q["Asesor KAN: Bukti Telusur Vertikal < 10 Detik (PDF / CSV / Link Raw)"]
+        P --> R["Notifikasi WA / Email ke Manager Mutu"]
+    end
+```
+
+> **Prinsip Keamanan Metrologi:** AI Agent **tidak pernah** menghitung koreksi atau ketidakpastian (U95% / CMC). Seluruh perhitungan angka & batas toleransi tetap 100% deterministik (rumus live Google Sheets + rigid rules), sementara AI bekerja di lapisan konteks, ekstraksi dokumen, deteksi drift historis, dan *audit query*.
+
 ---
 
 ## 4. Indeks Dokumen Proyek (`docs/`)
@@ -75,6 +117,7 @@ Membangun **Spreadsheet-Native Calibration Automation & ISO/IEC 17025 (KAN) Audi
 
 | Tanggal | Ringkasan Perubahan |
 |---|---|
+| 2026-12-14 | Menambahkan diagram Mermaid **Agentic Workflow (Hybrid Deterministic + AI Agents)** pada `docs/ARCHITECTURE_STATUS.md` (3 agen: Intake, Hybrid Quality Reviewer, KAN Audit Co-Pilot & Watchdog). |
 | 2026-12-14 | Menetapkan standing rule (`AGENTS.md`) untuk auto-update `docs/ARCHITECTURE_STATUS.md` + auto commit/push; merampungkan Tech Stack & Architecture Plan Checkpoint 1–3 (7 tabel Postgres + 4 fase build). |
 | 2026-12-12 | Merilis KAN Audit Demo (`v0.3.0`): workflow n8n `XRodax9rhyrDLmBA` (8 guardrail ISO 17025 + KAN Audit Register live), update Chrome Extension `v0.3.0`, playbook `demo-scenario-kan-audit.html`, `blueprint-checkpoint-1-3-audit-ledger.html`, dan `project-specs-and-economics-brief.md`. |
 | 2026-12-12 | Merilis `Kalibrasi Sheet Builder API` v2.1 (`Xg09PVRfewKR1HIi`) dengan 100% rumus live Google Sheets (8 tab lengkap, DAG copy/rename order) + Chrome Extension `v0.2.0`. |
