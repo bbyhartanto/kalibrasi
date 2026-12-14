@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blueprint Orkestrasi Checkpoint 1&ndash;3 &amp; Audit Ledger (ISO/IEC 17025)</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --navy: #0f294a;
+      --blue: #1d4ed8;
+      --teal: #0f766e;
+      --indigo: #4338ca;
+      --ok-bg: #f0fdf4;
+      --ok-border: #bbf7d0;
+      --ok-text: #166534;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+      --warn-text: #92400e;
+      --err-bg: #fef2f2;
+      --err-border: #fecaca;
+      --err-text: #991b1b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    header {
+      background: linear-gradient(135deg, #0f294a 0%, #0f4c64 58%, #312e81 100%);
+      color: #ffffff;
+      padding: 28px 24px;
+      box-shadow: 0 3px 14px rgba(15, 23, 42, 0.2);
+    }
+    .header-inner {
+      max-width: 1080px;
+      margin: 0 auto;
+    }
+    .eyebrow {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 24px;
+      letter-spacing: -0.02em;
+    }
+    header p {
+      margin: 8px 0 0;
+      color: #dbeafe;
+      max-width: 820px;
+      font-size: 14px;
+    }
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 16px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      border: none;
+    }
+    .btn-glass {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+    }
+    .btn-glass:hover { background: rgba(255, 255, 255, 0.24); }
+
+    main {
+      max-width: 1080px;
+      margin: 22px auto 60px;
+      padding: 0 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 22px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .card h2 {
+      margin: 0;
+      font-size: 17px;
+      color: var(--navy);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .badge-blue { background: #dbeafe; color: #1e40af; }
+    .badge-teal { background: #ccfbf1; color: #115e59; }
+    .badge-indigo { background: #e0e7ff; color: #3730a3; }
+    .badge-ok { background: var(--ok-bg); color: var(--ok-text); border: 1px solid var(--ok-border); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); }
+
+    .callout {
+      background: #f8fafc;
+      border-left: 4px solid var(--indigo);
+      padding: 12px 15px;
+      border-radius: 0 10px 10px 0;
+      font-size: 13.5px;
+      color: #1e293b;
+      margin-bottom: 14px;
+    }
+    .callout.teal { border-left-color: var(--teal); background: #f0fdfa; }
+
+    /* End-to-End Flow Ribbon */
+    .flow-ribbon {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .flow-step {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      background: #f8fafc;
+      position: relative;
+    }
+    .flow-step.new-scope {
+      border-color: #c7d2fe;
+      background: #eef2ff;
+    }
+    .flow-step.existing-scope {
+      border-color: #99f6e4;
+      background: #f0fdfa;
+    }
+    .flow-num {
+      font-size: 10.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--indigo);
+    }
+    .flow-step.existing-scope .flow-num { color: var(--teal); }
+    .flow-title {
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--navy);
+      margin: 3px 0;
+    }
+    .flow-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    /* Checkpoint Cards */
+    .cp-card {
+      border-left: 5px solid var(--blue);
+    }
+    .cp-card.cp-2 { border-left-color: var(--indigo); }
+    .cp-card.cp-3 { border-left-color: var(--teal); }
+    .cp-goal {
+      margin: 0 0 12px;
+      font-size: 13px;
+      color: #334155;
+      background: #f8fafc;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .ba-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 14px;
+    }
+    .ba-box {
+      border-radius: 10px;
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+    }
+    .ba-before {
+      background: var(--err-bg);
+      border-color: var(--err-border);
+    }
+    .ba-after {
+      background: var(--ok-bg);
+      border-color: var(--ok-border);
+    }
+    .ba-box h3 {
+      margin: 0 0 8px;
+      font-size: 13.5px;
+    }
+    .ba-before h3 { color: var(--err-text); }
+    .ba-after h3 { color: var(--ok-text); }
+    .ba-box ul {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 13px;
+    }
+    .ba-box li { margin-bottom: 6px; }
+    .ba-box li:last-child { margin-bottom: 0; }
+
+    /* Persona & Stack Table */
+    .persona-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .persona-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 14px;
+      background: #f8fafc;
+    }
+    .persona-box strong {
+      display: block;
+      color: var(--navy);
+      font-size: 13.5px;
+      margin-bottom: 4px;
+    }
+    .persona-box p {
+      margin: 0;
+      font-size: 12.5px;
+      color: #475569;
+    }
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 11px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: #f8fafc;
+      color: #334155;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .col-rec {
+      background: #f0fdfa;
+    }
+    th.col-rec {
+      background: #ccfbf1;
+      color: #115e59;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12px;
+      background: rgba(15, 23, 42, 0.06);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    /* Discovery Interview Sheet */
+    .q-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .q-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      background: #f8fafc;
+    }
+    .q-top {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      font-weight: 600;
+      color: var(--navy);
+      margin-bottom: 7px;
+    }
+    .q-top input[type="checkbox"] {
+      margin-top: 3px;
+      width: 16px;
+      height: 16px;
+      accent-color: var(--teal);
+      flex-shrink: 0;
+    }
+    .q-note {
+      width: 100%;
+      min-height: 54px;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      font-family: inherit;
+      font-size: 12.5px;
+      background: #ffffff;
+      resize: vertical;
+    }
+    .q-note:focus {
+      outline: none;
+      border-color: var(--indigo);
+    }
+    .btn-sm {
+      background: #e2e8f0;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-sm:hover { background: #cbd5e1; }
+    .footer-note {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    @media print {
+      body { background: #ffffff; }
+      header { box-shadow: none; }
+      .no-print { display: none !important; }
+      .card { break-inside: avoid; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <span class="eyebrow">Brainstorm &amp; Architecture Blueprint &middot; ISO/IEC 17025 / KAN</span>
+      <h1>Hipotesis Orkestrasi Checkpoint 1&ndash;3 &amp; Rekomendasi Stack Audit Ledger</h1>
+      <p>
+        Pemetaan <strong>Before vs After</strong> proses hulu laboratorium kalibrasi (Order &rarr; Penerimaan &rarr; Penugasan Teknisi)
+        agar tersambung tanpa putus ke Google Sheets Workbench + Chrome Extension + KAN Audit Register.
+      </p>
+      <div class="header-actions no-print">
+        <button class="btn btn-glass" onclick="window.print()">&#x1F5A8; Cetak / Simpan PDF</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Peta Besar -->
+    <section class="card">
+      <div class="card-head">
+        <h2>Peta Rantai Bukti Hulu ke Hilir (Chain of Evidence)</h2>
+        <span class="badge badge-indigo">Checkpoint 1&ndash;3 (Fokus Brainstorm) &rarr; Checkpoint 4&ndash;7 (Prototype Sudah Ada)</span>
+      </div>
+      <div class="flow-ribbon">
+        <div class="flow-step new-scope">
+          <div class="flow-num">CP 1 &middot; &sect;7.1</div>
+          <div class="flow-title">Order &amp; Kaji Ulang</div>
+          <div class="flow-sub">Cek ruang lingkup, standar aktif &amp; SLA</div>
+        </div>
+        <div class="flow-step new-scope">
+          <div class="flow-num">CP 2 &middot; &sect;7.4</div>
+          <div class="flow-title">Penerimaan &amp; QR</div>
+          <div class="flow-sub">Inspeksi fisik, foto kamera HP, tanda terima</div>
+        </div>
+        <div class="flow-step new-scope">
+          <div class="flow-num">CP 3 &middot; &sect;6.2</div>
+          <div class="flow-title">Assign &amp; Otorisasi</div>
+          <div class="flow-sub">Cek SK teknisi &rarr; auto-create GSheet terisi header</div>
+        </div>
+        <div class="flow-step existing-scope">
+          <div class="flow-num">CP 4&ndash;5 &middot; &sect;6.3&ndash;7.6</div>
+          <div class="flow-title">Ukur &amp; Pre-Audit</div>
+          <div class="flow-sub">GSheet live + Chrome Extension 8 guardrail</div>
+        </div>
+        <div class="flow-step existing-scope">
+          <div class="flow-num">CP 6&ndash;7 &middot; &sect;7.8</div>
+          <div class="flow-title">Approval &amp; Audit Pack</div>
+          <div class="flow-sub">Terbit sertifikat, Ledger, KAN Register</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHECKPOINT 1 -->
+    <section class="card cp-card">
+      <div class="card-head">
+        <h2>Checkpoint 1: Order &amp; Kaji Ulang Permintaan</h2>
+        <span class="badge badge-blue">ISO/IEC 17025 &sect;7.1</span>
+      </div>
+      <p class="cp-goal">
+        <strong>Tujuan Audit:</strong> Membuktikan bahwa sebelum menerima pekerjaan/alat, lab sudah mengecek apakah lab <em>mampu</em>
+        (masuk ruang lingkup akreditasi KAN, standar tersedia &amp; aktif, SLA sanggup, metode disepakati klien).
+      </p>
+      <div class="ba-grid">
+        <div class="ba-box ba-before">
+          <h3>&#x26A0; Before (Hipotesis Lapangan)</h3>
+          <ul>
+            <li>Klien kirim permintaan lewat <strong>WhatsApp / Email / PO PDF</strong> (sering tidak lengkap: hanya tulis <em>&ldquo;kalibrasi timbangan 3 unit&rdquo;</em> tanpa kapasitas/resolusi).</li>
+            <li>Admin membuat penawaran di Excel/Word, lalu mencatat manual di &ldquo;Buku Order&rdquo; atau spreadsheet rekap terpisah.</li>
+            <li>Form <strong>Kaji Ulang Permintaan (&sect;7.1)</strong> sering hanya jadi kertas formalitas yang dicentang belakangan saat mau audit, bukan pengecekan nyata apakah standar acuan sedang di-rekalibrasi di BSN atau tidak.</li>
+          </ul>
+        </div>
+        <div class="ba-box ba-after">
+          <h3>&#x2705; After (Ter-orkestrasi)</h3>
+          <ul>
+            <li>Admin input data order <strong>sekali saja</strong> (beserta upload PO / screenshot permintaan).</li>
+            <li>n8n otomatis mengecek ke database: (1) apakah jenis alat &amp; kapasitas masuk ruang lingkup lab, (2) apakah standar acuan (<code>SM 001</code> dst.) <strong>aktif &amp; belum expired</strong>, (3) estimasi target SLA otomatis.</li>
+            <li>Sistem menerbitkan <code>No Order</code> resmi dan menulis record ke <strong>Audit Ledger</strong> (<code>EVENT: ORDER_REVIEWED</code>, link bukti PO di Drive, timestamp, &amp; nama admin pengkaji).</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHECKPOINT 2 -->
+    <section class="card cp-card cp-2">
+      <div class="card-head">
+        <h2>Checkpoint 2: Penerimaan, Inspeksi Fisik &amp; Identifikasi Alat</h2>
+        <span class="badge badge-indigo">ISO/IEC 17025 &sect;7.4</span>
+      </div>
+      <p class="cp-goal">
+        <strong>Tujuan Audit:</strong> Membuktikan alat yang masuk = alat yang dikalibrasi, kondisi awal terdokumentasi (mencegah sengketa bila alat sudah rusak sebelumnya), dan alat tidak tertukar.
+      </p>
+      <div class="ba-grid">
+        <div class="ba-box ba-before">
+          <h3>&#x26A0; Before (Hipotesis Lapangan)</h3>
+          <ul>
+            <li>Kurir/klien mengantar alat ke meja penerimaan. Petugas mengisi <strong>Tanda Terima Kertas</strong> (merk, tipe, S/N, kelengkapan adaptor/pan) lalu menempel stiker nomor tulisan tangan di badan alat.</li>
+            <li>Jika alat datang retak / <em>error</em> / kotor, kadang difoto memakai <strong>HP pribadi petugas</strong> dan dikirim ke grup WA &mdash; setahun kemudian saat audit KAN foto sudah tenggelam atau terhapus.</li>
+            <li>Tanggal terima di kertas sering tidak sinkron dengan tanggal yang diketik teknisi di Excel.</li>
+          </ul>
+        </div>
+        <div class="ba-box ba-after">
+          <h3>&#x2705; After (Ter-orkestrasi)</h3>
+          <ul>
+            <li>Petugas penerimaan buka layar penerimaan di <strong>HP/tablet meja depan</strong>, lalu pilih <code>No Order</code>.</li>
+            <li>Ceklis kondisi fisik (<em>normal / layar redup / pan kurang / butuh cleaning</em>) + <strong>langsung jepret 1&ndash;2 foto dari kamera HP</strong> &rarr; otomatis tersimpan di folder kasus Drive &amp; URL + hash masuk Ledger (<code>EVENT: ITEM_RECEIVED</code>).</li>
+            <li>Sistem cetak/tampilkan <strong>Label QR ID Alat</strong> (ditempel di alat) dan kirim <strong>Tanda Terima Digital (PDF/WA)</strong> ke klien. Mulai detik ini, <strong>argo SLA berjalan otomatis</strong>.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHECKPOINT 3 -->
+    <section class="card cp-card cp-3">
+      <div class="card-head">
+        <h2>Checkpoint 3: Penugasan &amp; Validasi Otorisasi Teknisi</h2>
+        <span class="badge badge-teal">ISO/IEC 17025 &sect;6.2 &middot; Jembatan ke Prototype</span>
+      </div>
+      <p class="cp-goal">
+        <strong>Tujuan Audit:</strong> Membuktikan alat hanya dikerjakan oleh personel yang <em>terlatih, kompeten, dan memiliki SK otorisasi aktif</em> untuk metode (<code>IK</code>) tersebut &mdash; sekaligus menghilangkan pengetikan ulang oleh teknisi.
+      </p>
+      <div class="ba-grid">
+        <div class="ba-box ba-before">
+          <h3>&#x26A0; Before (Hipotesis Lapangan)</h3>
+          <ul>
+            <li>Koordinator/Penyelia membagi pekerjaan secara lisan, lewat grup WA, atau papan tulis (<em>whiteboard</em>).</li>
+            <li>Risiko temuan KAN klasik: teknisi baru/magang mengerjakan alat di luar SK otorisasinya tanpa catatan supervisi, atau sertifikat pelatihan teknisi sudah lewat masa uji ulang.</li>
+            <li><strong>Pemborosan terbesar:</strong> Teknisi harus <strong>mengetik ulang manual</strong> seluruh data dari kertas tanda terima (No Order, Pemilik, Merk, Tipe, S/N, Kapasitas, Resolusi, Tgl Terima) ke tab <code>worksheet data</code> &rarr; rawan typo dan menyita waktu.</li>
+          </ul>
+        </div>
+        <div class="ba-box ba-after">
+          <h3>&#x2705; After (Ter-orkestrasi &mdash; Jembatan Emas)</h3>
+          <ul>
+            <li>Penyelia membuka antrean alat berstatus <code>RECEIVED</code>, lalu memilih teknisi.</li>
+            <li><strong>Guardrail Otorisasi (&sect;6.2):</strong> Sistem otomatis memvalidasi ke tabel <code>personnel_authorizations</code> &mdash; hanya teknisi berotorisasi aktif untuk <code>IK DAS MS01</code> yang berstatus hijau (bila <em>trainee</em>, wajib pilih <strong>Supervisor pendamping</strong>).</li>
+            <li>Begitu klik <strong>Assign</strong>, n8n otomatis: (1) mencatat <code>EVENT: ASSIGNED</code> di Ledger, (2) <strong>membuat Google Sheet baru di folder <code>KALIBRASI</code> dengan header <code>worksheet data</code> (<code>AE3</code>, <code>AE4</code>, <code>I7:I16</code>, <code>AC13</code>) SUDAH TERISI OTOMATIS</strong>, dan (3) kirim link / hubungkan ke QR alat.</li>
+            <li><strong>Hasil:</strong> <em>Zero double-entry</em>! Teknisi tinggal scan QR &rarr; ukur &rarr; Pre-Audit &rarr; Generate.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- STACK & APAKAH HARUS JADI APP -->
+    <section class="card">
+      <div class="card-head">
+        <h2>Stack &amp; Arsitektur: Apakah Harus Jadi Sebuah &ldquo;App&rdquo;?</h2>
+        <span class="badge badge-ok">Rekomendasi: Thin Web App + Google Sheets Workbench</span>
+      </div>
+      <div class="callout">
+        <strong>Prinsip Utama:</strong> Jangan bangun ERP/LIMS raksasa yang menggantikan segalanya. Sesuaikan antarmuka dengan <strong>persona pengguna</strong> di tiap tahap, namun satukan semuanya di atas <strong>1 otak &amp; 1 Audit Ledger yang sama</strong>.
+      </div>
+
+      <div class="persona-grid">
+        <div class="persona-box">
+          <strong>1. Admin CS, Penerimaan &amp; Penyelia (CP 1&ndash;3)</strong>
+          <p>Butuh layar cepat, bisa dibuka di HP untuk foto kamera &amp; scan QR, antrean status, dan hak akses berbasis peran. Google Sheets kurang nyaman untuk ini.</p>
+        </div>
+        <div class="persona-box">
+          <strong>2. Teknisi di Meja Lab (CP 4&ndash;5)</strong>
+          <p>Tetap memakai <strong>Google Sheets + Chrome Side Panel Extension</strong> agar <em>zero re-learning</em> dan 100% rumus ketidakpastian tetap live &amp; transparan.</p>
+        </div>
+        <div class="persona-box">
+          <strong>3. Manager Mutu &amp; Asesor KAN (CP 6&ndash;7)</strong>
+          <p>Butuh layar Approval (<em>segregation of duties</em>), Radar Standar, Register 1 tahun, dan <em>Vertical Audit Pack</em> siap cetak/PDF.</p>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Aspek</th>
+              <th>Opsi 1: Zero-App / Validasi Cepat<br><span style="font-weight:400;text-transform:none;">(1&ndash;2 minggu)</span></th>
+              <th class="col-rec">Opsi 2: Thin Web App + n8n &#x2B50;<br><span style="font-weight:400;text-transform:none;">(Sweet Spot Produksi)</span></th>
+              <th>Opsi 3: Full Custom LIMS<br><span style="font-weight:400;text-transform:none;">(Gantikan Google Sheets)</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>UI Checkpoint 1&ndash;3 &amp; Audit</strong></td>
+              <td><strong>n8n Forms / Tally / AppSheet</strong> (mobile-friendly untuk foto) + Notif WA</td>
+              <td class="col-rec"><strong>1 Mini Web App</strong> (<strong>Next.js / React + Tailwind</strong>) &mdash; cukup 4 halaman tipis: Order, Penerimaan+Kamera+QR, Board Penugasan, Audit/Approval</td>
+              <td>Full Web App untuk semua termasuk input raw data &amp; hitung ketidakpastian</td>
+            </tr>
+            <tr>
+              <td><strong>Database / Audit Ledger</strong></td>
+              <td><strong>PostgreSQL (Supabase)</strong></td>
+              <td class="col-rec"><strong>PostgreSQL (Supabase)</strong> + Supabase Auth (Role) + Storage foto/PDF</td>
+              <td>PostgreSQL + Calculation Engine custom</td>
+            </tr>
+            <tr>
+              <td><strong>Orkestrator</strong></td>
+              <td><strong>n8n</strong> (buat Sheet, isi header, notif WA, cron reminder)</td>
+              <td class="col-rec"><strong>n8n</strong> (tetap orkestrasi Google Sheets, PDF, WA/Email, &amp; cron reminder)</td>
+              <td>Backend custom penuh</td>
+            </tr>
+            <tr>
+              <td><strong>Workbench Teknisi</strong></td>
+              <td><strong>Google Sheets + Chrome Extension</strong> <em>(sudah jadi)</em></td>
+              <td class="col-rec"><strong>Google Sheets + Chrome Extension</strong> <em>(tetap dipakai)</em></td>
+              <td>Dihapus (teknisi wajib belajar UI baru)</td>
+            </tr>
+            <tr>
+              <td><strong>Kelebihan</strong></td>
+              <td>Super cepat diuji ke lab riil tanpa biaya dev besar</td>
+              <td class="col-rec">UX modern &amp; rapi untuk Admin/Penyelia/Auditor, tapi <strong>teknisi zero re-learning</strong> + <strong>audit-grade</strong></td>
+              <td>Kontrol penuh atas seluruh UI</td>
+            </tr>
+            <tr>
+              <td><strong>Kelemahan</strong></td>
+              <td>UI kurang mulus untuk cetak QR &amp; board penugasan</td>
+              <td class="col-rec">Perlu maintain 1 web app ringan (4 halaman)</td>
+              <td>Mahal, lambat, &amp; wajib <strong>validasi software (&sect;7.11)</strong> ulang setiap tambah jenis alat</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout teal" style="margin-top:14px;margin-bottom:0;">
+        <strong>Jalur Bertahap yang Disarankan:</strong> Mulai dengan <strong>PostgreSQL (Supabase)</strong> sebagai <em>Audit Ledger</em> + <strong>n8n</strong> sebagai orkestrator, lalu pasang <strong>Thin Web App 3&ndash;4 halaman</strong> untuk Checkpoint 1&ndash;3 + Approval/Audit yang tersambung langsung ke Chrome Extension yang sudah berjalan sekarang.
+      </div>
+    </section>
+
+    <!-- DISCOVERY INTERVIEW CHECKLIST -->
+    <section class="card">
+      <div class="card-head">
+        <h2>5 Pertanyaan &ldquo;Audit Discovery&rdquo; Saat Observasi ke Lab Riil</h2>
+        <div class="no-print">
+          <span id="qProgress" class="badge badge-blue">0 / 5 Terjawab</span>
+          <button id="btnClearNotes" class="btn-sm" style="margin-left:6px;">Reset Catatan</button>
+        </div>
+      </div>
+      <p style="margin-top:0;color:var(--muted);font-size:13px;">
+        Gunakan daftar pertanyaan ini saat wawancara 15 menit dengan Admin &amp; Penyelia lab untuk memvalidasi hipotesis Checkpoint 1&ndash;3. Catatan otomatis tersimpan di browser Anda.
+      </p>
+      <div class="q-list" id="discoveryList">
+        <div class="q-item" data-qid="q1">
+          <label class="q-top"><input type="checkbox" /> <span>1. &ldquo;Kalau klien minta kalibrasi lewat WA/Email, di mana catatan pertama kali order itu ditulis, dan kapan nomor sertifikat mulai di-booking?&rdquo;</span></label>
+          <textarea class="q-note" placeholder="Catat temuan lapangan untuk Checkpoint 1 (Order &amp; Kaji Ulang)..."></textarea>
+        </div>
+        <div class="q-item" data-qid="q2">
+          <label class="q-top"><input type="checkbox" /> <span>2. &ldquo;Saat alat datang ke lab, siapa yang mengecek kondisi fisiknya? Bagaimana jika alat datang ternyata rusak/kurang aksesoris &mdash; dicatat di mana?&rdquo;</span></label>
+          <textarea class="q-note" placeholder="Catat temuan lapangan untuk Checkpoint 2 (Penerimaan &amp; Kondisi Fisik)..."></textarea>
+        </div>
+        <div class="q-item" data-qid="q3">
+          <label class="q-top"><input type="checkbox" /> <span>3. &ldquo;Bagaimana cara penyelia tahu hari ini ada berapa alat yang antre, dan bagaimana menentukan teknisi mana yang boleh mengerjakan alat tersebut?&rdquo;</span></label>
+          <textarea class="q-note" placeholder="Catat temuan lapangan untuk Checkpoint 3 (Penugasan &amp; Otorisasi Teknisi)..."></textarea>
+        </div>
+        <div class="q-item" data-qid="q4">
+          <label class="q-top"><input type="checkbox" /> <span>4. &ldquo;Saat teknisi mulai kerja di spreadsheet, data mana saja yang mereka ketik ulang dari kertas/WA?&rdquo;</span></label>
+          <textarea class="q-note" placeholder="Catat titik double-entry yang paling menyita waktu atau rawan typo..."></textarea>
+        </div>
+        <div class="q-item" data-qid="q5">
+          <label class="q-top"><input type="checkbox" /> <span>5. &ldquo;Setelah sertifikat selesai dihitung teknisi, lewat meja siapa saja sebelum PDF-nya dikirim ke klien (dan bagaimana jika klien minta revisi nama perusahaan/alamat setelah terbit)?&rdquo;</span></label>
+          <textarea class="q-note" placeholder="Catat alur Approval, tanda tangan, dan revisi/amandemen sertifikat..."></textarea>
+        </div>
+      </div>
+    </section>
+
+    <div class="footer-note">
+      Disimpan di repo <code>docs/blueprint-checkpoint-1-3-audit-ledger.html</code> &middot; n8n-kalibrasi &middot; ISO/IEC 17025 Audit Architecture
+    </div>
+  </main>
+
+  <script>
+    const STORE_KEY = 'kalibrasi_cp13_discovery_notes_v1';
+    const state = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+    const qItems = [...document.querySelectorAll('#discoveryList .q-item')];
+    const qProgress = document.getElementById('qProgress');
+
+    function saveState() {
+      localStorage.setItem(STORE_KEY, JSON.stringify(state));
+      const done = qItems.filter((el) => el.querySelector('input').checked).length;
+      qProgress.textContent = `${done} / ${qItems.length} Terjawab`;
+      qProgress.className = done === qItems.length ? 'badge badge-ok' : 'badge badge-blue';
+    }
+
+    qItems.forEach((el) => {
+      const id = el.dataset.qid;
+      const cb = el.querySelector('input[type="checkbox"]');
+      const ta = el.querySelector('textarea');
+      if (state[id]) {
+        cb.checked = !!state[id].checked;
+        ta.value = state[id].note || '';
+      }
+      cb.addEventListener('change', () => {
+        state[id] = { checked: cb.checked, note: ta.value };
+        saveState();
+      });
+      ta.addEventListener('input', () => {
+        state[id] = { checked: cb.checked, note: ta.value };
+        saveState();
+      });
+    });
+    saveState();
+
+    document.getElementById('btnClearNotes').addEventListener('click', () => {
+      if (!confirm('Hapus semua catatan observasi di browser ini?')) return;
+      localStorage.removeItem(STORE_KEY);
+      qItems.forEach((el) => {
+        el.querySelector('input').checked = false;
+        el.querySelector('textarea').value = '';
+      });
+      Object.keys(state).forEach((k) => delete state[k]);
+      saveState();
+    });
+  </script>
+</body>
+</html>

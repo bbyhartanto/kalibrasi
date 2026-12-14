@@ -1,0 +1,80 @@
+# Architecture Status & Living Project Dossier — `n8n-kalibrasi`
+
+> **Terakhir Diperbarui:** 2026-12-14  
+> **Repositori:** `https://github.com/bbyhartanto/kalibrasi`  
+> **Status Umum:** Prototype v0.3.0 **Live & Siap Demo** (Builder API + KAN Pre-Audit + KAN Audit Register) | Checkpoint 1–3 & PostgreSQL Audit Ledger **Dalam Tahap Architecture Plan**
+
+---
+
+## 1. Visi & Posisi Produk
+
+Membangun **Spreadsheet-Native Calibration Automation & ISO/IEC 17025 (KAN) Audit Ledger** untuk laboratorium kalibrasi terakreditasi KAN (`LK-xxx-IDN`):
+- **Teknisi (*Zero Re-Learning*):** Tetap bekerja di Google Sheets dengan **100% rumus live Google Sheets** (transparan & dapat diaudit sel-per-sel oleh asesor KAN).
+- **Admin, Penerimaan, Penyelia & Manager Mutu:** Terhubung lewat **Audit Ledger** yang mencatat seluruh *chain of evidence* (ALCOA+) dari hulu ke hilir (Checkpoint 1–7).
+
+---
+
+## 2. Status Komponen Live Saat Ini (v0.3.0)
+
+| Komponen | Lokasi / ID | Status | Catatan Teknis |
+|---|---|---|---|
+| **Chrome Extension (Side Panel MV3)** | `extension/` (`v0.3.0`) | **Live** | Zero-build Vanilla JS. Seluruh katalog template & data referensi ditarik *live* dari server `https://n8n.tempa.dev` (portabel di Chrome mana pun tanpa secret lokal). |
+| **n8n Builder API** | `Xg09PVRfewKR1HIi` (`workflows/kalibrasi-builder-api.ts`) | **Published Live (v2.1)** | 4 route `POST /webhook/kalibrasi/builder/{inspect,worksheet,reference,generate}`. Menghasilkan 8 tab identik template dengan 100% rumus live + upsert 4 n8n Data Tables. |
+| **n8n KAN Audit Pack** | `XRodax9rhyrDLmBA` (`workflows/kalibrasi-audit-pack.ts`) | **Published Live (v1.0)** | `POST /webhook/kalibrasi/audit/check` (8 guardrail deterministik ISO 17025) & `GET /webhook/kalibrasi/audit/register` (HTML Dashboard + Radar Standar + CSV Export + Vertical Audit Modal). |
+| **Master Reference Kalibrasi** | Google Sheet `14VoZHWdxZ0hXiTOdL6Mgd-1LPR4-dWtUj0CuIsrP874` | **Live** | Single source of truth untuk `SM 001`, `SM 002`, `SM 004`, titik koreksi, MPE, dan alat lingkungan (`INLAB`/`ONSITE`). |
+| **Template Aktif** | `1. Timbangan Digital 10 - 100 g` (`17p8zmdnpPf9L5ybTIl04md0YHdjekQ4uwvlpep3_P0s`) | **Live** | Metode `IK DAS MS01` (8 tab lengkap, termasuk fix `Hal 2!W46 =ANALISA!X36` & `cmc!B40..B535`). |
+| **Database Sementara** | 4 n8n Data Tables | **Live** | `kalibrasi_job` (`GuI8ZbSEj72f9g97`), `kalibrasi_reading_error` (`mUWxcumVt3Wzyhjs`), `kalibrasi_repeatability` (`qOK2JTxSP284XxX2`), `kalibrasi_eccentricity` (`EzceNUHy4GpW0D92`). |
+
+---
+
+## 3. Target Architecture Plan: Checkpoint 1–3 & Audit Ledger
+
+### 3.1 Koreksi Desain Utama (Hasil Review Blueprint)
+1. **Pisahkan `calibration_orders` vs `calibration_items` (1-to-Many):** 1 Order/PO klien bisa memiliki banyak unit alat (`1 item = 1 QR = 1 Google Sheet = 1 Sertifikat`).
+2. **Evidence Integrity (`SHA-256` + Private Storage):** Foto penerimaan alat (CP2), PO PDF (CP1), dan PDF sertifikat final (CP6) disimpan di object storage terproteksi dengan hash `SHA-256` tercatat di ledger.
+3. **Reuse Prototype n8n Existing:** Tambah 1 endpoint `POST /kalibrasi/builder/provision` untuk auto-create Google Sheet di folder `KALIBRASI` + jalankan Step 1 & 2 + **auto-prefill header `worksheet data` (`AE3`, `AE4`, `I7:I16`, `AC13`)** saat Penyelia klik **Assign** di CP3 (*zero double-entry*).
+
+### 3.2 Suggested Tech Stack (Opsi 2 — Sweet Spot Produksi)
+- **Thin Web App (4 Halaman, Desktop + Mobile Camera/QR):** Next.js (App Router) + TypeScript + Tailwind CSS + shadcn/ui (deploy di Vercel / Docker VPS).
+  1. `/orders` — CP1: Order & Kaji Ulang Permintaan (`ISO 17025 §7.1`)
+  2. `/receiving` — CP2: Inspeksi Fisik, Foto Kamera HP (`<input capture="environment">`), Print Label QR (`§7.4`)
+  3. `/assignments` — CP3: Board Penugasan + Guardrail Matriks Kompetensi Teknisi (`§6.2`)
+  4. `/audit` — CP6–7: Approval Penyelia (*Segregation of Duties*), Lock Sheet, KAN Audit Register & Vertical Audit Pack (`§7.8`)
+- **Database, Auth & Storage:** **Supabase** (PostgreSQL + Auth RBAC 4 role + Private Evidence Storage).
+- **Orkestrator:** **n8n (`n8n.tempa.dev`)** — tetap menjadi jembatan Google Drive/Sheets API, PDF export, Lock Sheet, notifikasi WA/Email, & cron reminder *expiry*.
+- **Workbench Teknisi (CP4–5):** **Google Sheets + Chrome Side Panel Extension** (`v0.3.0` → `v0.4.0` dengan badge status Ledger & tombol *Submit for Approval*).
+
+### 3.3 Skema Database Inti (7 Tabel PostgreSQL)
+1. `calibration_orders` — Header order klien, PO, hasil kaji ulang §7.1, SLA target.
+2. `calibration_items` — 1 baris = 1 unit alat, QR ID, `spreadsheet_id`, `no_sertifikat`, state machine: `ORDER_REVIEWED → RECEIVED → ASSIGNED → IN_PROGRESS → PRE_AUDIT_PASSED → PENDING_APPROVAL → ISSUED → AMENDED`.
+3. `item_evidences` — Metadata lampiran (PO, foto alat datang, tanda terima, PDF final) + `storage_path` + `sha256_hash`.
+4. `personnel_authorizations` — Matriks kompetensi teknisi & penyelia (§6.2: `ik_code`, `level`, `valid_until`, `sk_file_url`).
+5. `reference_standards_registry` — Mirror *Master Reference* + snapshot sertifikat standar per item (aman dari mutasi historis).
+6. `audit_ledger_events` *(APPEND-ONLY / IMMUTABLE)* — Dilindungi trigger PostgreSQL `BEFORE UPDATE OR DELETE → RAISE EXCEPTION`.
+7. `audit_rules_config` — Parameter 8 guardrail ISO 17025 yang dapat dikonfigurasi Manager Mutu tanpa ubah kode JS n8n.
+
+### 3.4 Rencana Eksekusi Bertahap
+- **Fase 0 (1–2 hari):** Observasi lapangan memakai 5 pertanyaan discovery di `docs/blueprint-checkpoint-1-3-audit-ledger.html`.
+- **Fase 1 (Minggu 1):** Setup Supabase + SQL 7 tabel + trigger immutable ledger + endpoint n8n `/kalibrasi/builder/provision`.
+- **Fase 2 (Minggu 2):** Bangun Thin Web App CP 1–3 (`/orders`, `/receiving`, `/assignments`) dan uji *end-to-end* hingga auto-create Google Sheet terisi header.
+- **Fase 3 (Minggu 3):** Tutup loop CP 5–7 (Pre-Audit baca `audit_rules_config` + tulis ke Ledger, halaman `/audit` Approval + Lock Sheet + Export PDF ber-hash).
+
+---
+
+## 4. Indeks Dokumen Proyek (`docs/`)
+
+- `docs/ARCHITECTURE_STATUS.md` — Dokumen living status & arsitektur ini (selalu diperbarui otomatis tiap perubahan teknis / rencana arsitektur).
+- `docs/demo-scenario-kan-audit.html` — Playbook demo live 3 babak (4–5 menit) dengan input copyable & cheatsheet Q&A Asesor KAN.
+- `docs/blueprint-checkpoint-1-3-audit-ledger.html` — Hipotesis Before/After Checkpoint 1–3, perbandingan 3 opsi stack, & 5 pertanyaan discovery interaktif.
+- `docs/project-specs-and-economics-brief.md` — Dossier lengkap spesifikasi, tujuan, COGS, value drivers, & pertanyaan diskusi ekonomi/bisnis.
+- `docs/timbangan-digital-workflow.md` & `.html` — Dokumentasi validasi metrologi & rumus `IK DAS MS01`.
+
+---
+
+## 5. Chronological Change Log
+
+| Tanggal | Ringkasan Perubahan |
+|---|---|
+| 2026-12-14 | Menetapkan standing rule (`AGENTS.md`) untuk auto-update `docs/ARCHITECTURE_STATUS.md` + auto commit/push; merampungkan Tech Stack & Architecture Plan Checkpoint 1–3 (7 tabel Postgres + 4 fase build). |
+| 2026-12-12 | Merilis KAN Audit Demo (`v0.3.0`): workflow n8n `XRodax9rhyrDLmBA` (8 guardrail ISO 17025 + KAN Audit Register live), update Chrome Extension `v0.3.0`, playbook `demo-scenario-kan-audit.html`, `blueprint-checkpoint-1-3-audit-ledger.html`, dan `project-specs-and-economics-brief.md`. |
+| 2026-12-12 | Merilis `Kalibrasi Sheet Builder API` v2.1 (`Xg09PVRfewKR1HIi`) dengan 100% rumus live Google Sheets (8 tab lengkap, DAG copy/rename order) + Chrome Extension `v0.2.0`. |
