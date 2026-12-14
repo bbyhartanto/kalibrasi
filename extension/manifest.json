@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Kalibrasi Sheet Builder",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "One-click Google Sheets calibration builder, ISO/IEC 17025 Pre-Audit guardrails & KAN Audit Register powered by n8n.",
   "permissions": [
     "sidePanel",
@@ -11,7 +11,11 @@
   ],
   "host_permissions": [
     "https://docs.google.com/spreadsheets/*",
-    "https://n8n.tempa.dev/*"
+    "https://n8n.tempa.dev/*",
+    "http://localhost:5678/*",
+    "http://127.0.0.1:5678/*",
+    "https://*.trycloudflare.com/*",
+    "https://*.ngrok-free.app/*"
   ],
   "icons": {
     "16": "icons/icon16.png",

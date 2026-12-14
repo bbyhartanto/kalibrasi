@@ -18,7 +18,8 @@ Membangun **Spreadsheet-Native Calibration Automation & ISO/IEC 17025 (KAN) Audi
 
 | Komponen | Lokasi / ID | Status | Catatan Teknis |
 |---|---|---|---|
-| **Chrome Extension (Side Panel MV3)** | `extension/` (`v0.3.0`) | **Live** | Zero-build Vanilla JS. Seluruh katalog template & data referensi ditarik *live* dari server `https://n8n.tempa.dev` (portabel di Chrome mana pun tanpa secret lokal). |
+| **Chrome Extension (Side Panel MV3)** | `extension/` (`v0.3.1`) | **Live** | Zero-build Vanilla JS. Mendukung server utama (`n8n.tempa.dev`), failover lokal Mac (`localhost:5678`), dan tunnel (`*.trycloudflare.com`, `*.ngrok-free.app`). |
+| **Importable n8n Workflow JSON** | `workflows/json/*.json` | **Ready** | Ekspor JSON standar siap *Import from File* untuk instalasi n8n lokal di macOS (saat Biznet server down) + `docker-compose.local-n8n.yml`. |
 | **n8n Builder API** | `Xg09PVRfewKR1HIi` (`workflows/kalibrasi-builder-api.ts`) | **Published Live (v2.1)** | 4 route `POST /webhook/kalibrasi/builder/{inspect,worksheet,reference,generate}`. Menghasilkan 8 tab identik template dengan 100% rumus live + upsert 4 n8n Data Tables. |
 | **n8n KAN Audit Pack** | `XRodax9rhyrDLmBA` (`workflows/kalibrasi-audit-pack.ts`) | **Published Live (v1.0)** | `POST /webhook/kalibrasi/audit/check` (8 guardrail deterministik ISO 17025) & `GET /webhook/kalibrasi/audit/register` (HTML Dashboard + Radar Standar + CSV Export + Vertical Audit Modal). |
 | **Master Reference Kalibrasi** | Google Sheet `14VoZHWdxZ0hXiTOdL6Mgd-1LPR4-dWtUj0CuIsrP874` | **Live** | Single source of truth untuk `SM 001`, `SM 002`, `SM 004`, titik koreksi, MPE, dan alat lingkungan (`INLAB`/`ONSITE`). |
@@ -113,6 +114,7 @@ flowchart LR
 
 ## 4. Indeks Dokumen Proyek (`docs/`)
 
+- `docs/LOCAL_N8N_MAC_SETUP.md` — Panduan failover instalasi & import n8n lokal di macOS (Docker / `npx`, skema 4 Data Tables, Cloudflare Tunnel, & switch Chrome Extension) saat server Biznet down.
 - `docs/ARCHITECTURE_STATUS.md` — Dokumen living status & arsitektur ini (selalu diperbarui otomatis tiap perubahan teknis / rencana arsitektur).
 - `docs/demo-scenario-kan-audit.html` — Playbook demo live 3 babak (4–5 menit) dengan input copyable & cheatsheet Q&A Asesor KAN.
 - `docs/blueprint-checkpoint-1-3-audit-ledger.html` — Hipotesis Before/After Checkpoint 1–3, perbandingan 3 opsi stack, & 5 pertanyaan discovery interaktif.
@@ -125,6 +127,7 @@ flowchart LR
 
 | Tanggal | Ringkasan Perubahan |
 |---|---|
+| 2026-12-14 | Menambahkan paket failover n8n lokal untuk macOS (akibat server Biznet down): panduan `docs/LOCAL_N8N_MAC_SETUP.md`, `docker-compose.local-n8n.yml`, ekspor workflow JSON siap import (`workflows/json/kalibrasi-builder-api.json` & `kalibrasi-audit-pack.json`), dan update Chrome Extension `v0.3.1` dengan izin `localhost:5678` & tunnel. |
 | 2026-12-14 | Mengubah orientasi diagram Mermaid Agentic Workflow di `docs/ARCHITECTURE_STATUS.md` menjadi kiri-ke-kanan (`flowchart LR` dengan 4 kolom fase) agar lebih rapi untuk slide presentasi. |
 | 2026-12-14 | Menambahkan diagram Mermaid **Agentic Workflow (Hybrid Deterministic + AI Agents)** pada `docs/ARCHITECTURE_STATUS.md` (3 agen: Intake, Hybrid Quality Reviewer, KAN Audit Co-Pilot & Watchdog). |
 | 2026-12-14 | Menetapkan standing rule (`AGENTS.md`) untuk auto-update `docs/ARCHITECTURE_STATUS.md` + auto commit/push; merampungkan Tech Stack & Architecture Plan Checkpoint 1–3 (7 tabel Postgres + 4 fase build). |

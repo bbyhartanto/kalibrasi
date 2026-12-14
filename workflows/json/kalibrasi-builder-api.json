@@ -1,0 +1,2409 @@
+{
+  "name": "Kalibrasi Sheet Builder API (Chrome Extension)",
+  "nodes": [
+    {
+      "id": "9af3c2dd-b4fb-4862-afb5-2458a22901dd",
+      "name": "POST Inspect Sheet",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "kalibrasi/builder/inspect",
+        "authentication": "none",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "webhookId": "b6916dc3-6ebd-4d09-bbbb-b5fac8d619ca"
+    },
+    {
+      "id": "680e91c0-2269-44a2-bdcf-ac53ba24a7fa",
+      "name": "POST Create Worksheet",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        360
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "kalibrasi/builder/worksheet",
+        "authentication": "none",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "webhookId": "40854d14-6cc7-49a7-8025-cac9465636cc"
+    },
+    {
+      "id": "e8dfca2c-bbe5-4716-9961-d811c9f59fd6",
+      "name": "POST Create Reference",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        900
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "kalibrasi/builder/reference",
+        "authentication": "none",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "webhookId": "77a6824c-50b9-4be5-be06-0489f46b1257"
+    },
+    {
+      "id": "578cdcd1-9082-4413-8a14-159ae4684422",
+      "name": "POST Generate Certificate",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        1440
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "kalibrasi/builder/generate",
+        "authentication": "none",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "webhookId": "245cd627-1dcf-4372-ba3c-2a43f53a8483"
+    },
+    {
+      "id": "d7742d79-549d-4311-b8a5-8a0698d2876a",
+      "name": "Emit Data Table Records",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4680,
+        1440
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const plan = $('Compute Metrology & Formula Plan').first().json;\nreturn [{\n  json: {\n    jobs: plan.jobs,\n    repeatability: plan.repeatability,\n    reading_errors: plan.reading_errors,\n    eccentricities: plan.eccentricities,\n  },\n}];"
+      }
+    },
+    {
+      "id": "0a8bb8e8-4b4b-4094-84c5-eba872d527a4",
+      "name": "Wait All Gen Upserts",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        5460,
+        1440
+      ],
+      "parameters": {
+        "mode": "chooseBranch",
+        "numberInputs": 4,
+        "chooseBranchMode": "waitForAll",
+        "output": "specifiedInput",
+        "useDataOfInput": "1"
+      }
+    },
+    {
+      "id": "20573e45-04a9-496a-8d5f-bb76a1bc7a68",
+      "name": "Fetch Target Meta (Inspect)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ ($json.body?.spreadsheetId ?? $json.spreadsheetId ?? \"\").trim() }}?fields=properties.title,sheets.properties(sheetId,title,index)",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "dd3463e2-86f9-4b90-9a60-5179a3e26d76",
+      "name": "Read Ref Standar Massa (Inspect)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        520,
+        0
+      ],
+      "parameters": {
+        "authentication": "serviceAccount",
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "14VoZHWdxZ0hXiTOdL6Mgd-1LPR4-dWtUj0CuIsrP874",
+          "cachedResultName": "Master Reference Kalibrasi"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "1145274473",
+          "cachedResultName": "ref_standar_massa"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "52ce4a7b-efe8-4e87-9a16-d44e01dc5690",
+      "name": "Read Ref Alat Lingkungan (Inspect)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        780,
+        0
+      ],
+      "parameters": {
+        "authentication": "serviceAccount",
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "14VoZHWdxZ0hXiTOdL6Mgd-1LPR4-dWtUj0CuIsrP874",
+          "cachedResultName": "Master Reference Kalibrasi"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "1670516698",
+          "cachedResultName": "ref_alat_lingkungan"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "27188578-3e27-4ac7-a8d2-01fa35267f7d",
+      "name": "Build Inspect Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const req = $('POST Inspect Sheet').first().json;\nconst body = req.body || req || {};\nconst spreadsheetId = String(body.spreadsheetId || '').trim();\nconst metaRes = $('Fetch Target Meta (Inspect)').first().json;\nconst statusCode = Number(metaRes.statusCode || 0);\nconst saEmail = 'n8n-tempa@scenic-flux-289903.iam.gserviceaccount.com';\n\nif (!spreadsheetId) {\n  return [{ json: { ok: false, code: 'MISSING_ID', message: 'Spreadsheet ID tidak ditemukan di URL tab aktif.' } }];\n}\n\nif (statusCode !== 200) {\n  const errMsg = metaRes.body?.error?.message || 'Akses ditolak atau spreadsheet tidak ditemukan.';\n  const isScopeIssue = errMsg.includes('Permission denied on the service') || errMsg.toLowerCase().includes('insufficient authentication scopes');\n  if (isScopeIssue) {\n    return [{\n      json: {\n        ok: false,\n        code: 'CREDENTIAL_SCOPE_MISSING',\n        statusCode,\n        serviceAccountEmail: saEmail,\n        requiredScopes: 'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive',\n        message: 'Credential \"Google Service Account account\" di n8n perlu mengaktifkan \"Set up for use in HTTP Request node\" dengan Scope: https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive',\n      },\n    }];\n  }\n  return [{\n    json: {\n      ok: false,\n      code: 'ACCESS_DENIED',\n      statusCode,\n      serviceAccountEmail: saEmail,\n      message: 'Service Account belum memiliki akses ke spreadsheet ini. Pastikan file berada di folder Drive KALIBRASI atau share (Editor) ke ' + saEmail + '. (' + errMsg + ')',\n    },\n  }];\n}\n\nconst metaBody = metaRes.body || {};\nconst sheets = (metaBody.sheets || []).map((s) => ({\n  sheetId: s.properties.sheetId,\n  title: s.properties.title,\n  index: s.properties.index,\n}));\nconst lowerTitles = sheets.map((s) => String(s.title || '').trim().toLowerCase());\n\nconst stdRows = $('Read Ref Standar Massa (Inspect)').all().map((i) => i.json);\nconst envRows = $('Read Ref Alat Lingkungan (Inspect)').all().map((i) => i.json);\n\nconst years = [...new Set(stdRows.map((r) => Number(r.tahun_sertifikat)).filter(Boolean))].sort((a, b) => b - a);\nconst standards = stdRows.map((r) => ({\n  no_inv: String(r.no_inv || '').trim(),\n  tahun_sertifikat: Number(r.tahun_sertifikat || 0),\n  nama_standar: String(r.nama_standar || '').trim(),\n  merk: String(r.merk || '').trim(),\n  type_class: String(r.type_class || '').trim(),\n  serial_no: String(r.serial_no || '').trim(),\n  kapasitas: String(r.kapasitas || '').trim(),\n  tanggal_kalibrasi: String(r.tanggal_kalibrasi || '').trim(),\n  tertelusur: String(r.tertelusur || '').trim(),\n  is_active: r.is_active === true || String(r.is_active).toUpperCase() === 'TRUE',\n}));\n\nconst envInstruments = envRows.map((r) => ({\n  instrument_sn: String(r.instrument_sn || '').trim(),\n  jenis_alat: String(r.jenis_alat || '').trim(),\n  merk: String(r.merk || '').trim(),\n  tipe: String(r.tipe || '').trim(),\n  lokasi_penggunaan: String(r.lokasi_penggunaan || '').trim(),\n  u_suhu_c: r.u_suhu_c ?? null,\n  u_rh_pct: r.u_rh_pct ?? null,\n  u_tekanan_hpa: r.u_tekanan_hpa ?? null,\n}));\n\nconst hasStd2023 = lowerTitles.includes('std sertifikat 2023');\nconst hasStd2025 = lowerTitles.includes('std sertifikat 2025');\nconst hasKoreksiRuang = lowerTitles.includes('koreksi suhu ruang');\n\nreturn [{\n  json: {\n    ok: true,\n    spreadsheetId,\n    title: metaBody.properties?.title || 'Untitled Spreadsheet',\n    serviceAccountEmail: saEmail,\n    sheets,\n    status: {\n      hasWorksheetData: lowerTitles.includes('worksheet data'),\n      hasStd2023,\n      hasStd2025,\n      hasKoreksiRuang,\n      hasReferenceData: hasStd2025 && hasStd2023 && hasKoreksiRuang,\n      hasAnalisa: lowerTitles.includes('analisa'),\n      hasCmc: lowerTitles.includes('cmc'),\n      hasHal1: lowerTitles.includes('hal 1'),\n      hasHal2: lowerTitles.includes('hal 2'),\n    },\n    templates: [\n      {\n        id: 'timbangan_10_100g',\n        name: '1. Timbangan Digital 10 - 100 g',\n        category: 'Timbangan Digital',\n        range: '10 - 100 g',\n        resolution: '0.0001 g',\n        procedure: 'IK DAS MS01',\n        recommendedStd: 'SM 001',\n      },\n    ],\n    referenceCatalog: {\n      years,\n      standards,\n      envInstruments,\n    },\n  },\n}];"
+      }
+    },
+    {
+      "id": "cad1ea1c-b781-4f71-b0e9-a88212d41bad",
+      "name": "Respond Inspect",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1300,
+        0
+      ],
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "67b0eaae-b09b-4c54-9b64-65f024f44069",
+      "name": "Fetch Target Meta (WS)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        260,
+        360
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ ($json.body?.spreadsheetId ?? $json.spreadsheetId ?? \"\").trim() }}?fields=properties.title,sheets.properties(sheetId,title,index)",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "69a881f5-a413-4edf-b3f5-c69f41449517",
+      "name": "Validate WS Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        360
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const req = $('POST Create Worksheet').first().json;\nconst body = req.body || req || {};\nconst spreadsheetId = String(body.spreadsheetId || '').trim();\nconst templateId = String(body.templateId || 'timbangan_10_100g').trim();\nconst overwrite = body.overwrite === true || String(body.overwrite).toLowerCase() === 'true';\n\nconst metaRes = $('Fetch Target Meta (WS)').first().json;\nconst statusCode = Number(metaRes.statusCode || 0);\nconst saEmail = 'n8n-tempa@scenic-flux-289903.iam.gserviceaccount.com';\n\nif (!spreadsheetId) {\n  return [{ json: { canProceed: false, ok: false, code: 'MISSING_ID', message: 'Spreadsheet ID wajib diisi.' } }];\n}\nif (statusCode !== 200) {\n  return [{\n    json: {\n      canProceed: false,\n      ok: false,\n      code: 'ACCESS_DENIED',\n      message: 'Tidak dapat mengakses spreadsheet. Pastikan file ada di folder Drive KALIBRASI atau share Editor ke ' + saEmail,\n    },\n  }];\n}\n\nconst templates = {\n  timbangan_10_100g: {\n    templateSpreadsheetId: '17p8zmdnpPf9L5ybTIl04md0YHdjekQ4uwvlpep3_P0s',\n    templateSheetId: 1556718909,\n    label: '1. Timbangan Digital 10 - 100 g',\n    targetTabName: 'worksheet data',\n  },\n};\nconst tpl = templates[templateId] || templates.timbangan_10_100g;\nconst sheets = (metaRes.body?.sheets || []).map((s) => s.properties);\nconst existingWs = sheets.find((s) => String(s.title || '').trim().toLowerCase() === 'worksheet data');\n\nif (existingWs && !overwrite) {\n  return [{\n    json: {\n      canProceed: false,\n      ok: false,\n      code: 'TAB_EXISTS',\n      message: 'Tab \"worksheet data\" sudah ada di spreadsheet ini. Aktifkan opsi \"Timpa tab jika sudah ada\" untuk membuat ulang.',\n    },\n  }];\n}\n\nreturn [{\n  json: {\n    canProceed: true,\n    spreadsheetId,\n    templateId,\n    templateSpreadsheetId: tpl.templateSpreadsheetId,\n    templateSheetId: tpl.templateSheetId,\n    templateLabel: tpl.label,\n    targetTabName: tpl.targetTabName,\n    existingSheetIdToDelete: existingWs ? existingWs.sheetId : null,\n  },\n}];"
+      }
+    },
+    {
+      "id": "5c7dc89b-dead-4047-9ef6-e237caf9634d",
+      "name": "Can Copy Worksheet?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        780,
+        360
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ws-can-proceed",
+              "leftValue": "={{ $json.canProceed }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "b91201bf-ad76-42c4-be2a-df823fe81f69",
+      "name": "Copy Template Worksheet Tab",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1040,
+        360
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.templateSpreadsheetId }}/sheets/{{ $json.templateSheetId }}:copyTo",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ destinationSpreadsheetId: $json.spreadsheetId }) }}"
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "4e4e3ef7-ab03-4ed5-8478-e029bbe77f9b",
+      "name": "Prepare WS Rename & Clear",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        360
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const plan = $('Validate WS Request').first().json;\nconst copied = $input.first().json;\nconst copiedSheetId = copied.sheetId;\n\nconst requests = [];\nif (plan.existingSheetIdToDelete !== null && plan.existingSheetIdToDelete !== undefined) {\n  requests.push({ deleteSheet: { sheetId: plan.existingSheetIdToDelete } });\n}\nrequests.push({\n  updateSheetProperties: {\n    properties: {\n      sheetId: copiedSheetId,\n      title: plan.targetTabName,\n      index: 0,\n      tabColorStyle: { rgbColor: { red: 0.11, green: 0.45, blue: 0.91 } },\n    },\n    fields: 'title,index,tabColorStyle',\n  },\n});\n\nconst tab = \"'\" + plan.targetTabName + \"'\";\nconst clearRanges = [\n  tab + '!AE3:AF4',\n  tab + '!I8:I10',\n  tab + '!I13:I17',\n  tab + '!AC7:AC11',\n  tab + '!AC13',\n  tab + '!G24',\n  tab + '!D28:D32',\n  tab + '!K28:K32',\n  tab + '!V28:V32',\n  tab + '!AC28:AC32',\n  tab + '!L37:L46',\n  tab + '!R37:R46',\n  tab + '!AD37:AD46',\n  tab + '!L51',\n  tab + '!P51',\n  tab + '!T51',\n  tab + '!X51',\n  tab + '!AB51',\n];\n\nreturn [{\n  json: {\n    spreadsheetId: plan.spreadsheetId,\n    copiedSheetId,\n    targetTabName: plan.targetTabName,\n    templateLabel: plan.templateLabel,\n    renameBody: { requests },\n    clearBody: { ranges: clearRanges },\n  },\n}];"
+      }
+    },
+    {
+      "id": "923f81c4-12ab-44a7-b4ba-073763e9bf51",
+      "name": "Rename Worksheet Tab",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1560,
+        360
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.spreadsheetId }}:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.renameBody) }}"
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "a1a907d0-b284-4a69-b3c1-5d2ab51c6652",
+      "name": "Clear Sample Input Cells",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1820,
+        360
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $(\"Prepare WS Rename & Clear\").first().json.spreadsheetId }}/values:batchClear",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($(\"Prepare WS Rename & Clear\").first().json.clearBody) }}"
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "eadaa0d7-620e-4795-8a39-ae597399ee03",
+      "name": "Format WS Success",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2080,
+        360
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const prep = $('Prepare WS Rename & Clear').first().json;\nconst cleared = $input.first().json;\nreturn [{\n  json: {\n    ok: true,\n    action: 'create_worksheet',\n    spreadsheetId: prep.spreadsheetId,\n    sheetId: prep.copiedSheetId,\n    tabName: prep.targetTabName,\n    templateLabel: prep.templateLabel,\n    clearedRangesCount: (cleared.clearedRanges || []).length,\n    message: 'Tab \"' + prep.targetTabName + '\" (' + prep.templateLabel + ') berhasil dibuat kosong dan siap diisi.',\n  },\n}];"
+      }
+    },
+    {
+      "id": "01b15f35-dfbe-4b5c-996a-78b69c526a51",
+      "name": "Respond WS Success",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2340,
+        360
+      ],
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "e4783556-0742-400b-a203-72ef60621bfa",
+      "name": "Respond WS Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1040,
+        540
+      ],
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "a6a5fde7-6339-47f7-8a0f-0c9d4a91c557",
+      "name": "Fetch Target Meta (Ref)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        260,
+        900
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ ($json.body?.spreadsheetId ?? $json.spreadsheetId ?? \"\").trim() }}?fields=properties.title,sheets.properties(sheetId,title,index)",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "3c9e0a93-2c37-40e0-8a84-ee04119da1dd",
+      "name": "Read Ref Standar Massa (Ref)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        520,
+        900
+      ],
+      "parameters": {
+        "authentication": "serviceAccount",
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "14VoZHWdxZ0hXiTOdL6Mgd-1LPR4-dWtUj0CuIsrP874",
+          "cachedResultName": "Master Reference Kalibrasi"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "1145274473",
+          "cachedResultName": "ref_standar_massa"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "06375b51-5729-4f41-8ba7-541483edcd5d",
+      "name": "Read Ref Standar Titik (Ref)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        780,
+        900
+      ],
+      "parameters": {
+        "authentication": "serviceAccount",
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "14VoZHWdxZ0hXiTOdL6Mgd-1LPR4-dWtUj0CuIsrP874",
+          "cachedResultName": "Master Reference Kalibrasi"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "2004140431",
+          "cachedResultName": "ref_standar_massa_titik"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "dc115a4f-5f6d-4431-80c4-a1756dbc2f02",
+      "name": "Read Ref Alat Lingkungan (Ref)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1040,
+        900
+      ],
+      "parameters": {
+        "authentication": "serviceAccount",
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "14VoZHWdxZ0hXiTOdL6Mgd-1LPR4-dWtUj0CuIsrP874",
+          "cachedResultName": "Master Reference Kalibrasi"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "1670516698",
+          "cachedResultName": "ref_alat_lingkungan"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "03396609-b09b-436e-a565-3c8cab133d39",
+      "name": "Build Reference Tab Plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        900
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const req = $('POST Create Reference').first().json;\nconst body = req.body || req || {};\nconst spreadsheetId = String(body.spreadsheetId || '').trim();\nconst overwrite = body.overwrite !== false;\n\nconst metaRes = $('Fetch Target Meta (Ref)').first().json;\nconst statusCode = Number(metaRes.statusCode || 0);\nconst saEmail = 'n8n-tempa@scenic-flux-289903.iam.gserviceaccount.com';\n\nif (!spreadsheetId) {\n  return [{ json: { canProceed: false, ok: false, code: 'MISSING_ID', message: 'Spreadsheet ID wajib diisi.' } }];\n}\nif (statusCode !== 200) {\n  return [{\n    json: {\n      canProceed: false,\n      ok: false,\n      code: 'ACCESS_DENIED',\n      message: 'Tidak dapat mengakses spreadsheet. Pastikan file berada di folder KALIBRASI atau share Editor ke ' + saEmail,\n    },\n  }];\n}\n\nconst existingSheets = (metaRes.body?.sheets || []).map((s) => s.properties);\nconst managedNames = ['std sertifikat 2023', 'std sertifikat 2025', 'koreksi suhu ruang'];\nconst deleteIds = [];\nfor (const s of existingSheets) {\n  if (managedNames.includes(String(s.title || '').trim().toLowerCase())) {\n    if (!overwrite) {\n      return [{\n        json: {\n          canProceed: false,\n          ok: false,\n          code: 'TAB_EXISTS',\n          message: 'Tab \"' + s.title + '\" sudah ada. Aktifkan opsi timpa untuk memperbarui.',\n        },\n      }];\n    }\n    deleteIds.push(s.sheetId);\n  }\n}\n\nconst stdMassa = $('Read Ref Standar Massa (Ref)').all().map((i) => i.json);\nconst stdTitik = $('Read Ref Standar Titik (Ref)').all().map((i) => i.json);\nconst envAlat = $('Read Ref Alat Lingkungan (Ref)').all().map((i) => i.json);\n\nconst str = (v) => (v === undefined || v === null ? '' : String(v).trim());\nconst num = (v) => {\n  const n = Number(v);\n  return Number.isFinite(n) ? n : 0;\n};\n\nconst findTitik = (inv, yr, lbl) =>\n  stdTitik.find((t) => str(t.no_inv) === inv && Number(t.tahun_sertifikat) === yr && str(t.label_keping) === lbl);\n\nconst findStd = (inv, yr) =>\n  stdMassa.find((s) => str(s.no_inv) === inv && Number(s.tahun_sertifikat) === yr);\n\nconst syncData = [];\n\nconst sm1_25_labels = ['10', '20', '*20', '50', '100', '200', '*200', '500'];\nconst sm1_25_konv = [];\nconst sm1_25_u95 = [];\nfor (const lbl of sm1_25_labels) {\n  const t = findTitik('SM 001', 2025, lbl);\n  sm1_25_konv.push([t ? num(t.konvensional_g) : '']);\n  sm1_25_u95.push([t ? num(t.u95_mg) : '']);\n}\nsyncData.push({ range: \"'STD Sertifikat 2025'!G13:G20\", values: sm1_25_konv });\nsyncData.push({ range: \"'STD Sertifikat 2025'!P13:P20\", values: sm1_25_u95 });\n\nconst sm1_25_meta = findStd('SM 001', 2025);\nif (sm1_25_meta) {\n  syncData.push({\n    range: \"'STD Sertifikat 2025'!I3:I10\",\n    values: [\n      [str(sm1_25_meta.nama_standar)],\n      [str(sm1_25_meta.merk)],\n      [str(sm1_25_meta.type_class)],\n      [str(sm1_25_meta.serial_no)],\n      [str(sm1_25_meta.no_inv)],\n      [str(sm1_25_meta.kapasitas)],\n      [str(sm1_25_meta.tanggal_kalibrasi)],\n      [str(sm1_25_meta.tertelusur)],\n    ],\n  });\n}\n\nconst sm2_25_labels = ['1000', '2000', '*2000', '5000'];\nconst sm2_25_konv = [];\nconst sm2_25_u95 = [];\nfor (const lbl of sm2_25_labels) {\n  const t = findTitik('SM 002', 2025, lbl);\n  sm2_25_konv.push([t ? num(t.konvensional_g) : '']);\n  sm2_25_u95.push([t ? num(t.u95_mg) : '']);\n}\nsyncData.push({ range: \"'STD Sertifikat 2025'!Z13:Z16\", values: sm2_25_konv });\nsyncData.push({ range: \"'STD Sertifikat 2025'!AM13:AM16\", values: sm2_25_u95 });\n\nconst sm1_23_labels = ['1', '2', '*2', '5', '10', '20', '*20', '50', '100', '200', '*200', '500'];\nconst sm1_23_konv = [];\nconst sm1_23_u95 = [];\nfor (const lbl of sm1_23_labels) {\n  const t = findTitik('SM 001', 2023, lbl);\n  sm1_23_konv.push([t ? num(t.konvensional_g) : '']);\n  sm1_23_u95.push([t ? num(t.u95_mg) : '']);\n}\nsyncData.push({ range: \"'STD Sertifikat 2023'!G13:G24\", values: sm1_23_konv });\nsyncData.push({ range: \"'STD Sertifikat 2023'!P13:P24\", values: sm1_23_u95 });\n\nconst w27Formulas = [];\nconst y23Formulas = [];\nfor (let i = 0; i < 10; i++) {\n  w27Formulas.push([\"='worksheet data'!B\" + (37 + i)]);\n  y23Formulas.push([\"='STD Sertifikat 2025'!W\" + (27 + i)]);\n}\nsyncData.push({ range: \"'STD Sertifikat 2025'!W27:W36\", values: w27Formulas });\nsyncData.push({ range: \"'STD Sertifikat 2023'!Y23:Y32\", values: y23Formulas });\n\nconst thInlab = envAlat.find((a) => str(a.instrument_sn) === 'TH2023-01');\nconst baro = envAlat.find((a) => str(a.jenis_alat).toLowerCase().includes('barometer'));\nconst thOn1 = envAlat.find((a) => str(a.instrument_sn) === 'TH2023-05');\nconst thOn2 = envAlat.find((a) => str(a.instrument_sn) === 'TH2023-04');\nif (thInlab) {\n  syncData.push({ range: \"'koreksi suhu ruang'!C26\", values: [[num(thInlab.u_suhu_c)]] });\n  syncData.push({ range: \"'koreksi suhu ruang'!F26\", values: [[num(thInlab.u_rh_pct)]] });\n}\nif (baro) {\n  syncData.push({ range: \"'koreksi suhu ruang'!I25\", values: [[num(baro.u_tekanan_hpa)]] });\n}\nif (thOn1) {\n  syncData.push({ range: \"'koreksi suhu ruang'!C51\", values: [[num(thOn1.u_suhu_c)]] });\n  syncData.push({ range: \"'koreksi suhu ruang'!F51\", values: [[num(thOn1.u_rh_pct)]] });\n}\nif (thOn2) {\n  syncData.push({ range: \"'koreksi suhu ruang'!C76\", values: [[num(thOn2.u_suhu_c)]] });\n  syncData.push({ range: \"'koreksi suhu ruang'!F76\", values: [[num(thOn2.u_rh_pct)]] });\n}\n\nreturn [{\n  json: {\n    canProceed: true,\n    spreadsheetId,\n    deleteIds,\n    syncBody: {\n      valueInputOption: 'USER_ENTERED',\n      data: syncData,\n    },\n  },\n}];"
+      }
+    },
+    {
+      "id": "72914415-453e-494b-861a-531eb35937e2",
+      "name": "Can Create Reference?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1560,
+        900
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ref-can-proceed",
+              "leftValue": "={{ $json.canProceed }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "0032dca3-879c-4cfb-81d2-4cf81ec0711f",
+      "name": "Copy STD Sertifikat 2023",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1820,
+        900
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/17p8zmdnpPf9L5ybTIl04md0YHdjekQ4uwvlpep3_P0s/sheets/1351073284:copyTo",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ destinationSpreadsheetId: $(\"Build Reference Tab Plan\").first().json.spreadsheetId }) }}"
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "e75959eb-0064-4da0-b0c2-0793d87c2a32",
+      "name": "Copy STD Sertifikat 2025",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2080,
+        900
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/17p8zmdnpPf9L5ybTIl04md0YHdjekQ4uwvlpep3_P0s/sheets/45280003:copyTo",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ destinationSpreadsheetId: $(\"Build Reference Tab Plan\").first().json.spreadsheetId }) }}"
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "2d2e4935-95f3-48c7-a611-35ef80fffd6b",
+      "name": "Copy koreksi suhu ruang",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2340,
+        900
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/17p8zmdnpPf9L5ybTIl04md0YHdjekQ4uwvlpep3_P0s/sheets/1105172461:copyTo",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ destinationSpreadsheetId: $(\"Build Reference Tab Plan\").first().json.spreadsheetId }) }}"
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "efa54ccb-fa2e-4a86-ae59-911eaea0d80d",
+      "name": "Prepare Ref Rename Batch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2600,
+        900
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const plan = $('Build Reference Tab Plan').first().json;\nconst id23 = $('Copy STD Sertifikat 2023').first().json.sheetId;\nconst id25 = $('Copy STD Sertifikat 2025').first().json.sheetId;\nconst idEnv = $('Copy koreksi suhu ruang').first().json.sheetId;\n\nconst requests = [];\nfor (const delId of plan.deleteIds || []) {\n  requests.push({ deleteSheet: { sheetId: delId } });\n}\nrequests.push({\n  updateSheetProperties: {\n    properties: {\n      sheetId: id23,\n      title: 'STD Sertifikat 2023',\n      index: 0,\n      tabColorStyle: { rgbColor: { red: 0.45, green: 0.55, blue: 0.65 } },\n    },\n    fields: 'title,index,tabColorStyle',\n  },\n});\nrequests.push({\n  updateSheetProperties: {\n    properties: {\n      sheetId: id25,\n      title: 'STD Sertifikat 2025',\n      index: 1,\n      tabColorStyle: { rgbColor: { red: 0.05, green: 0.58, blue: 0.53 } },\n    },\n    fields: 'title,index,tabColorStyle',\n  },\n});\nrequests.push({\n  updateSheetProperties: {\n    properties: {\n      sheetId: idEnv,\n      title: 'koreksi suhu ruang',\n      tabColorStyle: { rgbColor: { red: 0.02, green: 0.62, blue: 0.78 } },\n    },\n    fields: 'title,tabColorStyle',\n  },\n});\n\nreturn [{\n  json: {\n    spreadsheetId: plan.spreadsheetId,\n    renameBody: { requests },\n    syncBody: plan.syncBody,\n  },\n}];"
+      }
+    },
+    {
+      "id": "ecb73d57-69eb-4527-920d-106ff91c0012",
+      "name": "Rename Reference Tabs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2860,
+        900
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.spreadsheetId }}:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.renameBody) }}"
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "52a20262-99bd-4b4a-8b67-a1636a214375",
+      "name": "Sync Live Master Reference Values",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3120,
+        900
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $(\"Prepare Ref Rename Batch\").first().json.spreadsheetId }}/values:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($(\"Prepare Ref Rename Batch\").first().json.syncBody) }}"
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "218002ef-f7af-4cb4-8a33-73efb3a662c4",
+      "name": "Format Ref Success",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3380,
+        900
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const prep = $('Prepare Ref Rename Batch').first().json;\nreturn [{\n  json: {\n    ok: true,\n    action: 'create_reference',\n    spreadsheetId: prep.spreadsheetId,\n    createdTabs: ['STD Sertifikat 2023', 'STD Sertifikat 2025', 'koreksi suhu ruang'],\n    message: 'Tab \"STD Sertifikat 2023\", \"STD Sertifikat 2025\", dan \"koreksi suhu ruang\" berhasil dibuat (format asli + nilai tersinkron live dari Master Reference Kalibrasi).',\n  },\n}];"
+      }
+    },
+    {
+      "id": "8970f5f7-34bf-425a-9815-7726b25ecf67",
+      "name": "Respond Ref Success",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        3640,
+        900
+      ],
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "bc67901a-ca42-4505-a033-16f366a6f132",
+      "name": "Respond Ref Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1820,
+        1080
+      ],
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "d4ae70bc-bd8e-442b-b9c9-6b7773ed466c",
+      "name": "Fetch Target Meta (Gen)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        260,
+        1440
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ ($json.body?.spreadsheetId ?? $json.spreadsheetId ?? \"\").trim() }}?fields=properties.title,sheets.properties(sheetId,title,index)",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "b03ff3c3-33dd-4a1b-81ef-aa661cd6541f",
+      "name": "Read Target Worksheet (Gen)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        520,
+        1440
+      ],
+      "parameters": {
+        "authentication": "serviceAccount",
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ ($(\"POST Generate Certificate\").first().json.body?.spreadsheetId ?? $(\"POST Generate Certificate\").first().json.spreadsheetId ?? \"\").trim() }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "worksheet data"
+        },
+        "options": {
+          "dataLocationOnSheet": {
+            "values": {
+              "rangeDefinition": "specifyRangeA1",
+              "range": "A1:AF60"
+            }
+          },
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "d4b816f6-8274-4529-8618-e09106a6fb82",
+      "name": "Read Ref Standar Massa (Gen)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        780,
+        1440
+      ],
+      "parameters": {
+        "authentication": "serviceAccount",
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "14VoZHWdxZ0hXiTOdL6Mgd-1LPR4-dWtUj0CuIsrP874",
+          "cachedResultName": "Master Reference Kalibrasi"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "1145274473",
+          "cachedResultName": "ref_standar_massa"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "99020c41-6b98-40d2-958d-86f69e84a823",
+      "name": "Read Ref Standar Titik (Gen)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1040,
+        1440
+      ],
+      "parameters": {
+        "authentication": "serviceAccount",
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "14VoZHWdxZ0hXiTOdL6Mgd-1LPR4-dWtUj0CuIsrP874",
+          "cachedResultName": "Master Reference Kalibrasi"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "2004140431",
+          "cachedResultName": "ref_standar_massa_titik"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "5540ae20-26d2-4794-9591-e54fa65eb920",
+      "name": "Read Ref Alat Lingkungan (Gen)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1300,
+        1440
+      ],
+      "parameters": {
+        "authentication": "serviceAccount",
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "14VoZHWdxZ0hXiTOdL6Mgd-1LPR4-dWtUj0CuIsrP874",
+          "cachedResultName": "Master Reference Kalibrasi"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "1670516698",
+          "cachedResultName": "ref_alat_lingkungan"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "48647b4e-d7ca-4050-b55f-fb81a611afec",
+      "name": "Compute Metrology & Formula Plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        1440
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const req = $('POST Generate Certificate').first().json;\nconst body = req.body || req || {};\nconst spreadsheetId = String(body.spreadsheetId || '').trim();\nconst envLocation = String(body.envLocation || 'INLAB').toUpperCase();\nconst overwrite = body.overwrite !== false;\n\nconst metaRes = $('Fetch Target Meta (Gen)').first().json;\nconst statusCode = Number(metaRes.statusCode || 0);\nif (!spreadsheetId || statusCode !== 200) {\n  return [{ json: { canProceed: false, ok: false, code: 'ACCESS_DENIED', message: 'Tidak dapat mengakses spreadsheet target.' } }];\n}\n\nconst existingSheets = (metaRes.body?.sheets || []).map((s) => s.properties);\nconst findSheet = (name) => existingSheets.find((s) => String(s.title || '').trim().toLowerCase() === name.toLowerCase());\n\nif (!findSheet('worksheet data')) {\n  return [{ json: { canProceed: false, ok: false, code: 'NO_WORKSHEET', message: 'Tab \"worksheet data\" belum ditemukan. Jalankan Step 1 terlebih dahulu.' } }];\n}\nif (!findSheet('STD Sertifikat 2025') || !findSheet('STD Sertifikat 2023') || !findSheet('koreksi suhu ruang')) {\n  return [{\n    json: {\n      canProceed: false,\n      ok: false,\n      code: 'NO_REFERENCE',\n      message: 'Tab referensi (\"STD Sertifikat 2023\", \"STD Sertifikat 2025\", \"koreksi suhu ruang\") belum lengkap. Jalankan Step 2 terlebih dahulu agar seluruh rumus Google Sheets tersambung live.',\n    },\n  }];\n}\n\nconst wsRows = $('Read Target Worksheet (Gen)').all().map((i) => i.json).filter((r) => r && r.row_number !== undefined);\nif (wsRows.length === 0) {\n  return [{ json: { canProceed: false, ok: false, code: 'WS_READ_ERROR', message: 'Gagal membaca data dari tab \"worksheet data\".' } }];\n}\n\nconst stdMassa = $('Read Ref Standar Massa (Gen)').all().map((i) => i.json);\nconst stdTitik = $('Read Ref Standar Titik (Gen)').all().map((i) => i.json);\nconst envAlat = $('Read Ref Alat Lingkungan (Gen)').all().map((i) => i.json);\n\nconst byRow = {};\nfor (const r of wsRows) byRow[r.row_number] = r;\n\nconst str = (v) => (v === undefined || v === null ? '' : String(v).trim());\nconst num = (v) => {\n  const n = Number(v);\n  return Number.isFinite(n) ? n : 0;\n};\nconst hasVal = (v) => v !== undefined && v !== null && String(v).trim() !== '';\nconst r8 = (v) => Math.round(v * 1e8) / 1e8;\n\nconst stdev = (arr) => {\n  if (arr.length < 2) return 0;\n  const mean = arr.reduce((a, b) => a + b, 0) / arr.length;\n  const variance = arr.reduce((sum, x) => sum + Math.pow(x - mean, 2), 0) / (arr.length - 1);\n  return Math.sqrt(variance);\n};\n\nconst logGamma = (z) => {\n  const p = [0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];\n  if (z < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * z)) - logGamma(1 - z);\n  z -= 1;\n  let x = p[0];\n  for (let i = 1; i < p.length; i++) x += p[i] / (z + i);\n  const t = z + 7.5;\n  return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(x);\n};\nconst betacf = (a, b, x) => {\n  const qab = a + b, qap = a + 1, qam = a - 1;\n  let c = 1, d = 1 - qab * x / qap;\n  if (Math.abs(d) < 1e-30) d = 1e-30;\n  d = 1 / d;\n  let h = d;\n  for (let m = 1; m <= 200; m++) {\n    const m2 = 2 * m;\n    let aa = m * (b - m) * x / ((qam + m2) * (a + m2));\n    d = 1 + aa * d; if (Math.abs(d) < 1e-30) d = 1e-30;\n    c = 1 + aa / c; if (Math.abs(c) < 1e-30) c = 1e-30;\n    d = 1 / d; h *= d * c;\n    aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));\n    d = 1 + aa * d; if (Math.abs(d) < 1e-30) d = 1e-30;\n    c = 1 + aa / c; if (Math.abs(c) < 1e-30) c = 1e-30;\n    d = 1 / d;\n    const del = d * c; h *= del;\n    if (Math.abs(del - 1) < 1e-12) break;\n  }\n  return h;\n};\nconst betai = (a, b, x) => {\n  if (x <= 0) return 0;\n  if (x >= 1) return 1;\n  const bt = Math.exp(logGamma(a + b) - logGamma(a) - logGamma(b) + a * Math.log(x) + b * Math.log(1 - x));\n  if (x < (a + 1) / (a + b + 2)) return bt * betacf(a, b, x) / a;\n  return 1 - bt * betacf(b, a, 1 - x) / b;\n};\nconst tinv95 = (dfRaw) => {\n  const df = Math.max(1, Math.floor(dfRaw));\n  if (df > 10000) return 1.9599639845;\n  let lo = 1.9, hi = 20.0;\n  for (let i = 0; i < 80; i++) {\n    const mid = (lo + hi) / 2;\n    const pTwoTail = betai(df / 2, 0.5, df / (df + mid * mid));\n    if (pTwoTail > 0.05) lo = mid; else hi = mid;\n  }\n  return (lo + hi) / 2;\n};\n\nconst sourceSpreadsheetName = str(metaRes.body?.properties?.title || 'Untitled');\nconst noOrder = str(byRow[3]?.col_31);\nconst noSertifikat = str(byRow[4]?.col_31);\nconst jobKey = noOrder || noSertifikat || spreadsheetId;\n\nconst rentangUkur = num(byRow[11]?.col_9);\nconst satuanUkur = str(byRow[11]?.col_11) || 'g';\nconst unitMultToG = satuanUkur.toLowerCase() === 'kg' ? 1000 : 1;\nconst rentangG = rentangUkur * unitMultToG;\nconst resolusi = num(byRow[12]?.col_9);\nconst resolusiMg = resolusi * unitMultToG * 1000;\n\nconst suhuAwal = num(byRow[7]?.col_29);\nconst suhuAkhir = num(byRow[8]?.col_29);\nconst rhAwal = num(byRow[9]?.col_29);\nconst rhAkhir = num(byRow[10]?.col_29);\nconst tekananMmHg = num(byRow[11]?.col_29) || 756;\n\nconst standarNoInv = rentangG <= 500 ? 'SM 001' : (rentangG <= 5000 ? 'SM 002' : 'SM 004');\nconst activeStd = stdMassa.find(\n  (s) => str(s.no_inv) === standarNoInv && (s.is_active === true || str(s.is_active).toUpperCase() === 'TRUE')\n) || stdMassa.find((s) => str(s.no_inv) === standarNoInv) || {};\n\nconst yearsForStd = [...new Set(\n  stdTitik.filter((t) => str(t.no_inv) === standarNoInv).map((t) => Number(t.tahun_sertifikat))\n)].sort((a, b) => b - a);\nconst latestYear = yearsForStd[0] || 2025;\nconst prevYear = yearsForStd[1] || latestYear;\n\nconst titikLatest = {};\nconst titikPrev = {};\nconst availablePieces = [];\nfor (const t of stdTitik) {\n  if (str(t.no_inv) !== standarNoInv) continue;\n  const lbl = str(t.label_keping);\n  const yr = Number(t.tahun_sertifikat);\n  if (yr === latestYear) {\n    titikLatest[lbl] = t;\n    availablePieces.push({ lbl, nominal_g: num(t.nominal_g) });\n  }\n  if (yr === prevYear) {\n    titikPrev[lbl] = t;\n  }\n}\navailablePieces.sort((a, b) => b.nominal_g - a.nominal_g);\n\nconst autoComposePieces = (targetG) => {\n  let rem = Math.round(targetG * 10000) / 10000;\n  const chosen = [];\n  for (const piece of availablePieces) {\n    if (piece.nominal_g <= rem + 1e-9) {\n      chosen.push(piece.lbl);\n      rem = Math.round((rem - piece.nominal_g) * 10000) / 10000;\n    }\n    if (rem <= 1e-9) break;\n  }\n  return chosen;\n};\n\nconst rowMap25_SM001 = { '10': 13, '20': 14, '*20': 15, '50': 16, '100': 17, '200': 18, '*200': 19, '500': 20 };\nconst rowMap23_SM001 = { '1': 13, '2': 14, '*2': 15, '5': 16, '10': 17, '20': 18, '*20': 19, '50': 20, '100': 21, '200': 22, '*200': 23, '500': 24 };\nconst rowMap25_SM002 = { '1000': 13, '2000': 14, '*2000': 15, '5000': 16 };\nconst rowMap23_SM002 = { '1000': 13, '2000': 14, '*2000': 15, '5000': 16 };\n\nconst buildPieceFormula = (parts, rowMap, colLetter, fallbackNum) => {\n  if (!parts.length) return fallbackNum;\n  const refs = [];\n  for (const p of parts) {\n    const r = rowMap[p];\n    if (!r) return fallbackNum;\n    refs.push(colLetter + r);\n  }\n  return '=' + refs.join('+');\n};\n\nconst lookupCombo = (comboRaw, nominalG) => {\n  const parts = hasVal(comboRaw)\n    ? str(comboRaw).split('~').map((p) => p.trim()).filter(Boolean)\n    : autoComposePieces(nominalG);\n  let koreksi = 0;\n  let uLatest = 0;\n  let uPrev = 0;\n  for (const p of parts) {\n    const tL = titikLatest[p];\n    const tP = titikPrev[p];\n    if (tL) {\n      koreksi += num(tL.koreksi_g);\n      uLatest += num(tL.u95_mg);\n    }\n    if (tP) {\n      uPrev += num(tP.u95_mg);\n    }\n  }\n  const map25 = standarNoInv === 'SM 002' ? rowMap25_SM002 : rowMap25_SM001;\n  const map23 = standarNoInv === 'SM 002' ? rowMap23_SM002 : rowMap23_SM001;\n  const korCol25 = standarNoInv === 'SM 002' ? 'AE' : 'L';\n  const uCol25 = standarNoInv === 'SM 002' ? 'AM' : 'P';\n  const uCol23 = standarNoInv === 'SM 002' ? 'AI' : 'P';\n\n  return {\n    parts,\n    kombinasi_standar: parts.join(' ~ '),\n    koreksi_standar_g: r8(koreksi),\n    u_standar_2025_mg: r8(uLatest),\n    u_standar_2023_mg: r8(uPrev),\n    drift_mg: r8(Math.abs(uLatest - uPrev) / 2),\n    formulaKoreksi25: buildPieceFormula(parts, map25, korCol25, r8(koreksi)),\n    formulaU95_25: buildPieceFormula(parts, map25, uCol25, r8(uLatest)),\n    formulaU95_23: buildPieceFormula(parts, map23, uCol23, r8(uPrev)),\n  };\n};\n\nlet repStart = 28, repEnd = 32, readStart = 37, readEnd = 46, eccRow = 51;\nfor (const r of wsRows) {\n  const b = str(r.col_2).toLowerCase();\n  if (b.startsWith('1. repeatability')) repStart = r.row_number + 3;\n  if (b.startsWith('2. reading error')) {\n    repEnd = r.row_number - 1;\n    readStart = r.row_number + 4;\n  }\n  if (b.startsWith('3. eccentricity')) {\n    readEnd = r.row_number - 2;\n    eccRow = r.row_number + 3;\n  }\n}\n\nconst repHeaderRow = byRow[repStart - 2] || {};\nconst repNom1 = num(repHeaderRow.col_10) * unitMultToG;\nconst repNom2 = num(repHeaderRow.col_28) * unitMultToG;\nconst repeatability = [];\nconst diffs1 = [];\nconst diffs2 = [];\nfor (let row = repStart; row <= repEnd; row++) {\n  const r = byRow[row];\n  if (!r) continue;\n  const u1 = num(r.col_2);\n  if (u1 > 0 && repNom1 > 0 && hasVal(r.col_11)) {\n    const z = num(r.col_4);\n    const m = num(r.col_11);\n    const diff = r8(m - z);\n    diffs1.push(diff);\n    repeatability.push({\n      record_key: jobKey + '__' + repNom1 + '__' + u1,\n      job_key: jobKey,\n      nominal_g: repNom1,\n      satuan: satuanUkur,\n      urutan: u1,\n      nilai_z: z,\n      nilai_m: m,\n      selisih_m_z: diff,\n    });\n  }\n  const u2 = num(r.col_20);\n  if (u2 > 0 && repNom2 > 0 && hasVal(r.col_29)) {\n    const z = num(r.col_22);\n    const m = num(r.col_29);\n    const diff = r8(m - z);\n    diffs2.push(diff);\n    repeatability.push({\n      record_key: jobKey + '__' + repNom2 + '__' + u2,\n      job_key: jobKey,\n      nominal_g: repNom2,\n      satuan: satuanUkur,\n      urutan: u2,\n      nilai_z: z,\n      nilai_m: m,\n      selisih_m_z: diff,\n    });\n  }\n}\n\nconst stdevMax = r8(Math.max(stdev(diffs1), stdev(diffs2)));\nconst stdevMaxMg = stdevMax * unitMultToG * 1000;\n\nconst thSelected = envAlat.find(\n  (a) => str(a.lokasi_penggunaan).toUpperCase() === envLocation && str(a.jenis_alat).toLowerCase().includes('thermo')\n) || envAlat.find((a) => str(a.instrument_sn) === 'TH2023-01') || envAlat[0] || {};\nconst baroRef = envAlat.find((a) => str(a.jenis_alat).toLowerCase().includes('barometer')) || {};\nconst uBaro = num(baroRef.u_tekanan_hpa) || 0.58;\nconst uHygro = num(thSelected.u_rh_pct) || 2.7;\nconst uThermo = num(thSelected.u_suhu_c) || 1.03;\n\nconst tAir = suhuAwal || 20.5;\nconst hrAir = rhAkhir || rhAwal || 59;\nconst pAir = tekananMmHg;\nconst rhoU_kgm3 = (0.34848 * pAir * 1.3332 - (0.009 * hrAir * 0.061 * tAir)) / (273.15 + tAir);\nconst rhoU_gcm3 = rhoU_kgm3 / 1000;\nconst rhoS_mgcm3 = 8000.0;\n\nconst uCiBaro = (uBaro / 2) * (0.464554 / (273.15 + tAir));\nconst uCiHygro = (uHygro / 2) * ((0.020582 - 0.00252 * hrAir) / (273.15 + hrAir));\nconst uCiThermo = (uThermo / 2) * ((-0.00252 * hrAir * (273.15 + tAir) - (0.464554 * pAir - hrAir * (0.00252 * tAir - 0.020582))) / Math.pow(273.15 + 23, 2));\nconst sumAir2 = Math.pow(uCiBaro, 2) + Math.pow(uCiHygro, 2) + Math.pow(uCiThermo, 2);\nconst sumAir4 = (Math.pow(uCiBaro, 4) + Math.pow(uCiHygro, 4) + Math.pow(uCiThermo, 4)) / 20;\nconst ucAir = Math.sqrt(sumAir2);\nconst veffAir = sumAir4 > 0 ? Math.pow(ucAir, 4) / sumAir4 : 1000;\nconst uRhoU = tinv95(veffAir) * ucAir;\n\nconst readingErrors = [];\nconst std25W = [];\nconst std25AF = [];\nconst std25AJ = [];\nconst std23Y = [];\nconst std23AH = [];\n\nfor (let i = 0; i < 10; i++) {\n  const row = readStart + i;\n  const wsRow = byRow[row];\n  std25W.push([\"='worksheet data'!B\" + row]);\n  std23Y.push([\"='STD Sertifikat 2025'!W\" + (27 + i)]);\n  if (!wsRow || !hasVal(wsRow.col_2) || !hasVal(wsRow.col_18)) {\n    std25AF.push(['']);\n    std25AJ.push(['']);\n    std23AH.push(['']);\n    continue;\n  }\n  const nominalVal = num(wsRow.col_2);\n  const nominalG = nominalVal * unitMultToG;\n  const ref = lookupCombo(wsRow.col_9, nominalG);\n\n  std25AF.push([ref.formulaKoreksi25]);\n  std25AJ.push([ref.formulaU95_25]);\n  std23AH.push([ref.formulaU95_23]);\n\n  const z1 = num(wsRow.col_12);\n  const m1 = num(wsRow.col_18);\n  const z2 = num(wsRow.col_30);\n  const diffR1Z1 = r8(m1 - z1);\n  const koreksiAlatG = r8(nominalVal + ref.koreksi_standar_g / unitMultToG - diffR1Z1);\n  const pembacaanTerkoreksiG = r8(nominalVal - koreksiAlatG);\n\n  const u1 = (ref.u_standar_2025_mg / 2) * (1 + rhoU_gcm3 / rhoS_mgcm3);\n  const u2 = (resolusiMg / 2) / Math.sqrt(3);\n  const u3 = stdevMaxMg / Math.sqrt(2);\n  const bVal = nominalVal / rhoS_mgcm3 / uRhoU / 1000;\n  const u4 = bVal / Math.sqrt(3);\n  const u5 = ref.drift_mg;\n  const u6 = (resolusiMg / 2) / (2 * Math.sqrt(3));\n\n  const sumSq = u1*u1 + u2*u2 + u3*u3 + u4*u4 + u5*u5 + u6*u6;\n  const sum4Nu =\n    Math.pow(u1, 4) / 20 +\n    Math.pow(u2, 4) / 20 +\n    Math.pow(u3, 4) / 9 +\n    Math.pow(u4, 4) / 20 +\n    Math.pow(u5, 4) / 20 +\n    Math.pow(u6, 4) / 1000;\n  const uc = Math.sqrt(sumSq);\n  const veff = sum4Nu > 0 ? Math.pow(uc, 4) / sum4Nu : 1000;\n  const kFactor = tinv95(veff);\n  const u95Mg = r8(kFactor * uc);\n\n  readingErrors.push({\n    record_key: jobKey + '__' + nominalG,\n    job_key: jobKey,\n    nominal_g: nominalG,\n    kombinasi_standar: ref.kombinasi_standar,\n    koreksi_standar_g: ref.koreksi_standar_g,\n    u_standar_2025_mg: ref.u_standar_2025_mg,\n    u_standar_2023_mg: ref.u_standar_2023_mg,\n    drift_mg: ref.drift_mg,\n    z1,\n    m1,\n    z2,\n    diff_r1_z1: diffR1Z1,\n    koreksi_alat_g: koreksiAlatG,\n    pembacaan_terkoreksi_g: pembacaanTerkoreksiG,\n    u95_mg: u95Mg,\n  });\n}\n\nif (repeatability.length === 0) {\n  return [{\n    json: {\n      canProceed: false,\n      ok: false,\n      code: 'EMPTY_REPEATABILITY',\n      message: 'Data 1. Repeatability (baris 28-32) di tab \"worksheet data\" masih kosong. Isi minimal 1 titik uji repeatability terlebih dahulu.',\n    },\n  }];\n}\n\nif (readingErrors.length === 0) {\n  return [{\n    json: {\n      canProceed: false,\n      ok: false,\n      code: 'EMPTY_MEASUREMENTS',\n      message: 'Data pengukuran Reading Error (kolom M1 baris 37-46) di tab \"worksheet data\" masih kosong. Isi angka pengukuran terlebih dahulu.',\n    },\n  }];\n}\n\nconst rEcc = byRow[eccRow] || {};\nconst eccNominal = num(rEcc.col_2) * unitMultToG;\nconst eccVals = [\n  num(rEcc.col_12),\n  num(rEcc.col_16),\n  num(rEcc.col_20),\n  num(rEcc.col_24),\n  num(rEcc.col_28),\n];\nconst eccMaxDiff = r8(Math.max(...eccVals) - Math.min(...eccVals));\nconst eccentricity = {\n  job_key: jobKey,\n  nominal_g: eccNominal,\n  tengah: eccVals[0],\n  depan_kiri: eccVals[1],\n  belakang_kiri: eccVals[2],\n  belakang_kanan: eccVals[3],\n  depan_kanan: eccVals[4],\n  perbedaan_maks: eccMaxDiff,\n};\n\nconst preCalNom = num(byRow[24]?.col_2);\nconst preCalPen = num(byRow[24]?.col_7);\nconst maxKoreksi = Math.max(...readingErrors.map((e) => e.koreksi_alat_g));\nconst maxU95 = Math.max(...readingErrors.map((e) => e.u95_mg));\nconst limitOfPerformance = r8(Math.abs(maxKoreksi) + maxU95 * 0.001);\nconst identitasPemilik = str(byRow[16]?.col_9);\nconst suhuRata2 = r8((suhuAwal + suhuAkhir) / 2);\nconst rhRata2 = r8((rhAwal + rhAkhir) / 2);\n\nconst job = {\n  job_key: jobKey,\n  source_spreadsheet_id: spreadsheetId,\n  source_spreadsheet_name: sourceSpreadsheetName,\n  no_order: noOrder,\n  no_sertifikat: noSertifikat,\n  nama_alat: str(byRow[7]?.col_9),\n  merk: str(byRow[8]?.col_9),\n  type_alat: str(byRow[9]?.col_9),\n  serial_nomor: str(byRow[10]?.col_9),\n  rentang_ukur: rentangUkur,\n  satuan_ukur: satuanUkur,\n  resolusi,\n  tanggal_terima: str(byRow[13]?.col_9),\n  tanggal_kalibrasi: str(byRow[14]?.col_9),\n  tanggal_terbit: str(byRow[15]?.col_9),\n  identitas_pemilik: identitasPemilik,\n  alamat: str(byRow[17]?.col_9),\n  lokasi_kalibrasi: str(byRow[18]?.col_9) || identitasPemilik,\n  prosedur_acuan: str(byRow[12]?.col_29),\n  id_teknisi: str(byRow[13]?.col_29),\n  standar_no_inv: standarNoInv,\n  standar_nama: str(activeStd.nama_standar),\n  standar_serial: str(activeStd.serial_no),\n  suhu_awal_c: suhuAwal,\n  suhu_akhir_c: suhuAkhir,\n  suhu_rata2_c: suhuRata2,\n  rh_awal_pct: rhAwal,\n  rh_akhir_pct: rhAkhir,\n  rh_rata2_pct: rhRata2,\n  tekanan_udara_mmhg: tekananMmHg,\n  pre_cal_nominal_g: preCalNom,\n  pre_cal_penunjukan_g: preCalPen,\n  pre_cal_koreksi_g: r8(preCalNom - preCalPen),\n  stdev_max_g: stdevMax,\n  eccentricity_nominal_g: eccNominal,\n  eccentricity_max_diff_g: eccMaxDiff,\n  limit_of_performance_g: limitOfPerformance,\n  synced_at: new Date().toISOString(),\n};\n\nconst oldAnalisa = findSheet('ANALISA');\nconst oldCmc = findSheet('cmc');\nconst oldCmcSummary = findSheet('CMC Summary');\nconst oldHal1 = findSheet('Hal 1');\nconst oldHal2 = findSheet('Hal 2');\nfor (const existing of [oldAnalisa, oldCmc, oldCmcSummary, oldHal1, oldHal2]) {\n  if (existing && !overwrite) {\n    return [{\n      json: {\n        canProceed: false,\n        ok: false,\n        code: 'TAB_EXISTS',\n        message: 'Tab \"' + existing.title + '\" sudah ada. Aktifkan opsi timpa untuk generate ulang.',\n      },\n    }];\n  }\n}\n\nconst stdFormulasBody = {\n  valueInputOption: 'USER_ENTERED',\n  data: [\n    { range: \"'STD Sertifikat 2025'!W27:W36\", values: std25W },\n    { range: \"'STD Sertifikat 2025'!AF27:AF36\", values: std25AF },\n    { range: \"'STD Sertifikat 2025'!AJ27:AJ36\", values: std25AJ },\n    { range: \"'STD Sertifikat 2023'!Y23:Y32\", values: std23Y },\n    { range: \"'STD Sertifikat 2023'!AH23:AH32\", values: std23AH },\n  ],\n};\n\nconst postFormulaData = [\n  { range: \"'Hal 2'!W46\", values: [['=ANALISA!X36']] },\n];\n\nconst bRows = [40, 95, 150, 205, 260, 315, 370, 425, 480, 535];\nfor (let i = 0; i < bRows.length; i++) {\n  postFormulaData.push({\n    range: \"'cmc'!B\" + bRows[i],\n    values: [[\"='STD Sertifikat 2025'!AJ\" + (27 + i) + '*3*1000']],\n  });\n}\n\nif (standarNoInv === 'SM 002') {\n  postFormulaData.push({ range: \"'Hal 1'!I15\", values: [[\"='STD Sertifikat 2025'!AB3\"]] });\n  postFormulaData.push({ range: \"'Hal 1'!I17\", values: [[\"='STD Sertifikat 2025'!AB4\"]] });\n  postFormulaData.push({ range: \"'Hal 1'!I19\", values: [['=CONCATENATE(' + \"'STD Sertifikat 2025'!AB5\" + ',\" / \",' + \"'STD Sertifikat 2025'!AB6)\"]] });\n} else if (standarNoInv === 'SM 004') {\n  postFormulaData.push({ range: \"'Hal 1'!I15\", values: [[\"='STD Sertifikat 2025'!AX17\"]] });\n  postFormulaData.push({ range: \"'Hal 1'!I17\", values: [[\"='STD Sertifikat 2025'!AX18\"]] });\n  postFormulaData.push({ range: \"'Hal 1'!I19\", values: [['=CONCATENATE(' + \"'STD Sertifikat 2025'!AX19\" + ',\" / \",' + \"'STD Sertifikat 2025'!AX20)\"]] });\n}\n\nif (envLocation === 'ONSITE') {\n  postFormulaData.push({ range: \"'Hal 1'!J32\", values: [[\"='koreksi suhu ruang'!D32\"]] });\n  postFormulaData.push({ range: \"'Hal 1'!K32\", values: [[\"='koreksi suhu ruang'!F38\"]] });\n  postFormulaData.push({ range: \"'Hal 1'!Q32\", values: [[\"='koreksi suhu ruang'!I32\"]] });\n  postFormulaData.push({ range: \"'Hal 1'!R32\", values: [[\"='koreksi suhu ruang'!F39\"]] });\n  postFormulaData.push({ range: \"'cmc'!D23\", values: [[\"='koreksi suhu ruang'!F51\"]] });\n  postFormulaData.push({ range: \"'cmc'!D24\", values: [[\"='koreksi suhu ruang'!C51\"]] });\n}\n\nreturn [{\n  json: {\n    canProceed: true,\n    spreadsheetId,\n    envLocation,\n    oldIds: {\n      analisa: oldAnalisa ? oldAnalisa.sheetId : null,\n      cmc: oldCmc ? oldCmc.sheetId : null,\n      cmcSummary: oldCmcSummary ? oldCmcSummary.sheetId : null,\n      hal1: oldHal1 ? oldHal1.sheetId : null,\n      hal2: oldHal2 ? oldHal2.sheetId : null,\n    },\n    stdFormulasBody,\n    postFormulasBody: {\n      valueInputOption: 'USER_ENTERED',\n      data: postFormulaData,\n    },\n    jobs: [job],\n    repeatability,\n    reading_errors: readingErrors,\n    eccentricities: [eccentricity],\n  },\n}];"
+      }
+    },
+    {
+      "id": "de69f6f8-ba42-4345-bf12-a0d8eeb06157",
+      "name": "Can Generate Cert?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1820,
+        1440
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "gen-can-proceed",
+              "leftValue": "={{ $json.canProceed }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "791476ea-1e7e-480a-9245-d4ceff5a3433",
+      "name": "Write Live STD Piece Formulas",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2080,
+        1440
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.spreadsheetId }}/values:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.stdFormulasBody) }}"
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "93176ca1-fefc-4277-899e-499867432035",
+      "name": "Copy Template ANALISA",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2340,
+        1440
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/17p8zmdnpPf9L5ybTIl04md0YHdjekQ4uwvlpep3_P0s/sheets/1950223475:copyTo",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ destinationSpreadsheetId: $(\"Compute Metrology & Formula Plan\").first().json.spreadsheetId }) }}"
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "b26313ae-fa95-4366-bb34-310e97a020f2",
+      "name": "Rename ANALISA Tab",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2600,
+        1440
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $(\"Compute Metrology & Formula Plan\").first().json.spreadsheetId }}:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ requests: [...($(\"Compute Metrology & Formula Plan\").first().json.oldIds.analisa !== null ? [{ deleteSheet: { sheetId: $(\"Compute Metrology & Formula Plan\").first().json.oldIds.analisa } }] : []), { updateSheetProperties: { properties: { sheetId: $json.sheetId, title: \"ANALISA\", tabColorStyle: { rgbColor: { red: 0.96, green: 0.62, blue: 0.04 } } }, fields: \"title,tabColorStyle\" } }] }) }}"
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "cb9ef419-29fb-48a3-8dd1-407ab6d13c97",
+      "name": "Copy Template cmc",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2860,
+        1440
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/17p8zmdnpPf9L5ybTIl04md0YHdjekQ4uwvlpep3_P0s/sheets/1190319111:copyTo",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ destinationSpreadsheetId: $(\"Compute Metrology & Formula Plan\").first().json.spreadsheetId }) }}"
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "4c1912f2-4879-4860-9c8a-a8fbf5a3b51e",
+      "name": "Rename cmc Tab",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3120,
+        1440
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $(\"Compute Metrology & Formula Plan\").first().json.spreadsheetId }}:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ requests: [...($(\"Compute Metrology & Formula Plan\").first().json.oldIds.cmc !== null ? [{ deleteSheet: { sheetId: $(\"Compute Metrology & Formula Plan\").first().json.oldIds.cmc } }] : []), ...($(\"Compute Metrology & Formula Plan\").first().json.oldIds.cmcSummary !== null ? [{ deleteSheet: { sheetId: $(\"Compute Metrology & Formula Plan\").first().json.oldIds.cmcSummary } }] : []), { updateSheetProperties: { properties: { sheetId: $json.sheetId, title: \"cmc\", tabColorStyle: { rgbColor: { red: 0.49, green: 0.23, blue: 0.93 } } }, fields: \"title,tabColorStyle\" } }] }) }}"
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "507ba753-b517-4aac-9b85-add38302c44c",
+      "name": "Copy Template Hal 1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3380,
+        1440
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/17p8zmdnpPf9L5ybTIl04md0YHdjekQ4uwvlpep3_P0s/sheets/590543686:copyTo",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ destinationSpreadsheetId: $(\"Compute Metrology & Formula Plan\").first().json.spreadsheetId }) }}"
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "0773eff6-f878-44eb-a49d-bb6a2f31c193",
+      "name": "Rename Hal 1 Tab",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3640,
+        1440
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $(\"Compute Metrology & Formula Plan\").first().json.spreadsheetId }}:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ requests: [...($(\"Compute Metrology & Formula Plan\").first().json.oldIds.hal1 !== null ? [{ deleteSheet: { sheetId: $(\"Compute Metrology & Formula Plan\").first().json.oldIds.hal1 } }] : []), { updateSheetProperties: { properties: { sheetId: $json.sheetId, title: \"Hal 1\", tabColorStyle: { rgbColor: { red: 0.09, green: 0.64, blue: 0.29 } } }, fields: \"title,tabColorStyle\" } }] }) }}"
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "de5c3a09-26c7-4bfc-8293-397e7660c06b",
+      "name": "Copy Template Hal 2",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3900,
+        1440
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/17p8zmdnpPf9L5ybTIl04md0YHdjekQ4uwvlpep3_P0s/sheets/942976099:copyTo",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ destinationSpreadsheetId: $(\"Compute Metrology & Formula Plan\").first().json.spreadsheetId }) }}"
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "82324566-8d5e-4118-8ed6-6d67756db144",
+      "name": "Rename Hal 2 Tab",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        4160,
+        1440
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $(\"Compute Metrology & Formula Plan\").first().json.spreadsheetId }}:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ requests: [...($(\"Compute Metrology & Formula Plan\").first().json.oldIds.hal2 !== null ? [{ deleteSheet: { sheetId: $(\"Compute Metrology & Formula Plan\").first().json.oldIds.hal2 } }] : []), { updateSheetProperties: { properties: { sheetId: $json.sheetId, title: \"Hal 2\", tabColorStyle: { rgbColor: { red: 0.09, green: 0.64, blue: 0.29 } } }, fields: \"title,tabColorStyle\" } }] }) }}"
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "1db5b7a0-05ab-467f-8b18-72a7750b6729",
+      "name": "Apply Live Formula Patches",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        4420,
+        1440
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $(\"Compute Metrology & Formula Plan\").first().json.spreadsheetId }}/values:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($(\"Compute Metrology & Formula Plan\").first().json.postFormulasBody) }}"
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "25c3ff77-e240-4683-960b-a037ee6a6982",
+      "name": "Respond Gen Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2080,
+        1620
+      ],
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "ea888fe7-eb59-48e3-9a97-46fe5d13d07f",
+      "name": "Split Job (Gen)",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        4940,
+        1440
+      ],
+      "parameters": {
+        "fieldToSplitOut": "jobs",
+        "include": "noOtherFields"
+      }
+    },
+    {
+      "id": "15a932a0-7968-4ba2-b59e-4b7f370d1a59",
+      "name": "Upsert kalibrasi_job (Gen)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        5200,
+        1440
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "GuI8ZbSEj72f9g97",
+          "cachedResultName": "kalibrasi_job"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "job_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.job_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        }
+      }
+    },
+    {
+      "id": "cb4ad2d8-0c9c-4115-8168-43c0bf008ddb",
+      "name": "Split Repeatability (Gen)",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        4940,
+        1620
+      ],
+      "parameters": {
+        "fieldToSplitOut": "repeatability",
+        "include": "noOtherFields"
+      }
+    },
+    {
+      "id": "c8ec65f3-1415-4851-b857-d006ec409099",
+      "name": "Upsert kalibrasi_repeatability (Gen)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        5200,
+        1620
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "qOK2JTxSP284XxX2",
+          "cachedResultName": "kalibrasi_repeatability"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.record_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        }
+      }
+    },
+    {
+      "id": "457d59ab-0036-4998-83c4-2e943c1231ca",
+      "name": "Split Reading Error (Gen)",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        4940,
+        1800
+      ],
+      "parameters": {
+        "fieldToSplitOut": "reading_errors",
+        "include": "noOtherFields"
+      }
+    },
+    {
+      "id": "58cce8db-7e20-4a3b-8d7b-1c4e19b8281b",
+      "name": "Upsert kalibrasi_reading_error (Gen)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        5200,
+        1800
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "mUWxcumVt3Wzyhjs",
+          "cachedResultName": "kalibrasi_reading_error"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.record_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        }
+      }
+    },
+    {
+      "id": "9e9551fd-9457-406c-bad8-96098514e91b",
+      "name": "Split Eccentricity (Gen)",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        4940,
+        1980
+      ],
+      "parameters": {
+        "fieldToSplitOut": "eccentricities",
+        "include": "noOtherFields"
+      }
+    },
+    {
+      "id": "225e7ac3-4472-4fa2-a196-50b0feefd2b4",
+      "name": "Upsert kalibrasi_eccentricity (Gen)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        5200,
+        1980
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "EzceNUHy4GpW0D92",
+          "cachedResultName": "kalibrasi_eccentricity"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "job_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.job_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        }
+      }
+    },
+    {
+      "id": "8c0a323d-fb61-4859-9e2e-758253f047eb",
+      "name": "Format Gen Success",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5720,
+        1440
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const plan = $('Compute Metrology & Formula Plan').first().json;\nconst job = plan.jobs[0];\nconst maxU95 = Math.max(...plan.reading_errors.map((e) => e.u95_mg));\nreturn [{\n  json: {\n    ok: true,\n    action: 'generate_certificate',\n    spreadsheetId: plan.spreadsheetId,\n    jobKey: job.job_key,\n    noOrder: job.no_order,\n    noSertifikat: job.no_sertifikat,\n    standarNoInv: job.standar_no_inv,\n    standarNama: job.standar_nama,\n    createdTabs: ['ANALISA', 'cmc', 'Hal 1', 'Hal 2'],\n    formulaMode: 'google_sheets_live_formulas',\n    summary: {\n      pointsComputed: plan.reading_errors.length,\n      stdevMaxG: job.stdev_max_g,\n      eccentricityMaxDiffG: job.eccentricity_max_diff_g,\n      maxU95Mg: maxU95,\n      limitOfPerformanceG: job.limit_of_performance_g,\n      bookedToDataTables: true,\n    },\n    message: 'Tab ANALISA, cmc (format asli 10 blok), Hal 1, dan Hal 2 berhasil dibuat dengan 100% rumus live Google Sheets & dibukukan ke 4 n8n Data Tables.',\n  },\n}];"
+      }
+    },
+    {
+      "id": "7b52678a-6cc3-4be4-b86d-af43b486bcae",
+      "name": "Respond Gen Success",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        5980,
+        1440
+      ],
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "POST Inspect Sheet": {
+      "main": [
+        [
+          {
+            "node": "Fetch Target Meta (Inspect)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Target Meta (Inspect)": {
+      "main": [
+        [
+          {
+            "node": "Read Ref Standar Massa (Inspect)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Ref Standar Massa (Inspect)": {
+      "main": [
+        [
+          {
+            "node": "Read Ref Alat Lingkungan (Inspect)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Ref Alat Lingkungan (Inspect)": {
+      "main": [
+        [
+          {
+            "node": "Build Inspect Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Inspect Payload": {
+      "main": [
+        [
+          {
+            "node": "Respond Inspect",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST Create Worksheet": {
+      "main": [
+        [
+          {
+            "node": "Fetch Target Meta (WS)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Target Meta (WS)": {
+      "main": [
+        [
+          {
+            "node": "Validate WS Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate WS Request": {
+      "main": [
+        [
+          {
+            "node": "Can Copy Worksheet?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Can Copy Worksheet?": {
+      "main": [
+        [
+          {
+            "node": "Copy Template Worksheet Tab",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond WS Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copy Template Worksheet Tab": {
+      "main": [
+        [
+          {
+            "node": "Prepare WS Rename & Clear",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare WS Rename & Clear": {
+      "main": [
+        [
+          {
+            "node": "Rename Worksheet Tab",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rename Worksheet Tab": {
+      "main": [
+        [
+          {
+            "node": "Clear Sample Input Cells",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear Sample Input Cells": {
+      "main": [
+        [
+          {
+            "node": "Format WS Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format WS Success": {
+      "main": [
+        [
+          {
+            "node": "Respond WS Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST Create Reference": {
+      "main": [
+        [
+          {
+            "node": "Fetch Target Meta (Ref)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Target Meta (Ref)": {
+      "main": [
+        [
+          {
+            "node": "Read Ref Standar Massa (Ref)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Ref Standar Massa (Ref)": {
+      "main": [
+        [
+          {
+            "node": "Read Ref Standar Titik (Ref)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Ref Standar Titik (Ref)": {
+      "main": [
+        [
+          {
+            "node": "Read Ref Alat Lingkungan (Ref)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Ref Alat Lingkungan (Ref)": {
+      "main": [
+        [
+          {
+            "node": "Build Reference Tab Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Reference Tab Plan": {
+      "main": [
+        [
+          {
+            "node": "Can Create Reference?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Can Create Reference?": {
+      "main": [
+        [
+          {
+            "node": "Copy STD Sertifikat 2023",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Ref Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copy STD Sertifikat 2023": {
+      "main": [
+        [
+          {
+            "node": "Copy STD Sertifikat 2025",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copy STD Sertifikat 2025": {
+      "main": [
+        [
+          {
+            "node": "Copy koreksi suhu ruang",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copy koreksi suhu ruang": {
+      "main": [
+        [
+          {
+            "node": "Prepare Ref Rename Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Ref Rename Batch": {
+      "main": [
+        [
+          {
+            "node": "Rename Reference Tabs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rename Reference Tabs": {
+      "main": [
+        [
+          {
+            "node": "Sync Live Master Reference Values",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sync Live Master Reference Values": {
+      "main": [
+        [
+          {
+            "node": "Format Ref Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Ref Success": {
+      "main": [
+        [
+          {
+            "node": "Respond Ref Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST Generate Certificate": {
+      "main": [
+        [
+          {
+            "node": "Fetch Target Meta (Gen)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Target Meta (Gen)": {
+      "main": [
+        [
+          {
+            "node": "Read Target Worksheet (Gen)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Target Worksheet (Gen)": {
+      "main": [
+        [
+          {
+            "node": "Read Ref Standar Massa (Gen)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Ref Standar Massa (Gen)": {
+      "main": [
+        [
+          {
+            "node": "Read Ref Standar Titik (Gen)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Ref Standar Titik (Gen)": {
+      "main": [
+        [
+          {
+            "node": "Read Ref Alat Lingkungan (Gen)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Ref Alat Lingkungan (Gen)": {
+      "main": [
+        [
+          {
+            "node": "Compute Metrology & Formula Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Metrology & Formula Plan": {
+      "main": [
+        [
+          {
+            "node": "Can Generate Cert?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Can Generate Cert?": {
+      "main": [
+        [
+          {
+            "node": "Write Live STD Piece Formulas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Gen Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Live STD Piece Formulas": {
+      "main": [
+        [
+          {
+            "node": "Copy Template ANALISA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copy Template ANALISA": {
+      "main": [
+        [
+          {
+            "node": "Rename ANALISA Tab",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rename ANALISA Tab": {
+      "main": [
+        [
+          {
+            "node": "Copy Template cmc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copy Template cmc": {
+      "main": [
+        [
+          {
+            "node": "Rename cmc Tab",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rename cmc Tab": {
+      "main": [
+        [
+          {
+            "node": "Copy Template Hal 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copy Template Hal 1": {
+      "main": [
+        [
+          {
+            "node": "Rename Hal 1 Tab",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rename Hal 1 Tab": {
+      "main": [
+        [
+          {
+            "node": "Copy Template Hal 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copy Template Hal 2": {
+      "main": [
+        [
+          {
+            "node": "Rename Hal 2 Tab",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rename Hal 2 Tab": {
+      "main": [
+        [
+          {
+            "node": "Apply Live Formula Patches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Live Formula Patches": {
+      "main": [
+        [
+          {
+            "node": "Emit Data Table Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Data Table Records": {
+      "main": [
+        [
+          {
+            "node": "Split Job (Gen)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Split Repeatability (Gen)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Split Reading Error (Gen)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Split Eccentricity (Gen)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Job (Gen)": {
+      "main": [
+        [
+          {
+            "node": "Upsert kalibrasi_job (Gen)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert kalibrasi_job (Gen)": {
+      "main": [
+        [
+          {
+            "node": "Wait All Gen Upserts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Repeatability (Gen)": {
+      "main": [
+        [
+          {
+            "node": "Upsert kalibrasi_repeatability (Gen)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert kalibrasi_repeatability (Gen)": {
+      "main": [
+        [
+          {
+            "node": "Wait All Gen Upserts",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Split Reading Error (Gen)": {
+      "main": [
+        [
+          {
+            "node": "Upsert kalibrasi_reading_error (Gen)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert kalibrasi_reading_error (Gen)": {
+      "main": [
+        [
+          {
+            "node": "Wait All Gen Upserts",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Split Eccentricity (Gen)": {
+      "main": [
+        [
+          {
+            "node": "Upsert kalibrasi_eccentricity (Gen)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert kalibrasi_eccentricity (Gen)": {
+      "main": [
+        [
+          {
+            "node": "Wait All Gen Upserts",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Wait All Gen Upserts": {
+      "main": [
+        [
+          {
+            "node": "Format Gen Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Gen Success": {
+      "main": [
+        [
+          {
+            "node": "Respond Gen Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "timezone": "Asia/Jakarta",
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "instanceId": "local-mac-import"
+  },
+  "tags": []
+}
