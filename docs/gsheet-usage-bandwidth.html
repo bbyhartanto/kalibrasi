@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gsheet Usage Bandwidth &mdash; Analisis Kuota &amp; Kapasitas Kalibrasi</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --navy: #0f294a;
+      --blue: #1d4ed8;
+      --teal: #0f766e;
+      --indigo: #4338ca;
+      --ok-bg: #f0fdf4;
+      --ok-border: #bbf7d0;
+      --ok-text: #166534;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+      --warn-text: #92400e;
+      --err-bg: #fef2f2;
+      --err-border: #fecaca;
+      --err-text: #991b1b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    header {
+      background: linear-gradient(135deg, #0f294a 0%, #0f4c64 58%, #1e3a8a 100%);
+      color: #ffffff;
+      padding: 28px 24px;
+      box-shadow: 0 3px 14px rgba(15, 23, 42, 0.2);
+    }
+    .header-inner {
+      max-width: 1080px;
+      margin: 0 auto;
+    }
+    .eyebrow {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 26px;
+      letter-spacing: -0.02em;
+    }
+    header p {
+      margin: 8px 0 0;
+      color: #dbeafe;
+      max-width: 820px;
+      font-size: 14px;
+    }
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 16px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      border: none;
+    }
+    .btn-glass {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+    }
+    .btn-glass:hover { background: rgba(255, 255, 255, 0.24); }
+    .btn-accent {
+      background: #14b8a6;
+      color: #042f2e;
+    }
+    .btn-accent:hover { background: #2dd4bf; }
+
+    main {
+      max-width: 1080px;
+      margin: 22px auto 60px;
+      padding: 0 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .kpi-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    .kpi-val {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--navy);
+      margin: 4px 0 2px;
+      letter-spacing: -0.02em;
+    }
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 22px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .card h2 {
+      margin: 0;
+      font-size: 17px;
+      color: var(--navy);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .badge-ok { background: var(--ok-bg); color: var(--ok-text); border: 1px solid var(--ok-border); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); }
+    .badge-err { background: var(--err-bg); color: var(--err-text); border: 1px solid var(--err-border); }
+    .badge-blue { background: #dbeafe; color: #1e40af; }
+    .badge-indigo { background: #e0e7ff; color: #3730a3; }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      background: #ffffff;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 11px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: #f8fafc;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #475569;
+    }
+    tr:last-child td { border-bottom: none; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+    .total-row td {
+      background: #eff6ff;
+      font-weight: 700;
+      color: var(--navy);
+      border-top: 2px solid #bfdbfe;
+    }
+
+    .callout {
+      border-radius: 10px;
+      padding: 13px 15px;
+      margin: 12px 0 0;
+      font-size: 13.5px;
+      border: 1px solid var(--border);
+    }
+    .callout-warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
+    .callout-ok { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok-text); }
+    .callout-info { background: #eff6ff; border-color: #bfdbfe; color: #1e3a8a; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+    }
+    .opt-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      background: #f8fafc;
+    }
+    .opt-box h3 {
+      margin: 0 0 6px;
+      font-size: 14px;
+      color: var(--navy);
+    }
+    .opt-box p {
+      margin: 0;
+      font-size: 13px;
+      color: #334155;
+    }
+
+    /* Interactive Capacity Simulator */
+    .sim-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      margin-bottom: 14px;
+    }
+    .sim-control {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .sim-control label {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--navy);
+      margin-bottom: 6px;
+    }
+    .sim-control input[type="range"] {
+      width: 100%;
+      accent-color: var(--teal);
+      cursor: pointer;
+    }
+    .sim-out {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+    .sim-metric {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      background: #ffffff;
+    }
+    .sim-metric .k { font-size: 11px; text-transform: uppercase; font-weight: 700; color: var(--muted); }
+    .sim-metric .v { font-size: 20px; font-weight: 800; color: var(--navy); margin-top: 2px; }
+    .bar-bg {
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.2s, background 0.2s;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12px;
+      background: rgba(15, 23, 42, 0.06);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    .footer-note {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+    @media print {
+      body { background: #ffffff; }
+      header { box-shadow: none; }
+      .no-print { display: none !important; }
+      .card, .kpi-card { break-inside: avoid; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <span class="eyebrow">Capacity Planning &middot; Google Sheets API v4 &middot; n8n-kalibrasi</span>
+      <h1>Gsheet Usage Bandwidth</h1>
+      <p>
+        Audit aktual jumlah request Google Sheets API per <strong>1 IK (Instruksi Kerja)</strong> kalibrasi berdasarkan workflow live
+        (<code>kalibrasi-builder-api</code> &amp; <code>kalibrasi-audit-pack</code>) serta perhitungan kapasitas kuota aman untuk komitmen SLA ke klien.
+      </p>
+      <div class="header-actions no-print">
+        <button class="btn btn-accent" onclick="window.print()">&#x1F5A8; Cetak / Simpan PDF</button>
+        <a class="btn btn-glass" href="./ARCHITECTURE_STATUS.md">Architecture Status</a>
+        <a class="btn btn-glass" href="./demo-scenario-kan-audit.html">Demo Playbook KAN</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Executive KPIs -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">API Read / 1 IK Penuh</div>
+        <div class="kpi-val">26 &ndash; 30 req</div>
+        <div class="kpi-sub">Konservatif ~35&ndash;40 termasuk metadata node n8n</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">API Write / 1 IK Penuh</div>
+        <div class="kpi-val">18 req</div>
+        <div class="kpi-sub">Direct HTTP Sheets API v4 (Step 1: 3, Step 2: 5, Step 3: 10)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Kuota Apps Script</div>
+        <div class="kpi-val">0%</div>
+        <div class="kpi-sub">Tidak memakai Apps Script (100% n8n &rarr; Sheets API v4)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Kapasitas Aman (As-Is)</div>
+        <div class="kpi-val">150 &ndash; 300 IK/hr</div>
+        <div class="kpi-sub">3.000 &ndash; 6.000 sertifikat/bulan (10&ndash;20 teknisi aktif)</div>
+      </div>
+    </section>
+
+    <!-- 1. Audit Pemakaian API per 1 IK -->
+    <section class="card">
+      <div class="card-head">
+        <h2>1. Rincian Request Google Sheets API per 1 IK Kalibrasi (Alur Saat Ini)</h2>
+        <span class="badge badge-indigo">Sumber: Audit Node Live Builder API (64 node) &amp; Audit Pack (15 node)</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Tahap dalam 1 IK (1 Alat / 1 Sertifikat)</th>
+              <th class="num">Read (API)</th>
+              <th class="num">Write (API)</th>
+              <th>Rincian Pemanggilan Node Google Sheets API</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Auto-Inspect</strong><br><span style="font-size:12px;color:var(--muted);">1&times; saat buka + 3&times; auto-refresh pasca Step 1, 2, 3</span></td>
+              <td class="num">12</td>
+              <td class="num">0</td>
+              <td><code>4 &times; (Fetch Target Meta + Read Ref Standar Massa + Read Ref Alat Lingkungan)</code></td>
+            </tr>
+            <tr>
+              <td><strong>Step 1 &mdash; Create Worksheet Data</strong></td>
+              <td class="num">1</td>
+              <td class="num">3</td>
+              <td>Read: <code>Fetch Meta</code> &middot; Write: <code>Copy Worksheet Tab</code>, <code>Rename</code>, <code>Clear Sample Input</code></td>
+            </tr>
+            <tr>
+              <td><strong>Step 2 &mdash; Reference &amp; Koreksi Ruang</strong></td>
+              <td class="num">4</td>
+              <td class="num">5</td>
+              <td>Read: <code>Meta + 3&times; Master Ref</code> &middot; Write: <code>Copy STD 2023/2025/Koreksi Ruang</code>, <code>Rename</code>, <code>Sync Values</code></td>
+            </tr>
+            <tr>
+              <td><strong>Pre-Audit Check (KAN / ISO 17025)</strong><br><span style="font-size:12px;color:var(--muted);">Asumsi 1&times; &ndash; 2&times; klik sebelum lolos</span></td>
+              <td class="num">4 &ndash; 8</td>
+              <td class="num">0</td>
+              <td>Read: <code>Read Target Worksheet + 3&times; Master Ref</code> (4 Data Tables tidak memakai Google API)</td>
+            </tr>
+            <tr>
+              <td><strong>Step 3 &mdash; Generate Analisa, CMC &amp; Sertifikat</strong></td>
+              <td class="num">5</td>
+              <td class="num">10</td>
+              <td>Read: <code>Meta + Read WS + 3&times; Master Ref</code> &middot; Write: <code>Write STD Formulas</code>, <code>4&times; Copy (ANALISA/cmc/Hal 1/Hal 2)</code>, <code>4&times; Rename</code>, <code>Patch Live Formulas</code></td>
+            </tr>
+            <tr>
+              <td><strong>KAN Audit Register (Opsional / Dashboard)</strong></td>
+              <td class="num">1</td>
+              <td class="num">0</td>
+              <td>Hanya <code>1&times; Read Master Standar Massa</code>; 4 tabel register dibaca lokal dari n8n Data Tables</td>
+            </tr>
+            <tr class="total-row">
+              <td>TOTAL per 1 IK Penuh (End-to-End)</td>
+              <td class="num">26 &ndash; 30 Read</td>
+              <td class="num">18 Write</td>
+              <td>Konservatif ~35&ndash;40 Read bila memperhitungkan lookup metadata internal node n8n; Write pasti 18 req</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout callout-warn">
+        <strong>&#x26A0;&#xFE0F; Bottleneck Utama yang Harus Diperhatikan:</strong> Karena seluruh teknisi saat ini berbagi <strong>1 Service Account</strong>
+        (<code>n8n-tempa@scenic-flux-...</code>), Google menghitung semua request sebagai <strong>1 user</strong> dengan batas
+        <strong>60 Read/menit &amp; 60 Write/menit</strong> (bukan 300/menit). Limit ini adalah <em>rate limit per menit</em> (reset setiap 60 detik), bukan batas harian.
+      </div>
+    </section>
+
+    <!-- 2. Pemetaan Terhadap Limit Resmi Google Sheets -->
+    <section class="card">
+      <div class="card-head">
+        <h2>2. Status Arsitektur Saat Ini vs Limit Resmi Google Sheets</h2>
+        <span class="badge badge-ok">7 dari 8 Limit Sangat Aman</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Limit Resmi Google</th>
+              <th>Batas Kuota</th>
+              <th>Pemakaian Sistem Kita</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Sel per file spreadsheet</strong></td>
+              <td>10 juta sel (semua tab)</td>
+              <td>1 file = 1 sertifikat (8 tab &asymp; 20.000&ndash;45.000 sel, <strong>&lt; 0,5%</strong>)</td>
+              <td><span class="badge badge-ok">Sangat Aman</span></td>
+            </tr>
+            <tr>
+              <td><strong>Kolom</strong></td>
+              <td>18.278 kolom</td>
+              <td>Maks ~36 kolom (<code>A&ndash;AJ</code>)</td>
+              <td><span class="badge badge-ok">Sangat Aman</span></td>
+            </tr>
+            <tr>
+              <td><strong>Karakter per sel</strong></td>
+              <td>50.000 karakter</td>
+              <td>Maks &lt; 500 karakter (rumus / identitas)</td>
+              <td><span class="badge badge-ok">Sangat Aman</span></td>
+            </tr>
+            <tr>
+              <td><strong>Sheets API: Baca (Read)</strong></td>
+              <td>300/menit per project &middot; <strong>60/menit per user</strong></td>
+              <td>26&ndash;30 Read per IK (13&ndash;17 di antaranya baca ulang <em>Master Reference</em>)</td>
+              <td><span class="badge badge-warn">Pantau Burst</span></td>
+            </tr>
+            <tr>
+              <td><strong>Sheets API: Tulis (Write)</strong></td>
+              <td>300/menit per project &middot; <strong>60/menit per user</strong></td>
+              <td>18 Write per IK (Step 3 = 10 Write &rarr; maks <strong>5&ndash;6 teknisi</strong> klik Generate di menit yang sama)</td>
+              <td><span class="badge badge-warn">Bottleneck Burst</span></td>
+            </tr>
+            <tr>
+              <td><strong>Apps Script: Lama 1 eksekusi</strong></td>
+              <td>6 menit</td>
+              <td><strong>0 detik</strong> (tidak memakai Apps Script)</td>
+              <td><span class="badge badge-blue">Tidak Terpakai</span></td>
+            </tr>
+            <tr>
+              <td><strong>Apps Script: Total trigger/hari</strong></td>
+              <td>90 mnt (gratis) / 6 jam (Workspace)</td>
+              <td><strong>0 menit</strong> (orkestrasi di n8n)</td>
+              <td><span class="badge badge-blue">Tidak Terpakai</span></td>
+            </tr>
+            <tr>
+              <td><strong>Apps Script: UrlFetch/hari</strong></td>
+              <td>20 ribu (gratis) / 100 ribu (Workspace)</td>
+              <td><strong>0 request</strong> (HTTP dijalankan n8n)</td>
+              <td><span class="badge badge-blue">Tidak Terpakai</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3. Simulasi Kapasitas Interaktif -->
+    <section class="card">
+      <div class="card-head">
+        <h2>3. Kalkulator Simulasi Kapasitas Klien (As-Is vs Teroptimasi)</h2>
+        <span class="badge badge-blue">Interaktif &middot; Geser Slider</span>
+      </div>
+      <div class="sim-grid">
+        <div class="sim-control">
+          <label for="slJobs"><span>Target Sertifikat / Hari (8 jam kerja)</span><span id="lblJobs">200 IK/hari</span></label>
+          <input id="slJobs" type="range" min="20" max="1500" step="10" value="200" />
+        </div>
+        <div class="sim-control">
+          <label for="slBurst"><span>Teknisi Klik Step 3 di Menit yang Sama (Peak Burst)</span><span id="lblBurst">4 teknisi</span></label>
+          <input id="slBurst" type="range" min="1" max="20" step="1" value="4" />
+        </div>
+        <div class="sim-control">
+          <label for="slSA"><span>Jumlah Service Account (Pool)</span><span id="lblSA">1 SA (Saat Ini)</span></label>
+          <input id="slSA" type="range" min="1" max="5" step="1" value="1" />
+        </div>
+      </div>
+
+      <div class="sim-out">
+        <div class="sim-metric">
+          <div class="k">Total Volume Bulanan (22 hr kerja)</div>
+          <div class="v" id="outMonthly">4.400 IK/bln</div>
+        </div>
+        <div class="sim-metric">
+          <div class="k">Beban Peak Write / Menit</div>
+          <div class="v" id="outWriteBurst">40 / 60 req</div>
+          <div class="bar-bg"><div id="barWrite" class="bar-fill" style="width:66%;background:#0f766e;"></div></div>
+        </div>
+        <div class="sim-metric">
+          <div class="k">Beban Rata-Rata Read / Menit</div>
+          <div class="v" id="outReadAvg">15 / 60 req</div>
+          <div class="bar-bg"><div id="barRead" class="bar-fill" style="width:25%;background:#1d4ed8;"></div></div>
+        </div>
+        <div class="sim-metric">
+          <div class="k">Rekomendasi Status</div>
+          <div class="v" id="outVerdict" style="font-size:15px;">&#x2705; Aman (As-Is)</div>
+        </div>
+      </div>
+      <div id="simNote" class="callout callout-ok" style="margin-top:12px;"></div>
+    </section>
+
+    <!-- 4. Matriks Janji Kuota ke Klien -->
+    <section class="card">
+      <div class="card-head">
+        <h2>4. Panduan Kapasitas yang Aman Dijanjikan ke Klien</h2>
+        <span class="badge badge-ok">Rekomendasi Komitmen SLA</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Tier Skala Lab Klien</th>
+              <th>Teknisi Paralel</th>
+              <th>Volume Aman / Hari</th>
+              <th>Volume / Bulan</th>
+              <th>Konfigurasi yang Dibutuhkan</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Lab Kecil &ndash; Menengah</strong></td>
+              <td>5 &ndash; 20 teknisi</td>
+              <td><strong>150 &ndash; 300 IK/hari</strong></td>
+              <td>3.000 &ndash; 6.000 sertifikat</td>
+              <td><span class="badge badge-ok">As-Is (Siap Pakai)</span> 1 Service Account (60 req/menit)</td>
+            </tr>
+            <tr>
+              <td><strong>Lab Menengah &ndash; Besar</strong></td>
+              <td>20 &ndash; 50 teknisi</td>
+              <td><strong>400 &ndash; 800 IK/hari</strong></td>
+              <td>8.000 &ndash; 16.000 sertifikat</td>
+              <td><span class="badge badge-warn">Optimasi Ringan</span> Cache Master Reference + Retry HTTP 429</td>
+            </tr>
+            <tr>
+              <td><strong>Lab Enterprise / Multi-Cabang</strong></td>
+              <td>50 &ndash; 150 teknisi</td>
+              <td><strong>1.500 &ndash; 3.000 IK/hari</strong></td>
+              <td>30.000 &ndash; 60.000 sertifikat</td>
+              <td><span class="badge badge-indigo">Scale-Up</span> Cache + Pool 5 Service Account (300 req/menit) / Quota Increase</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 5. 3 Optimasi untuk Naikkan Kapasitas 5x-10x -->
+    <section class="card">
+      <div class="card-head">
+        <h2>5. Tiga Optimasi Cepat untuk Meningkatkan Kapasitas 5&times;&ndash;10&times;</h2>
+        <span class="badge badge-indigo">Roadmap Produksi</span>
+      </div>
+      <div class="grid-2">
+        <div class="opt-box">
+          <h3>1. Cache Master Reference di n8n / PostgreSQL (Hemat ~65% Read)</h3>
+          <p>
+            Saat ini <strong>13&ndash;17 dari 26 Read</strong> hanya membaca ulang tab <em>Master Reference</em> yang datanya jarang berubah.
+            Dengan cache lokal / Supabase + tombol sync manual, pemakaian Read turun drastis dari ~30 menjadi hanya <strong>~8 Read per IK</strong>.
+          </p>
+        </div>
+        <div class="opt-box">
+          <h3>2. Aktifkan Auto-Retry + Jitter untuk HTTP 429</h3>
+          <p>
+            Jika suatu sore 8 teknisi kebetulan menekan tombol <em>Generate</em> di detik yang sama, n8n otomatis menunggu 5&ndash;10 detik lalu mengulang request secara transparan &mdash; teknisi tidak pernah melihat error gagal.
+          </p>
+        </div>
+        <div class="opt-box">
+          <h3>3. Pool 3&ndash;5 Service Account / Request Quota Increase</h3>
+          <p>
+            Dengan rotasi 5 Service Account dalam 1 project GCP (atau pengajuan kenaikan kuota resmi gratis di Google Cloud Console), batas kecepatan naik penuh dari 60 req/menit menjadi <strong>300 Read &amp; 300 Write/menit</strong>.
+          </p>
+        </div>
+        <div class="opt-box">
+          <h3>4. Copy Template Utuh via Drive API (CP3 Provisioning)</h3>
+          <p>
+            Saat Step 3, 4&times; <code>copyTo</code> + 4&times; <code>Rename</code> (8 Write) bisa dipangkas menjadi <strong>2&ndash;3 Write</strong> jika file kerja dibuat dengan <code>Drive files.copy</code> dari master template 8 tab lalu tinggal patch data/rumus.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <div class="footer-note">
+      Disimpan di repo <code>docs/gsheet-usage-bandwidth.html</code> &middot; Audit per 2026-12-14 &middot; Project <code>n8n-kalibrasi</code>
+    </div>
+  </main>
+
+  <script>
+    const slJobs = document.getElementById('slJobs');
+    const slBurst = document.getElementById('slBurst');
+    const slSA = document.getElementById('slSA');
+
+    function updateSim() {
+      const jobsDay = Number(slJobs.value);
+      const burstTech = Number(slBurst.value);
+      const saCount = Number(slSA.value);
+
+      document.getElementById('lblJobs').textContent = `${jobsDay} IK/hari`;
+      document.getElementById('lblBurst').textContent = `${burstTech} teknisi`;
+      document.getElementById('lblSA').textContent = `${saCount} SA (${saCount * 60} req/mnt)`;
+
+      const limitPerMin = saCount * 60;
+      const monthly = jobsDay * 22;
+      // Worst-case Step 3 = 10 writes per technician clicking Generate in the same minute
+      const peakWrites = burstTech * 10;
+      // Average reads/min over 8h (480 min) with 35 conservative reads/IK, plus burst factor 2x
+      const avgReads = Math.ceil((jobsDay * 35) / 480);
+      const peakReads = Math.max(avgReads * 2, burstTech * 8);
+
+      const writePct = Math.min(100, Math.round((peakWrites / limitPerMin) * 100));
+      const readPct = Math.min(100, Math.round((peakReads / limitPerMin) * 100));
+
+      document.getElementById('outMonthly').textContent = `${monthly.toLocaleString('id-ID')} IK/bln`;
+      document.getElementById('outWriteBurst').textContent = `${peakWrites} / ${limitPerMin} req`;
+      document.getElementById('outReadAvg').textContent = `${peakReads} / ${limitPerMin} req`;
+
+      const barW = document.getElementById('barWrite');
+      const barR = document.getElementById('barRead');
+      barW.style.width = `${writePct}%`;
+      barR.style.width = `${readPct}%`;
+      barW.style.background = peakWrites > limitPerMin ? '#dc2626' : (writePct > 75 ? '#d97706' : '#0f766e');
+      barR.style.background = peakReads > limitPerMin ? '#dc2626' : (readPct > 75 ? '#d97706' : '#1d4ed8');
+
+      const verdictEl = document.getElementById('outVerdict');
+      const noteEl = document.getElementById('simNote');
+      if (peakWrites <= limitPerMin * 0.75 && peakReads <= limitPerMin * 0.75) {
+        verdictEl.textContent = '✅ Sangat Aman';
+        noteEl.className = 'callout callout-ok';
+        noteEl.innerHTML = `<strong>Aman dijanjikan ke klien:</strong> Dengan ${saCount} Service Account (batas ${limitPerMin} req/menit), beban peak ${peakWrites} Write/menit &amp; ${peakReads} Read/menit masih jauh di bawah batas Google Sheets API.`;
+      } else if (peakWrites <= limitPerMin && peakReads <= limitPerMin) {
+        verdictEl.textContent = '⚠️ Mendekati Batas Burst';
+        noteEl.className = 'callout callout-warn';
+        noteEl.innerHTML = `<strong>Perlu Retry HTTP 429 / Cache:</strong> Beban peak mendekati batas ${limitPerMin} req/menit. Aktifkan <em>Retry on 429</em> di n8n dan cache <em>Master Reference</em> agar tidak terjadi antrean gagal saat jam sibuk.`;
+      } else {
+        verdictEl.textContent = '⛔ Perlu Scale-Up SA / Cache';
+        noteEl.className = 'callout callout-warn';
+        noteEl.innerHTML = `<strong>Melebihi batas ${limitPerMin} req/menit:</strong> Naikkan slider <em>Service Account Pool</em> menjadi ${Math.min(5, Math.ceil(Math.max(peakWrites, peakReads) / 60))} SA (atau aktifkan cache Master Reference + Drive copy template) untuk menampung skenario ini tanpa rate limit.`;
+      }
+    }
+
+    slJobs.addEventListener('input', updateSim);
+    slBurst.addEventListener('input', updateSim);
+    slSA.addEventListener('input', updateSim);
+    updateSim();
+  </script>
+</body>
+</html>

@@ -114,6 +114,7 @@ flowchart LR
 
 ## 4. Indeks Dokumen Proyek (`docs/`)
 
+- `docs/gsheet-usage-bandwidth.html` — Laporan visual & kalkulator interaktif **Gsheet Usage Bandwidth** (rincian pemakaian Read/Write Google Sheets API per 1 IK kalibrasi, perbandingan 8 limit resmi Google, kapasitas SLA klien, dan strategi scale-up 5×–10×).
 - `docs/how-to-run-local.md` — Runbook harian cara menjalankan n8n lokal (macOS native tanpa Docker via Node 24 di `~/.local/node24` & `~/.local/n8n`), folder kerja VS Code/`agy`, koneksi Chrome Extension, dan smoke test.
 - `docs/LOCAL_N8N_MAC_SETUP.md` — Panduan failover instalasi & import n8n lokal di macOS (Docker / `npx`, skema 4 Data Tables, Cloudflare Tunnel, & switch Chrome Extension) saat server Biznet down.
 - `docs/ARCHITECTURE_STATUS.md` — Dokumen living status & arsitektur ini (selalu diperbarui otomatis tiap perubahan teknis / rencana arsitektur).
@@ -128,6 +129,7 @@ flowchart LR
 
 | Tanggal | Ringkasan Perubahan |
 |---|---|
+| 2026-12-14 | Menambahkan laporan HTML interaktif `docs/gsheet-usage-bandwidth.html` (*Gsheet Usage Bandwidth*) berisi rincian aktual Read/Write Google Sheets API per 1 IK (26–30 Read, 18 Write, 0 Apps Script), kalkulator simulasi kapasitas teknisi & volume harian, matriks komitmen SLA klien, dan opsi optimasi 5×–10×. |
 | 2026-12-14 | Menambahkan tombol dummy demo `Kirim Sertifikat as PDF ke Manager` (`href="#"`) pada Step 3 Side Panel Chrome Extension (`extension/src/sidepanel.html`). |
 | 2026-12-14 | Menyederhanakan tampilan hasil Pre-Audit KAN di Chrome Extension (`extension/src/sidepanel.js`) dan workflow Audit Pack (`workflows/kalibrasi-audit-pack.ts` + `workflows/json/kalibrasi-audit-pack.json`): mengganti format persentase `Skor X% (✓/!/✕)` & pembedaan WARN/FAIL menjadi bahasa yang mudah dipahami (`X sesuai · Y perlu koreksi`, badge `SESUAI` vs `PERLU KOREKSI`, dan narasi `Terdapat Y temuan yang perlu dikoreksi`). |
 | 2026-12-14 | Menambahkan runbook harian `docs/how-to-run-local.md` untuk menjalankan n8n lokal macOS native (tanpa Docker, memakai Node 24 + `n8n v2.50.9` di `~/.local/n8n`), perintah buka repo di VS Code/`agy`, konfigurasi Chrome Extension ke `localhost:5678`, serta verifikasi live failover end-to-end. |
