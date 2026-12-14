@@ -62,41 +62,49 @@ Membangun **Spreadsheet-Native Calibration Automation & ISO/IEC 17025 (KAN) Audi
 ### 3.5 Agentic Workflow Diagram (Hybrid Deterministic + AI Agents)
 
 ```mermaid
-flowchart TD
-    subgraph CP13["Hulu: Intake, Penerimaan & Penugasan (CP 1-3)"]
-        A["Klien: PO / Email / WA"] --> B["Agent 1: Intake & Kaji Ulang Agent (ISO 17025 7.1)"]
-        B -->|"Ekstrak PO + Cek Ruang Lingkup & Standar Aktif"| C["Admin CS: Konfirmasi Order"]
-        C --> D["Meja Penerimaan: Foto Kamera HP + QR Label (7.4)"]
-        D --> E["Penyelia: Pilih Teknisi (Guardrail SK Kompetensi 6.2)"]
-        E --> F["n8n Provisioning: Auto-Create Google Sheet + Pre-fill Header"]
+flowchart LR
+    subgraph CP13["1. Hulu: Intake & Penugasan (CP 1-3)"]
+        direction TB
+        A["Klien: PO / Email / WA"] --> B["Agent 1: Intake & Kaji Ulang (7.1)"]
+        B -->|"Ekstrak PO + Cek Ruang Lingkup & Standar"| C["Admin CS: Konfirmasi Order"]
+        C --> D["Penerimaan: Foto HP + QR Label (7.4)"]
+        D --> E["Penyelia: Assign + Cek SK Teknisi (6.2)"]
+        E --> F["n8n: Auto-Create GSheet + Pre-fill Header"]
     end
 
-    subgraph CP45["Meja Lab: Pengukuran & Hybrid Pre-Audit (CP 4-5)"]
-        F --> G["Teknisi: Ukur & Isi worksheet data (Google Sheets + Chrome Ext)"]
-        G --> H["Deterministic Engine: 8 Guardrail ISO 17025 (Nol Halusinasi)"]
-        H --> I["Agent 2: AI Quality Reviewer (Konteks SOP/IK + Histori Drift Alat)"]
-        I --> J{"Pre-Audit Verdict?"}
-        J -->|"REJECT / Perlu Perbaikan"| G
-        J -->|"PASS"| K["n8n Builder: Generate 8 Tab (100% Rumus Live GSheet)"]
+    subgraph CP45["2. Meja Lab: Ukur & Pre-Audit (CP 4-5)"]
+        direction TB
+        G["Teknisi: Isi worksheet data (GSheet + Ext)"] --> H["Deterministic: 8 Guardrail ISO 17025"]
+        H --> I["Agent 2: AI Quality Reviewer (SOP + Drift)"]
+        I --> J{"Verdict?"}
+        J -->|"REJECT"| G
+        J -->|"PASS"| K["n8n: Generate 8 Tab (100% Rumus Live)"]
     end
 
-    subgraph CP67["Hilir: Approval, Immutable Ledger & KAN Audit (CP 6-7)"]
-        K --> L["Penyelia / Manager Mutu: Review & Approve (Segregation of Duties 7.8)"]
-        L -->|"Revisi"| G
-        L -->|"Approved"| M["n8n Release: Lock Sheet Read-Only + Export PDF (SHA-256)"]
-        M --> N[("PostgreSQL Append-Only Audit Ledger (ALCOA+)")]
-        C -.->|"EVENT: ORDER_REVIEWED"| N
-        D -.->|"EVENT: ITEM_RECEIVED + Foto Hash"| N
-        E -.->|"EVENT: ASSIGNED + SK Check"| N
-        J -.->|"EVENT: PRE_AUDIT_LOG"| N
+    subgraph CP67["3. Hilir: Approval & Ledger (CP 6-7)"]
+        direction TB
+        L["Penyelia / Mgr Mutu: Approve (7.8)"]
+        L -->|"Approved"| M["n8n: Lock Sheet + PDF (SHA-256)"]
+        M --> N[("PostgreSQL Append-Only Ledger (ALCOA+)")]
     end
 
-    subgraph AUDIT["Audit Readiness & Proactive Watchdog"]
-        N --> O["Agent 3: KAN Audit Co-Pilot (Query Natural + Vertical Audit Pack)"]
-        N --> P["Watchdog Agent (Cron): Radar Expiry Standar 6.5 & SK Teknisi 6.2"]
-        O --> Q["Asesor KAN: Bukti Telusur Vertikal < 10 Detik (PDF / CSV / Link Raw)"]
-        P --> R["Notifikasi WA / Email ke Manager Mutu"]
+    subgraph AUDIT["4. KAN Audit & Watchdog"]
+        direction TB
+        O["Agent 3: KAN Audit Co-Pilot"]
+        O --> Q["Asesor KAN: Vertical Audit < 10 Detik"]
+        P["Watchdog Agent: Expiry Standar & SK"]
+        P --> R["Alert WA / Email Mgr Mutu"]
     end
+
+    F --> G
+    K --> L
+    L -->|"Revisi"| G
+    C -.->|"ORDER_REVIEWED"| N
+    D -.->|"ITEM_RECEIVED"| N
+    E -.->|"ASSIGNED"| N
+    J -.->|"PRE_AUDIT_LOG"| N
+    N --> O
+    N --> P
 ```
 
 > **Prinsip Keamanan Metrologi:** AI Agent **tidak pernah** menghitung koreksi atau ketidakpastian (U95% / CMC). Seluruh perhitungan angka & batas toleransi tetap 100% deterministik (rumus live Google Sheets + rigid rules), sementara AI bekerja di lapisan konteks, ekstraksi dokumen, deteksi drift historis, dan *audit query*.
@@ -117,6 +125,7 @@ flowchart TD
 
 | Tanggal | Ringkasan Perubahan |
 |---|---|
+| 2026-12-14 | Mengubah orientasi diagram Mermaid Agentic Workflow di `docs/ARCHITECTURE_STATUS.md` menjadi kiri-ke-kanan (`flowchart LR` dengan 4 kolom fase) agar lebih rapi untuk slide presentasi. |
 | 2026-12-14 | Menambahkan diagram Mermaid **Agentic Workflow (Hybrid Deterministic + AI Agents)** pada `docs/ARCHITECTURE_STATUS.md` (3 agen: Intake, Hybrid Quality Reviewer, KAN Audit Co-Pilot & Watchdog). |
 | 2026-12-14 | Menetapkan standing rule (`AGENTS.md`) untuk auto-update `docs/ARCHITECTURE_STATUS.md` + auto commit/push; merampungkan Tech Stack & Architecture Plan Checkpoint 1–3 (7 tabel Postgres + 4 fase build). |
 | 2026-12-12 | Merilis KAN Audit Demo (`v0.3.0`): workflow n8n `XRodax9rhyrDLmBA` (8 guardrail ISO 17025 + KAN Audit Register live), update Chrome Extension `v0.3.0`, playbook `demo-scenario-kan-audit.html`, `blueprint-checkpoint-1-3-audit-ledger.html`, dan `project-specs-and-economics-brief.md`. |
