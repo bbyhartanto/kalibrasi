@@ -114,6 +114,7 @@ flowchart LR
 
 ## 4. Indeks Dokumen Proyek (`docs/`)
 
+- `docs/how-to-run-local.md` — Runbook harian cara menjalankan n8n lokal (macOS native tanpa Docker via Node 24 di `~/.local/node24` & `~/.local/n8n`), folder kerja VS Code/`agy`, koneksi Chrome Extension, dan smoke test.
 - `docs/LOCAL_N8N_MAC_SETUP.md` — Panduan failover instalasi & import n8n lokal di macOS (Docker / `npx`, skema 4 Data Tables, Cloudflare Tunnel, & switch Chrome Extension) saat server Biznet down.
 - `docs/ARCHITECTURE_STATUS.md` — Dokumen living status & arsitektur ini (selalu diperbarui otomatis tiap perubahan teknis / rencana arsitektur).
 - `docs/demo-scenario-kan-audit.html` — Playbook demo live 3 babak (4–5 menit) dengan input copyable & cheatsheet Q&A Asesor KAN.
@@ -127,6 +128,7 @@ flowchart LR
 
 | Tanggal | Ringkasan Perubahan |
 |---|---|
+| 2026-12-14 | Menambahkan runbook harian `docs/how-to-run-local.md` untuk menjalankan n8n lokal macOS native (tanpa Docker, memakai Node 24 + `n8n v2.50.9` di `~/.local/n8n`), perintah buka repo di VS Code/`agy`, konfigurasi Chrome Extension ke `localhost:5678`, serta verifikasi live failover end-to-end. |
 | 2026-12-14 | Menambahkan paket failover n8n lokal untuk macOS (akibat server Biznet down): panduan `docs/LOCAL_N8N_MAC_SETUP.md`, `docker-compose.local-n8n.yml`, ekspor workflow JSON siap import (`workflows/json/kalibrasi-builder-api.json` & `kalibrasi-audit-pack.json`), dan update Chrome Extension `v0.3.1` dengan izin `localhost:5678` & tunnel. |
 | 2026-12-14 | Mengubah orientasi diagram Mermaid Agentic Workflow di `docs/ARCHITECTURE_STATUS.md` menjadi kiri-ke-kanan (`flowchart LR` dengan 4 kolom fase) agar lebih rapi untuk slide presentasi. |
 | 2026-12-14 | Menambahkan diagram Mermaid **Agentic Workflow (Hybrid Deterministic + AI Agents)** pada `docs/ARCHITECTURE_STATUS.md` (3 agen: Intake, Hybrid Quality Reviewer, KAN Audit Co-Pilot & Watchdog). |
