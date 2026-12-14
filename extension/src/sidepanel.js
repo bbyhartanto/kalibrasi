@@ -217,10 +217,15 @@ function renderPreAuditResult(res) {
     return;
   }
 
-  const verdict = String(res.verdict || 'WARNING').toUpperCase();
-  const vKey = verdict === 'PASS' ? 'pass' : (verdict === 'REJECT' ? 'reject' : 'warn');
+  const totalChecks = res.totalChecks ?? (res.checks || []).length;
+  const passCount = res.passCount ?? 0;
+  const issueCount = (res.failCount ?? 0) + (res.warnCount ?? 0);
+  const allPass = issueCount === 0;
+  const vKey = allPass ? 'pass' : 'reject';
 
-  el.auditVerdictChip.textContent = `${verdict} · ${res.score ?? 0}%`;
+  el.auditVerdictChip.textContent = allPass
+    ? `LOLOS (${passCount}/${totalChecks})`
+    : `${issueCount} Perlu Koreksi`;
   el.auditVerdictChip.className = `done-chip chip-${vKey}`;
 
   const banner = document.createElement('div');
@@ -229,20 +234,21 @@ function renderPreAuditResult(res) {
   const top = document.createElement('div');
   top.className = 'audit-banner-top';
   const title = document.createElement('strong');
-  title.textContent =
-    verdict === 'PASS'
-      ? '✅ Pre-Audit LOLOS'
-      : verdict === 'WARNING'
-        ? '⚠️ Pre-Audit Catatan Peringatan'
-        : '⛔ Pre-Audit DITEMUKAN TEMUAN KRITIS';
+  title.textContent = allPass
+    ? '✅ Pre-Audit LOLOS'
+    : `⛔ ${issueCount} Temuan Perlu Dikoreksi`;
   const scoreEl = document.createElement('span');
   scoreEl.className = 'audit-score';
-  scoreEl.textContent = `Skor ${res.score ?? 0}% (${res.passCount ?? 0}✓ / ${res.warnCount ?? 0}! / ${res.failCount ?? 0}✕)`;
+  scoreEl.textContent = allPass
+    ? `${passCount} dari ${totalChecks} sesuai`
+    : `${passCount} sesuai · ${issueCount} perlu koreksi`;
   top.appendChild(title);
   top.appendChild(scoreEl);
 
   const summary = document.createElement('div');
-  summary.textContent = res.narrativeSummary || '';
+  summary.textContent = allPass
+    ? `Seluruh ${totalChecks} pemeriksaan ISO/IEC 17025 & IK DAS MS01 sudah sesuai. Siap lanjut Step 3 (Generate Sertifikat & Pembukuan).`
+    : `Terdapat ${issueCount} temuan yang perlu dikoreksi di tab "worksheet data" sebelum menerbitkan sertifikat.`;
   banner.appendChild(top);
   banner.appendChild(summary);
   el.auditResultBox.appendChild(banner);
@@ -266,12 +272,10 @@ function renderPreAuditResult(res) {
     left.appendChild(clause);
     left.appendChild(chkTitle);
 
-    const status = String(chk.status || 'WARN').toUpperCase();
+    const isPass = String(chk.status || '').toUpperCase() === 'PASS';
     const badge = document.createElement('span');
-    badge.className = `audit-badge ${
-      status === 'PASS' ? 'badge-pass' : status === 'FAIL' ? 'badge-fail' : 'badge-warn'
-    }`;
-    badge.textContent = status;
+    badge.className = `audit-badge ${isPass ? 'badge-pass' : 'badge-fail'}`;
+    badge.textContent = isPass ? 'SESUAI' : 'PERLU KOREKSI';
 
     head.appendChild(left);
     head.appendChild(badge);
@@ -312,9 +316,13 @@ async function handlePreAuditCheck() {
       el.auditVerdictChip.classList.add('hidden');
     } else {
       renderPreAuditResult(res);
-      const logType = res.verdict === 'PASS' ? 'ok' : res.verdict === 'REJECT' ? 'err' : 'info';
+      const issueCount = (res.failCount ?? 0) + (res.warnCount ?? 0);
+      const totalChecks = res.totalChecks ?? (res.checks || []).length;
+      const logType = issueCount === 0 ? 'ok' : 'err';
       addLog(
-        `Pre-Audit KAN: ${res.verdict} (Skor ${res.score}% · ${res.passCount} PASS, ${res.warnCount} WARN, ${res.failCount} FAIL).`,
+        issueCount === 0
+          ? `Pre-Audit KAN: LOLOS (${res.passCount}/${totalChecks} sesuai).`
+          : `Pre-Audit KAN: ${issueCount} temuan perlu dikoreksi (${res.passCount}/${totalChecks} sesuai).`,
         logType
       );
     }
