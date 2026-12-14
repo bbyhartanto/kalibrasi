@@ -128,6 +128,7 @@ flowchart LR
 
 | Tanggal | Ringkasan Perubahan |
 |---|---|
+| 2026-12-14 | Menambahkan tombol dummy demo `Kirim Sertifikat as PDF ke Manager` (`href="#"`) pada Step 3 Side Panel Chrome Extension (`extension/src/sidepanel.html`). |
 | 2026-12-14 | Menyederhanakan tampilan hasil Pre-Audit KAN di Chrome Extension (`extension/src/sidepanel.js`) dan workflow Audit Pack (`workflows/kalibrasi-audit-pack.ts` + `workflows/json/kalibrasi-audit-pack.json`): mengganti format persentase `Skor X% (✓/!/✕)` & pembedaan WARN/FAIL menjadi bahasa yang mudah dipahami (`X sesuai · Y perlu koreksi`, badge `SESUAI` vs `PERLU KOREKSI`, dan narasi `Terdapat Y temuan yang perlu dikoreksi`). |
 | 2026-12-14 | Menambahkan runbook harian `docs/how-to-run-local.md` untuk menjalankan n8n lokal macOS native (tanpa Docker, memakai Node 24 + `n8n v2.50.9` di `~/.local/n8n`), perintah buka repo di VS Code/`agy`, konfigurasi Chrome Extension ke `localhost:5678`, serta verifikasi live failover end-to-end. |
 | 2026-12-14 | Menambahkan paket failover n8n lokal untuk macOS (akibat server Biznet down): panduan `docs/LOCAL_N8N_MAC_SETUP.md`, `docker-compose.local-n8n.yml`, ekspor workflow JSON siap import (`workflows/json/kalibrasi-builder-api.json` & `kalibrasi-audit-pack.json`), dan update Chrome Extension `v0.3.1` dengan izin `localhost:5678` & tunnel. |
