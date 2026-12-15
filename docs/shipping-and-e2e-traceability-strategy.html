@@ -1,0 +1,1456 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Handover Blueprint: Shipping Multi-Lab, Google Drive &amp; E2E Traceable Audit Flow</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --muted: #64748b;
+      --navy: #0f294a;
+      --navy-deep: #091b33;
+      --blue: #1d4ed8;
+      --teal: #0f766e;
+      --indigo: #4338ca;
+      --ok-bg: #f0fdf4;
+      --ok-border: #bbf7d0;
+      --ok-text: #166534;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+      --warn-text: #92400e;
+      --err-bg: #fef2f2;
+      --err-border: #fecaca;
+      --err-text: #991b1b;
+      --sidebar-w: 288px;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+
+    @media (prefers-reduced-motion: no-preference) {
+      html { scroll-behavior: smooth; }
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14.5px;
+      line-height: 1.65;
+    }
+
+    /* Skip Link */
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 0;
+      background: var(--navy);
+      color: #ffffff;
+      padding: 10px 16px;
+      z-index: 9999;
+      border-radius: 0 0 8px 0;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .skip-link:focus { left: 0; }
+
+    /* App Shell Layout */
+    .app-shell {
+      display: grid;
+      grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    /* Left Sticky Sidebar (Desktop) */
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      background: var(--navy-deep);
+      color: #cbd5e1;
+      border-right: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-direction: column;
+      padding: 18px 14px 20px;
+      z-index: 20;
+    }
+
+    .sidebar-brand {
+      padding: 4px 10px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      margin-bottom: 12px;
+    }
+    .brand-pill {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #5eead4;
+      background: rgba(20, 184, 166, 0.16);
+      border: 1px solid rgba(94, 234, 212, 0.28);
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+    .sidebar-brand h2 {
+      margin: 0;
+      font-size: 15px;
+      color: #ffffff;
+      line-height: 1.3;
+    }
+    .sidebar-brand p {
+      margin: 4px 0 0;
+      font-size: 11.5px;
+      color: #94a3b8;
+    }
+
+    /* Native Scrollspy Container */
+    .toc-nav {
+      scroll-target-group: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .toc-group-title {
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #64748b;
+      padding: 0 10px;
+      margin: 4px 0 4px;
+    }
+    .toc-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .toc-link {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border-left: 3px solid transparent;
+      color: #cbd5e1;
+      text-decoration: none;
+      font-size: 12.5px;
+      font-weight: 500;
+      line-height: 1.35;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+    .toc-link:hover {
+      background: rgba(255, 255, 255, 0.07);
+      color: #ffffff;
+    }
+    .toc-link:focus-visible {
+      outline: 2px solid #5eead4;
+      outline-offset: 1px;
+    }
+    .toc-num {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #64748b;
+      font-variant-numeric: tabular-nums;
+      min-width: 24px;
+    }
+    .toc-sub {
+      padding-left: 24px;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    /* Scrollspy active highlight (native :target-current + JS fallback .target-current) */
+    .toc-nav a:is(:target-current, .target-current) {
+      background: rgba(20, 184, 166, 0.16);
+      color: #ffffff;
+      border-left-color: #2dd4bf;
+      font-weight: 700;
+    }
+    .toc-nav a:is(:target-current, .target-current) .toc-num {
+      color: #5eead4;
+    }
+
+    .sidebar-footer {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .sidebar-meta {
+      font-size: 11px;
+      color: #94a3b8;
+      padding: 0 4px;
+    }
+
+    /* Mobile Top Bar + Native Dialog Drawer */
+    .mobile-topbar {
+      display: none;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: var(--navy-deep);
+      color: #ffffff;
+      padding: 10px 16px;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .mobile-topbar-title {
+      font-weight: 700;
+      font-size: 13.5px;
+    }
+
+    dialog.mobile-drawer {
+      inset: 0;
+      width: min(310px, 85vw);
+      height: 100svh;
+      max-height: none;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: var(--navy-deep);
+      color: #cbd5e1;
+      box-shadow: 4px 0 28px rgba(0, 0, 0, 0.45);
+    }
+    dialog.mobile-drawer::backdrop {
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(2px);
+    }
+    .drawer-inner {
+      height: 100%;
+      overflow-y: auto;
+      padding: 16px 14px 24px;
+      display: flex;
+      flex-direction: column;
+    }
+    .drawer-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    /* Main Content Column */
+    .main-col {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #0f294a 0%, #0f4c64 56%, #1e3a8a 100%);
+      color: #ffffff;
+      padding: 32px 32px 28px;
+    }
+    .hero-inner {
+      max-width: 980px;
+      margin: 0 auto;
+    }
+    .hero-eyebrow {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .hero h1 {
+      margin: 0;
+      font-size: clamp(22px, 2.6vw, 30px);
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+    }
+    .hero p {
+      margin: 10px 0 0;
+      color: #dbeafe;
+      max-width: 780px;
+      font-size: 14.5px;
+    }
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 18px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn-accent { background: #14b8a6; color: #042f2e; }
+    .btn-accent:hover { background: #2dd4bf; }
+    .btn-glass {
+      background: rgba(255, 255, 255, 0.13);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.26);
+    }
+    .btn-glass:hover { background: rgba(255, 255, 255, 0.22); }
+    .btn-soft {
+      background: #e2e8f0;
+      color: #0f172a;
+      border-color: #cbd5e1;
+      padding: 5px 10px;
+      font-size: 11.5px;
+    }
+    .btn-soft:hover { background: #cbd5e1; }
+    .btn-full { width: 100%; }
+
+    /* Content Container */
+    main {
+      max-width: 980px;
+      width: 100%;
+      margin: 24px auto 72px;
+      padding: 0 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    section[id] {
+      scroll-margin-top: 22px;
+    }
+    section[id]:focus {
+      outline: none;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 24px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .card h2 {
+      margin: 0;
+      font-size: 18px;
+      color: var(--navy);
+      letter-spacing: -0.01em;
+    }
+    .card h3 {
+      margin: 18px 0 8px;
+      font-size: 15px;
+      color: var(--navy);
+      scroll-margin-top: 22px;
+    }
+
+    /* KPI / Summary Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+    }
+    .kpi-box {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 14px 16px;
+    }
+    .kpi-label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+    .kpi-val {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--navy);
+      margin: 4px 0 2px;
+    }
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .badge-ok { background: var(--ok-bg); color: var(--ok-text); border: 1px solid var(--ok-border); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); }
+    .badge-err { background: var(--err-bg); color: var(--err-text); border: 1px solid var(--err-border); }
+    .badge-blue { background: #dbeafe; color: #1e40af; }
+    .badge-indigo { background: #e0e7ff; color: #3730a3; }
+    .badge-teal { background: #ccfbf1; color: #115e59; }
+
+    /* Responsive Accessible Tables */
+    .table-wrap {
+      overflow-x: auto;
+      max-inline-size: 100%;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      container-type: inline-size;
+      margin: 10px 0;
+    }
+    .table-wrap:focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: 2px;
+    }
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 13px;
+      background: #ffffff;
+    }
+    caption.sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+    thead th {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 1;
+      background: #f8fafc;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #475569;
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    tbody td, tbody th {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    tbody th {
+      font-weight: 700;
+      color: var(--navy);
+    }
+    tbody tr:last-child td, tbody tr:last-child th {
+      border-bottom: none;
+    }
+
+    /* Callouts */
+    .callout {
+      border-radius: 10px;
+      padding: 13px 15px;
+      margin: 12px 0;
+      font-size: 13.5px;
+      border: 1px solid var(--border);
+    }
+    .callout-ok { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok-text); }
+    .callout-warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
+    .callout-info { background: #eff6ff; border-color: #bfdbfe; color: #1e3a8a; }
+
+    /* Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+      margin: 10px 0;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+      margin: 10px 0;
+    }
+    .sub-box {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .sub-box h4 {
+      margin: 0 0 6px;
+      font-size: 13.5px;
+      color: var(--navy);
+    }
+    .sub-box p, .sub-box ul {
+      margin: 0;
+      font-size: 13px;
+      color: #334155;
+    }
+    .sub-box ul { padding-left: 18px; margin-top: 4px; }
+    .sub-box li { margin-bottom: 4px; }
+
+    /* Visual 4-Phase E2E Flow Diagram (Self-Contained, Zero CDN) */
+    .flow-board {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(195px, 1fr));
+      gap: 12px;
+      overflow-x: auto;
+      padding: 4px 2px 8px;
+    }
+    .flow-col {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--blue);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .flow-col.phase-2 { border-top-color: var(--indigo); }
+    .flow-col.phase-3 { border-top-color: var(--teal); }
+    .flow-col.phase-4 { border-top-color: #15803d; }
+    .flow-col-head {
+      font-size: 11.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--navy);
+      padding-bottom: 6px;
+      border-bottom: 1px dashed var(--border-strong);
+    }
+    .flow-node {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 10px;
+      font-size: 12px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .flow-node strong {
+      display: block;
+      color: var(--navy);
+      font-size: 12.5px;
+      margin-bottom: 2px;
+    }
+    .flow-node span { color: var(--muted); }
+    .flow-arrow {
+      text-align: center;
+      color: #94a3b8;
+      font-size: 12px;
+      line-height: 1;
+      font-weight: 700;
+    }
+    .flow-ledger-bar {
+      margin-top: 10px;
+      background: linear-gradient(90deg, #0f294a, #0f766e);
+      color: #ffffff;
+      border-radius: 10px;
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+    }
+    .flow-ledger-events {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .ev-pill {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 11px;
+      color: #e2e8f0;
+    }
+
+    /* State Machine Pills */
+    .state-track {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin: 10px 0;
+    }
+    .state-chip {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: #eff6ff;
+      color: #1e40af;
+      border: 1px solid #bfdbfe;
+    }
+    .state-chip.qa { background: #eef2ff; color: #3730a3; border-color: #c7d2fe; }
+    .state-chip.done { background: var(--ok-bg); color: var(--ok-text); border-color: var(--ok-border); }
+    .state-chip.loop { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-border); }
+    .state-sep { color: #94a3b8; font-weight: 700; }
+
+    /* Code / Tree Blocks */
+    .tree-block {
+      background: #0b1628;
+      color: #e2e8f0;
+      border-radius: 12px;
+      padding: 18px 20px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.65;
+      margin: 10px 0;
+    }
+    .tree-block .c-dir { color: #5eead4; font-weight: 700; }
+    .tree-block .c-file { color: #93c5fd; }
+    .tree-block .c-note { color: #94a3b8; }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      background: rgba(15, 23, 42, 0.06);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    /* Schema Cards */
+    .schema-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(295px, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+    .schema-card {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 15px;
+    }
+    .schema-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .schema-name {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--navy);
+    }
+    .schema-cols {
+      font-size: 12px;
+      color: #475569;
+      line-height: 1.5;
+    }
+
+    /* Interactive Checklist */
+    .checklist {
+      list-style: none;
+      margin: 10px 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .checklist li label {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 13px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .checklist li label:hover { background: #eff6ff; }
+    .checklist input[type="checkbox"] {
+      margin-top: 3px;
+      width: 16px;
+      height: 16px;
+      accent-color: var(--teal);
+      flex-shrink: 0;
+    }
+    .checklist li.done label {
+      background: var(--ok-bg);
+      border-color: var(--ok-border);
+      color: var(--ok-text);
+    }
+
+    .footer-note {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    /* Responsive Breakpoint */
+    @media (max-width: 960px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+      .mobile-topbar { display: flex; }
+      .hero { padding: 24px 18px; }
+      main { padding: 0 16px; margin-top: 18px; }
+      .card { padding: 18px 16px; }
+      section[id], .card h3 { scroll-margin-top: 64px; }
+    }
+
+    /* Print / PDF Handover Mode */
+    @media print {
+      body { background: #ffffff; font-size: 12.5px; }
+      .app-shell { display: block; }
+      .sidebar, .mobile-topbar, .no-print { display: none !important; }
+      .hero { color: #0f172a; background: #f8fafc; border-bottom: 2px solid #0f294a; padding: 18px; }
+      .hero p { color: #334155; }
+      main { max-width: none; margin: 12px 0; padding: 0 10px; }
+      .card { break-inside: avoid; box-shadow: none; border-color: #cbd5e1; }
+      .tree-block { background: #f8fafc; color: #0f172a; border: 1px solid #cbd5e1; }
+      .tree-block .c-dir { color: #0f766e; }
+      .tree-block .c-file { color: #1d4ed8; }
+      .tree-block .c-note { color: #475569; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#mainContent">Lompat ke konten utama</a>
+
+  <!-- Mobile Topbar -->
+  <div class="mobile-topbar no-print">
+    <button id="btnOpenDrawer" class="btn btn-glass" type="button" aria-label="Buka menu navigasi" aria-expanded="false" aria-controls="mobileDrawer">
+      &#x2630; Menu Konteks
+    </button>
+    <span class="mobile-topbar-title">Handover Blueprint &middot; n8n-kalibrasi</span>
+    <button class="btn btn-accent" type="button" onclick="window.print()">PDF</button>
+  </div>
+
+  <!-- Mobile Navigation Drawer (Native Top-Layer <dialog>) -->
+  <dialog id="mobileDrawer" class="mobile-drawer" aria-label="Menu navigasi dokumen handover">
+    <div class="drawer-inner">
+      <div class="drawer-head">
+        <strong style="color:#ffffff;font-size:14px;">Navigasi Konteks</strong>
+        <button id="btnCloseDrawer" class="btn btn-glass" type="button" aria-label="Tutup menu" autofocus>&times;</button>
+      </div>
+      <div id="mobileTocSlot"></div>
+    </div>
+  </dialog>
+
+  <div class="app-shell">
+    <!-- Left Sticky Sidebar (Desktop) -->
+    <aside class="sidebar no-print" aria-label="Menu navigasi dokumen">
+      <div class="sidebar-brand">
+        <span class="brand-pill">Handover Dossier &middot; v1.0</span>
+        <h2>n8n-kalibrasi Architecture</h2>
+        <p>Shipping, ISO 17025 &amp; E2E Traceability</p>
+      </div>
+
+      <nav id="desktopTocNav" class="toc-nav" aria-label="Daftar isi konteks">
+        <div>
+          <div class="toc-group-title">Ikhtisar</div>
+          <ul class="toc-list">
+            <li><a class="toc-link" href="#ringkasan"><span class="toc-num">00</span>Ringkasan &amp; Tujuan Handover</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <div class="toc-group-title">1. Strategi Shipping &amp; ISO</div>
+          <ul class="toc-list">
+            <li><a class="toc-link" href="#shipping-strategy"><span class="toc-num">01</span>Model Deployment Multi-Lab</a></li>
+            <li><a class="toc-link toc-sub" href="#auth-extension">n8n, Google Auth &amp; Extension</a></li>
+            <li><a class="toc-link toc-sub" href="#iso-compliance">Kepatuhan ISO 17025 (&sect;4.2 &amp; &sect;7.11)</a></li>
+            <li><a class="toc-link toc-sub" href="#client-onboarding">Ceklis Onboarding Klien (5 Item)</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <div class="toc-group-title">2. Validasi Global Workflow</div>
+          <ul class="toc-list">
+            <li><a class="toc-link" href="#workflow-validation"><span class="toc-num">02</span>Evaluasi 6 Asumsi Alur Kerja</a></li>
+            <li><a class="toc-link toc-sub" href="#three-level-model">Hierarki 3-Level (PO &rarr; Alat)</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <div class="toc-group-title">3. Traceable Audit Flow</div>
+          <ul class="toc-list">
+            <li><a class="toc-link" href="#e2e-flow"><span class="toc-num">03</span>Diagram Hulu ke Hilir</a></li>
+            <li><a class="toc-link toc-sub" href="#state-machine">State Machine 10 Status</a></li>
+            <li><a class="toc-link toc-sub" href="#trace-chain">Rantai Telusur Vertikal</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <div class="toc-group-title">4. Google Drive &amp; Hybrid DB</div>
+          <ul class="toc-list">
+            <li><a class="toc-link" href="#drive-structure"><span class="toc-num">04</span>Struktur Folder Google Drive</a></li>
+            <li><a class="toc-link" href="#hybrid-architecture"><span class="toc-num">05</span>Peran Hybrid (GSheet vs PG)</a></li>
+            <li><a class="toc-link toc-sub" href="#postgres-schema">Skema 10 Tabel PostgreSQL</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <div class="toc-group-title">5. Eksekusi &amp; Handover</div>
+          <ul class="toc-list">
+            <li><a class="toc-link" href="#golive-checklist"><span class="toc-num">06</span>Checklist Go-Live Produksi</a></li>
+          </ul>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="btn btn-accent btn-full" type="button" onclick="window.print()">&#x1F5A8; Cetak / Export PDF</button>
+        <div class="sidebar-meta">
+          Repo: <code>bbyhartanto/kalibrasi</code><br />
+          Diperbarui: 15 Des 2026
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="main-col">
+      <header class="hero">
+        <div class="hero-inner">
+          <span class="hero-eyebrow">Architecture &amp; Handover Document &middot; ISO/IEC 17025:2017</span>
+          <h1>Strategi Shipping Multi-Lab, Struktur Google Drive &amp; End-to-End Traceable Audit Flow</h1>
+          <p>
+            Dokumen referensi teknis &amp; operasional untuk serah terima (<em>handover</em>) arsitektur hybrid
+            <strong>Google Sheets + PostgreSQL + n8n + Chrome Extension / Web Dashboard</strong> &mdash; dari PO masuk,
+            Kartu Alat, Penerimaan, Penugasan IK, Kalibrasi, Verifikasi Mutu, hingga Shipping &amp; Invoice Finance.
+          </p>
+          <div class="hero-actions no-print">
+            <a class="btn btn-accent" href="#e2e-flow">Lompat ke Alur Hulu&ndash;Hilir</a>
+            <a class="btn btn-glass" href="#drive-structure">Struktur Google Drive</a>
+            <a class="btn btn-glass" href="#postgres-schema">Skema 10 Tabel DB</a>
+            <a class="btn btn-glass" href="./gsheet-usage-bandwidth.html">Gsheet Bandwidth</a>
+            <a class="btn btn-glass" href="./demo-scenario-kan-audit.html">Demo Playbook KAN</a>
+          </div>
+        </div>
+      </header>
+
+      <main id="mainContent">
+        <!-- 00. RINGKASAN -->
+        <section id="ringkasan" class="card" tabindex="-1">
+          <div class="card-head">
+            <h2>0. Ringkasan Eksekutif &amp; Konteks Handover</h2>
+            <span class="badge badge-teal">Siap Handover Tim Produk &amp; Engineering</span>
+          </div>
+          <p style="margin-top:0;">
+            Dokumen ini menyatukan keputusan arsitektur inti agar produk <strong>Kalibrasi Automation &amp; Audit Ledger</strong> dapat
+            di-<em>ship</em> ke banyak laboratorium kalibrasi terakreditasi KAN secara aman, patuh pada <strong>ISO/IEC 17025:2017</strong>,
+            dan memiliki ketertelusuran penuh dari <strong>PO klien</strong> sampai <strong>Invoice Finance</strong> tanpa memaksa teknisi meninggalkan Google Sheets.
+          </p>
+          <div class="kpi-grid">
+            <div class="kpi-box">
+              <div class="kpi-label">Model Shipping Awal</div>
+              <div class="kpi-val">Managed Single-Tenant</div>
+              <div class="kpi-sub">1 kontainer n8n + 1 DB + 1 Service Account terpisah per lab (Klien 1&ndash;10)</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">Autentikasi Teknisi</div>
+              <div class="kpi-val">Zero Google OAuth</div>
+              <div class="kpi-sub">Chrome Extension Unlisted + <code>X-Lab-API-Key</code> (bebas audit CASA OAuth)</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">Hierarki Order</div>
+              <div class="kpi-val">3-Level Traceable</div>
+              <div class="kpi-sub">PO/Order &rarr; Order Item (1 Sheet/QR) &rarr; Kartu Alat (histori lintas tahun)</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">Arsitektur Data</div>
+              <div class="kpi-val">Hybrid Ledger</div>
+              <div class="kpi-sub">GSheet (rumus live KAN) + PostgreSQL (10 tabel + immutable audit log)</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 01. STRATEGI SHIPPING MULTI-LAB -->
+        <section id="shipping-strategy" class="card" tabindex="-1">
+          <div class="card-head">
+            <h2>1. Strategi Shipping Multi-Lab &amp; Isolasi Data ISO/IEC 17025</h2>
+            <span class="badge badge-indigo">Deployment &amp; Compliance</span>
+          </div>
+
+          <div class="table-wrap" tabindex="0" role="region" aria-labelledby="capDeploy">
+            <table>
+              <caption id="capDeploy" class="sr-only">Perbandingan model deployment multi-lab</caption>
+              <thead>
+                <tr>
+                  <th>Fase / Model</th>
+                  <th>Arsitektur Infrastruktur</th>
+                  <th>Keunggulan Utama</th>
+                  <th>Kapan Dipakai</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th>Fase 1 (Klien 1&ndash;10 Lab)<br><span class="badge badge-ok" style="margin-top:4px;">Direkomendasikan</span></th>
+                  <td><strong>Managed Single-Tenant:</strong> 1 kontainer Docker <code>n8n</code> + 1 DB terpisah + <strong>1 Google Service Account khusus</strong> per lab (<code>laba.tempa.dev</code>).</td>
+                  <td>Isolasi data fisik/logis 100%, kuota API Google <code>60 req/mnt</code> eksklusif per lab, paling mudah lolos review Manager Mutu &amp; Asesor KAN.</td>
+                  <td>Saat akuisisi 1&ndash;10 lab pertama (1 VPS 8 GB RAM mampu menjalankan 4&ndash;6 kontainer lab).</td>
+                </tr>
+                <tr>
+                  <th>Fase 2 (&gt; 10&ndash;15 Lab)</th>
+                  <td><strong>Multi-Tenant SaaS + Dedicated SA:</strong> 1 Backend API + PostgreSQL dengan <em>Row-Level Security (RLS)</em> per <code>tenant_id</code>, tetap 1 Service Account per lab.</td>
+                  <td>1 kali deploy untuk seluruh klien, COGS infrastruktur minimum, namun isolasi Drive &amp; kuota Google API tetap terpisah.</td>
+                  <td>Setelah product-market fit stabil dan jumlah lab membutuhkan efisiensi operasional terpusat.</td>
+                </tr>
+                <tr>
+                  <th>Opsi Enterprise / BUMN</th>
+                  <td><strong>On-Premise / Self-Hosted VPS Klien:</strong> <code>docker-compose</code> yang sama dipasang di VPS/server milik klien sendiri.</td>
+                  <td>Kedaulatan penuh infrastruktur &amp; database di jaringan milik klien.</td>
+                  <td>Klien BUMN/instansi pemerintah yang mewajibkan hosting internal.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 id="auth-extension">1.1 Jawaban Kritis: n8n, Google Auth &amp; Distribusi Chrome Extension</h3>
+          <div class="grid-3">
+            <div class="sub-box">
+              <h4>1. Klien Tidak Wajib Host n8n</h4>
+              <p>Vendor mengelola kontainer Docker per lab (<em>Managed Dedicated</em>). Klien fokus kalibrasi tanpa repot maintenance server.</p>
+            </div>
+            <div class="sub-box">
+              <h4>2. Nol Google OAuth di Teknisi</h4>
+              <p>Admin lab cukup <strong>1&times; Share Editor</strong> folder root Drive ke Service Account khusus lab. Teknisi tidak pernah diminta login Google OAuth di Extension.</p>
+            </div>
+            <div class="sub-box">
+              <h4>3. Chrome Web Store (Unlisted)</h4>
+              <p>Publish Extension mode <em>Unlisted</em> ($5 sekali seumur hidup). Teknisi klik 1 link &rarr; <em>Add to Chrome</em> &rarr; auto-update otomatis. Auth memakai <code>X-Lab-API-Key</code>.</p>
+            </div>
+          </div>
+
+          <h3 id="iso-compliance">1.2 Kepatuhan ISO/IEC 17025:2017 (Multi-Lab Compliance)</h3>
+          <div class="grid-2">
+            <div class="sub-box">
+              <h4>Klausul 4.2 &mdash; Kerahasiaan &amp; Isolasi Data</h4>
+              <ul>
+                <li><strong>Data milik klien tetap di Google Drive klien</strong> (akses Service Account dapat dicabut kapan saja dalam 1 klik).</li>
+                <li><strong>Isolasi 3 lapis:</strong> (1) 1 Service Account per lab (Drive otomatis menolak akses lintas-lab dengan <code>403</code>), (2) DB/Schema terpisah atau RLS <code>tenant_id</code>, (3) validasi header <code>X-Lab-API-Key</code> + <em>parent folder check</em>.</li>
+                <li><strong>Legalitas:</strong> NDA + <em>Data Processing Agreement (DPA)</em> 2 halaman untuk bukti pengendalian penyedia TI eksternal (&sect;4.2 &amp; &sect;6.6).</li>
+              </ul>
+            </div>
+            <div class="sub-box">
+              <h4>Klausul 7.11 &mdash; Pengendalian Data &amp; Validasi Software</h4>
+              <ul>
+                <li><strong>Validasi Ringan (&sect;7.11.2):</strong> Karena sertifikat tetap memakai 100% rumus live Google Sheets dari IK tervalidasi lab, cukup buat <strong>Berita Acara Validasi (UAT)</strong> membandingkan 3 sertifikat manual vs sistem (selisih <code>0.000000</code>).</li>
+                <li><strong>Proteksi (&sect;7.11.3):</strong> Auto-lock tab <code>worksheet data</code>, <code>ANALISA</code>, <code>cmc</code>, <code>Hal 1/2</code> saat Approve + hash <code>SHA-256</code> PDF final + backup harian DB.</li>
+              </ul>
+            </div>
+          </div>
+
+          <h3 id="client-onboarding">1.3 Ceklis Onboarding Klien Baru (5 Item &middot; Target 3&ndash;7 Hari Kerja)</h3>
+          <div class="callout callout-info">
+            <strong>Yang dibutuhkan dari klien saat mulai:</strong>
+            (1) 1 folder root Google Drive di-Share Editor ke Service Account khusus lab &middot;
+            (2) Sertifikat standar acuan terbaru + tahun sebelumnya (untuk <em>drift</em>), alat lingkungan, dan daftar teknisi/SK IK (&sect;6.2) &middot;
+            (3) 1&ndash;3 file Excel/Sheet template resmi tervalidasi per kode IK + kop sertifikat <code>LK-xxx-IDN</code> &middot;
+            (4) Parameter mutu internal (batas suhu/RH, SLA, interval re-kalibrasi) &middot;
+            (5) Browser Chrome di PC teknisi + install Extension via link <em>Unlisted</em>.
+          </div>
+        </section>
+
+        <!-- 02. VALIDASI GLOBAL WORKFLOW -->
+        <section id="workflow-validation" class="card" tabindex="-1">
+          <div class="card-head">
+            <h2>2. Validasi Global Workflow (PO &rarr; Finance)</h2>
+            <span class="badge badge-ok">90% Solid + 3 Penyempurnaan Kunci</span>
+          </div>
+
+          <div class="table-wrap" tabindex="0" role="region" aria-labelledby="capVal">
+            <table>
+              <caption id="capVal" class="sr-only">Evaluasi 6 asumsi global workflow</caption>
+              <thead>
+                <tr>
+                  <th>Tahap / Asumsi Workflow Anda</th>
+                  <th>Status Validasi</th>
+                  <th>Keputusan Arsitektur &amp; Penyempurnaan</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th>1. PO masuk &rarr; pecah Nomor Order (apakah per alat?)</th>
+                  <td><span class="badge badge-warn">Perlu 3-Level</span></td>
+                  <td>Gunakan hierarki 3 level: <strong>PO/Order</strong> (<code>ORD-2026-0142</code> untuk 1 Invoice Finance &amp; Kaji Ulang &sect;7.1) &rarr; <strong>Order Item</strong> (<code>-01</code>, <code>-02</code> per unit alat = 1 QR = 1 GSheet = 1 Sertifikat) &rarr; <strong>Kartu Alat</strong> (histori permanen per Serial Number).</td>
+                </tr>
+                <tr>
+                  <th>2. Alat diterima &rarr; catat kondisi penerimaan &amp; log</th>
+                  <td><span class="badge badge-ok">100% Tepat (&sect;7.4)</span></td>
+                  <td>Petugas penerimaan mencatat kondisi fisik, aksesori, segel, mengambil <strong>foto bukti penerimaan</strong> (ber-<code>SHA-256</code>), dan mencetak label QR per <code>Order Item</code>.</td>
+                </tr>
+                <tr>
+                  <th>3. Penyelia pilih IK &amp; teknisi &rarr; kirim Email Tiket Kerja</th>
+                  <td><span class="badge badge-ok">100% Tepat (&sect;6.2)</span></td>
+                  <td>Guardrail otomatis mengecek SK kompetensi teknisi untuk IK terpilih. Saat klik <em>Assign</em>, n8n <strong>auto-create Google Sheet + pre-fill header</strong> lalu mengirim Email Tiket berisi link Sheet langsung.</td>
+                </tr>
+                <tr>
+                  <th>4. Teknisi isi Google Form &amp; lapor selesai di Extension</th>
+                  <td><span class="badge badge-warn">Hapus Double-Entry</span></td>
+                  <td><strong>Jangan pakai Google Form terpisah untuk raw data</strong> karena teknisi sudah mengisi tab <code>worksheet data</code> di Google Sheets. Cukup 1 tombol <strong><code>Submit ke Manager Mutu</code></strong> langsung di Chrome Extension pasca Pre-Audit &amp; Generate. *(Form ringan dipakai di Penerimaan/Shipping HP).*</td>
+                </tr>
+                <tr>
+                  <th>5. Manager Mutu verifikasi di Extension &rarr; Shipping &amp; Finance</th>
+                  <td><span class="badge badge-ok">100% Tepat (&sect;7.8)</span></td>
+                  <td>Terapkan <em>Segregation of Duties</em> (<code>approver &ne; teknisi</code>). Saat Approve: n8n mengunci Sheet, export PDF ber-<code>SHA-256</code>, lalu memicu 2 notifikasi paralel: <strong>Shipping</strong> (cetak/kirim + BAST/resi) &amp; <strong>Finance</strong> (buku laporan + Invoice).</td>
+                </tr>
+                <tr>
+                  <th>6. Hybrid GSheet + PostgreSQL + Dashboard &amp; Ledger Aggregator</th>
+                  <td><span class="badge badge-ok">Arsitektur Optimal</span></td>
+                  <td>PostgreSQL menyimpan <em>System of Record</em> (jumlah PO, Order, Item, Kartu Alat, SLA, Finance, &amp; Immutable Ledger), sedangkan Google Sheets fokus pada rumus live transparan untuk Asesor KAN.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 id="three-level-model">2.1 Kenapa Hierarki 3-Level (PO/Order &rarr; Order Item &rarr; Kartu Alat) Wajib?</h3>
+          <div class="grid-3">
+            <div class="sub-box">
+              <h4>Level 1: <code>calibration_orders</code></h4>
+              <p><strong>1 PO Klien = 1 Nomor Order</strong> (mis. <code>ORD-2026-0142</code>). Memudahkan Finance menerbitkan 1 Invoice per PO, memantau progres keseluruhan (mis. <code>3/5 selesai</code>), dan menyimpan Kaji Ulang Permintaan &sect;7.1.</p>
+            </div>
+            <div class="sub-box">
+              <h4>Level 2: <code>calibration_order_items</code></h4>
+              <p><strong>1 Unit Alat = 1 Job</strong> (<code>ORD-2026-0142-01</code>). Memungkinkan 1 PO berisi 10 alat dibagi ke 3 teknisi berbeda, masing-masing punya 1 QR, 1 Google Sheet, dan 1 Nomor Sertifikat.</p>
+            </div>
+            <div class="sub-box">
+              <h4>Level 3: <code>customer_instruments</code></h4>
+              <p><strong>Kartu Alat Permanen</strong> (unik per <code>Pemilik + Merk + S/N</code>). Saat alat yang sama datang lagi tahun depan (2027), order baru terhubung ke kartu yang sama &rarr; riwayat &amp; tren drift lintas-tahun otomatis terbentuk.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 03. END-TO-END TRACEABLE AUDIT FLOW -->
+        <section id="e2e-flow" class="card" tabindex="-1">
+          <div class="card-head">
+            <h2>3. End-to-End Traceable Audit Flow (Hulu ke Hilir)</h2>
+            <span class="badge badge-teal">Zero Gap &middot; ALCOA+ Ready</span>
+          </div>
+
+          <div class="flow-board" role="region" aria-label="Diagram 4 fase alur kerja kalibrasi">
+            <div class="flow-col">
+              <div class="flow-col-head">Fase 1 &middot; Intake &amp; Terima</div>
+              <div class="flow-node"><strong>1. PO Masuk (Klien)</strong><span>Admin CS unggah PDF PO &amp; lakukan Kaji Ulang &sect;7.1</span></div>
+              <div class="flow-arrow">&darr;</div>
+              <div class="flow-node"><strong>2. Buat Order &amp; Pecah Item</strong><span>1 PO &rarr; <code>ORD-2026-xxxx</code> &rarr; N unit <code>Order Item</code></span></div>
+              <div class="flow-arrow">&darr;</div>
+              <div class="flow-node"><strong>3. Link Kartu Alat</strong><span>Cek S/N: kaitkan histori lama atau buat Kartu Alat baru</span></div>
+              <div class="flow-arrow">&darr;</div>
+              <div class="flow-node"><strong>4. Penerimaan Fisik &sect;7.4</strong><span>Catat kondisi, ambil foto bukti, cetak Label QR</span></div>
+            </div>
+
+            <div class="flow-col phase-2">
+              <div class="flow-col-head">Fase 2 &middot; Tugas &amp; Tiket</div>
+              <div class="flow-node"><strong>5. Pilih IK &amp; Teknisi &sect;6.2</strong><span>Penyelia pilih kode IK; sistem validasi SK aktif teknisi</span></div>
+              <div class="flow-arrow">&darr;</div>
+              <div class="flow-node"><strong>6. Auto-Create GSheet</strong><span>n8n buat Sheet di Drive + pre-fill header &amp; standar live</span></div>
+              <div class="flow-arrow">&darr;</div>
+              <div class="flow-node"><strong>7. Email Tiket Kerja</strong><span>Kirim email otomatis ke teknisi berisi link GSheet &amp; deadline SLA</span></div>
+            </div>
+
+            <div class="flow-col phase-3">
+              <div class="flow-col-head">Fase 3 &middot; Lab &amp; QA</div>
+              <div class="flow-node"><strong>8. Ukur di Google Sheets</strong><span>Teknisi isi raw data di tab <code>worksheet data</code></span></div>
+              <div class="flow-arrow">&darr;</div>
+              <div class="flow-node"><strong>9. Pre-Audit &amp; Generate</strong><span>8 guardrail ISO 17025 (8/8 sesuai) &rarr; generate 8 tab rumus live</span></div>
+              <div class="flow-arrow">&darr;</div>
+              <div class="flow-node"><strong>10. Submit via Extension</strong><span>Teknisi klik lapor selesai; notifikasi masuk ke Manager Mutu</span></div>
+              <div class="flow-arrow">&darr;</div>
+              <div class="flow-node"><strong>11. Verifikasi Mutu &sect;7.8</strong><span>Manager Mutu review &amp; Approve (<code>approver &ne; teknisi</code>)</span></div>
+            </div>
+
+            <div class="flow-col phase-4">
+              <div class="flow-col-head">Fase 4 &middot; Shipping &amp; Finance</div>
+              <div class="flow-node"><strong>12. Lock &amp; Export PDF</strong><span>n8n kunci Sheet Read-Only + export PDF final ber-<code>SHA-256</code></span></div>
+              <div class="flow-arrow">&darr;</div>
+              <div class="flow-node"><strong>13. Bagian Shipping</strong><span>Cetak/kirim sertifikat + alat, unggah nomor resi / BAST</span></div>
+              <div class="flow-arrow">&darr;</div>
+              <div class="flow-node"><strong>14. Bagian Finance</strong><span>Terima laporan selesai, catat buku laporan, terbitkan Invoice</span></div>
+              <div class="flow-arrow">&darr;</div>
+              <div class="flow-node"><strong>15. Audit KAN &lt; 10 dtk</strong><span>Dashboard &amp; Vertical Audit Pack siap kapan saja</span></div>
+            </div>
+          </div>
+
+          <div class="flow-ledger-bar">
+            <strong>&#x1F512; PostgreSQL Append-Only Ledger &amp; Aggregator:</strong>
+            <div class="flow-ledger-events">
+              <span class="ev-pill">ORDER_CREATED</span>
+              <span class="ev-pill">ITEM_RECEIVED</span>
+              <span class="ev-pill">WORK_ASSIGNED</span>
+              <span class="ev-pill">PRE_AUDIT_PASSED</span>
+              <span class="ev-pill">SUBMITTED_QA</span>
+              <span class="ev-pill">CERT_APPROVED</span>
+              <span class="ev-pill">SHIPPED</span>
+              <span class="ev-pill">INVOICED / PAID</span>
+            </div>
+          </div>
+
+          <h3 id="state-machine">3.1 State Machine Per Order Item (10 Status Deterministik)</h3>
+          <div class="state-track" aria-label="Urutan status order item">
+            <span class="state-chip">ORDER_CREATED</span><span class="state-sep">&rarr;</span>
+            <span class="state-chip">RECEIVED</span><span class="state-sep">&rarr;</span>
+            <span class="state-chip">ASSIGNED</span><span class="state-sep">&rarr;</span>
+            <span class="state-chip">IN_PROGRESS</span><span class="state-sep">&rarr;</span>
+            <span class="state-chip qa">PRE_AUDIT_PASSED</span><span class="state-sep">&rarr;</span>
+            <span class="state-chip qa">SUBMITTED_FOR_QA</span><span class="state-sep">&rarr;</span>
+            <span class="state-chip loop">REVISION_REQUIRED*</span><span class="state-sep">&rarr;</span>
+            <span class="state-chip done">CERT_APPROVED</span><span class="state-sep">&rarr;</span>
+            <span class="state-chip done">SHIPPED / DELIVERED</span><span class="state-sep">&rarr;</span>
+            <span class="state-chip done">INVOICED / PAID</span>
+          </div>
+          <p style="font-size:12.5px;color:var(--muted);margin-top:4px;">
+            *Jika Manager Mutu menemukan koreksi, status kembali ke <code>REVISION_REQUIRED</code> beserta catatan revisi, lalu teknisi memperbaiki sebelum submit ulang.
+          </p>
+
+          <h3 id="trace-chain">3.2 Rantai Telusur Vertikal &amp; Horizontal (Dari 1 Kunci Apa Pun)</h3>
+          <div class="tree-block" aria-label="Contoh rantai telusur vertikal"><span class="c-dir">PO-FM-2026-088</span> <span class="c-note">(PDF PO di 02_PO_DAN_PENERIMAAN/)</span>
+ └─► <span class="c-dir">ORD-2026-0142</span> <span class="c-note">(Kaji Ulang §7.1 · SLA 5 hari · 2 unit alat)</span>
+      ├─► <span class="c-file">ORD-2026-0142-01</span> ──► <span class="c-dir">Kartu Alat AST-000182</span> <span class="c-note">(Sartorius S/N 9042 · Histori 2024, 2025, 2026)</span>
+      │     ├─► Penerimaan §7.4 <span class="c-note">(Kondisi GOOD · Foto SHA-256 · Label QR)</span>
+      │     ├─► Penugasan §6.2  <span class="c-note">(IK DAS MS01 · TEK-01 · SK Aktif · Email Tiket terkirim)</span>
+      │     ├─► Google Sheet    <span class="c-note">(03_WORKSHEET_KALIBRASI/ → worksheet data + ANALISA + cmc + Hal 1/2)</span>
+      │     ├─► Pre-Audit Log   <span class="c-note">(8/8 Sesuai · Standar SM 001 aktif)</span>
+      │     ├─► Verifikasi Mutu <span class="c-note">(Approved oleh MGR-MUTU ≠ TEK-01 · Sheet Locked Read-Only)</span>
+      │     ├─► Sertifikat PDF  <span class="c-note">(04_SERTIFIKAT_FINAL_PDF/SERT-2026-0142-01_VERIFIED.pdf · SHA-256)</span>
+      │     └─► Shipping        <span class="c-note">(Resi / BAST · Status DELIVERED)</span>
+      └─► <span class="c-file">Finance Invoice INV-2026-0142</span> <span class="c-note">(READY_TO_BILL → INVOICED → PAID · Rekap Buku Laporan)</span></div>
+        </section>
+
+        <!-- 04. STRUKTUR FOLDER GOOGLE DRIVE -->
+        <section id="drive-structure" class="card" tabindex="-1">
+          <div class="card-head">
+            <h2>4. Anjuran Struktur Folder Google Drive (Standar Per Lab)</h2>
+            <span class="badge badge-blue">6-Tier Folder &middot; Partisi Tahun/Bulan</span>
+          </div>
+          <p style="margin-top:0;">
+            Seluruh aset dokumen lab ditempatkan di bawah <strong>1 folder root</strong> milik klien sendiri yang di-<em>Share Editor</em> ke
+            Service Account khusus lab tersebut. Partisi Tahun/Bulan menjaga performa Drive API tetap cepat meski sudah mencapai ribuan sertifikat.
+          </p>
+
+          <div id="drive-tree" class="tree-block" aria-label="Struktur folder Google Drive yang dianjurkan"><span class="c-dir">📁 KALIBRASI_&lt;NAMA_LAB&gt;/</span>                       <span class="c-note">← 1 Folder Root (Share Editor ke Service Account khusus lab)</span>
+│
+├── <span class="c-dir">📁 00_MASTER_REFERENCE/</span>                    <span class="c-note">← Proteksi ketat: hanya Manager Mutu &amp; Service Account</span>
+│   ├── <span class="c-file">📊 Master_Reference_Kalibrasi</span>          <span class="c-note">← Standar Massa, Titik, MPE, Alat Lingkungan (Live)</span>
+│   └── <span class="c-dir">📁 Sertifikat_Standar_Acuan_PDF/</span>       <span class="c-note">← Scan PDF sertifikat anak timbang dari SNSU/KAN</span>
+│       ├── <span class="c-dir">📁 2025/</span>
+│       └── <span class="c-dir">📁 2026/</span>
+│
+├── <span class="c-dir">📁 01_TEMPLATES_IK/</span>                        <span class="c-note">← Read-Only bagi teknisi; sumber copy otomatis n8n</span>
+│   ├── <span class="c-file">📊 IK_DAS_MS01_Timbangan_10-100g</span>
+│   ├── <span class="c-file">📊 IK_DAS_MS02_Timbangan_500g</span>
+│   └── <span class="c-file">📊 IK_DAS_SH01_Termometer_Digital</span>
+│
+├── <span class="c-dir">📁 02_PO_DAN_PENERIMAAN/</span>                   <span class="c-note">← Bukti Hulu (CP1 &amp; CP2) per Tahun / Order</span>
+│   └── <span class="c-dir">📁 2026/</span>
+│       └── <span class="c-dir">📁 ORD-2026-0142_PT-Farma-Medika/</span>
+│           ├── <span class="c-file">📄 PO_FM-2026-088.pdf</span>
+│           ├── <span class="c-file">📷 Terima_ORD-2026-0142-01_SN9042.jpg</span>
+│           └── <span class="c-file">📄 Tanda_Terima_Alat_ORD-2026-0142.pdf</span>
+│
+├── <span class="c-dir">📁 03_WORKSHEET_KALIBRASI/</span>                 <span class="c-note">← Area kerja aktif teknisi (partisi Tahun / Bulan)</span>
+│   └── <span class="c-dir">📁 2026/</span>
+│       └── <span class="c-dir">📁 03_Maret/</span>
+│           ├── <span class="c-file">📊 ORD-2026-0142-01_SERT-2026-0142-01_Sartorius_SN9042</span>
+│           └── <span class="c-file">📊 ORD-2026-0142-02_SERT-2026-0142-02_Mettler_SN881</span>
+│
+├── <span class="c-dir">📁 04_SERTIFIKAT_FINAL_PDF/</span>                <span class="c-note">← Auto-export n8n saat Approve + Hash SHA-256</span>
+│   └── <span class="c-dir">📁 2026/</span>
+│       └── <span class="c-dir">📁 03_Maret/</span>
+│           ├── <span class="c-file">📄 SERT-2026-0142-01_PT-Farma-Medika_VERIFIED.pdf</span>
+│           └── <span class="c-file">📄 SERT-2026-0142-02_PT-Farma-Medika_VERIFIED.pdf</span>
+│
+└── <span class="c-dir">📁 05_SHIPPING_DAN_FINANCE/</span>                <span class="c-note">← Bukti Hilir (BAST, Resi, Invoice, Rekap Buku)</span>
+    └── <span class="c-dir">📁 2026/</span>
+        └── <span class="c-dir">📁 ORD-2026-0142_PT-Farma-Medika/</span>
+            ├── <span class="c-file">📄 BAST_Resi_ORD-2026-0142.pdf</span>
+            └── <span class="c-file">📄 INV-2026-0142_PT-Farma-Medika.pdf</span></div>
+
+          <div class="callout callout-ok">
+            <strong>Aturan Emas Ketertelusuran Drive:</strong> Seluruh <code>drive_file_id</code> &amp; <code>drive_folder_id</code> dicatat di PostgreSQL
+            (<code>item_evidences</code>). Walaupun manusia suatu saat mengganti nama atau memindahkan file ke sub-folder arsip, tautan audit di Dashboard <strong>tidak pernah putus</strong>.
+          </div>
+        </section>
+
+        <!-- 05. ARSITEKTUR DATA HYBRID & SKEMA DB -->
+        <section id="hybrid-architecture" class="card" tabindex="-1">
+          <div class="card-head">
+            <h2>5. Arsitektur Data Hybrid &amp; Skema 10 Tabel PostgreSQL</h2>
+            <span class="badge badge-indigo">Separation of Concerns</span>
+          </div>
+
+          <h3 id="layer-roles">5.1 Pembagian Tanggung Jawab 5 Lapisan Sistem</h3>
+          <div class="table-wrap" tabindex="0" role="region" aria-labelledby="capLayers">
+            <table>
+              <caption id="capLayers" class="sr-only">Pembagian peran lapisan arsitektur hybrid</caption>
+              <thead>
+                <tr>
+                  <th>Lapisan</th>
+                  <th>Peran Utama</th>
+                  <th>Data / Aktivitas yang Dikelola</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th>Google Sheets</th>
+                  <td><em>Transparent Metrology Workbench</em></td>
+                  <td>Raw data penimbangan (<code>worksheet data</code>), rumus live (<code>ANALISA</code>, <code>cmc</code>, <code>koreksi suhu ruang</code>), layout sertifikat (<code>Hal 1/2</code>), dan <em>Master Reference</em>.</td>
+                </tr>
+                <tr>
+                  <th>PostgreSQL (Supabase / VPS)</th>
+                  <td><em>System of Record, Aggregator &amp; Ledger</em></td>
+                  <td>Master PO, Order, Order Item, Kartu Alat, Penerimaan, Penugasan, SK Teknisi, Ringkasan Hasil Kalibrasi, Shipping, Invoice Finance, dan <em>Append-Only Audit Ledger</em>.</td>
+                </tr>
+                <tr>
+                  <th>n8n</th>
+                  <td><em>Automation &amp; Integration Orchestrator</em></td>
+                  <td>Provisioning folder/sheet Drive, Email Tiket Kerja, Pre-Audit Engine, Generate 8 Tab, Lock Sheet + PDF Export + SHA-256, dan notifikasi paralel QA/Shipping/Finance.</td>
+                </tr>
+                <tr>
+                  <th>Chrome Extension</th>
+                  <td><em>In-Sheet Operator &amp; QA Tool</em></td>
+                  <td>Digunakan <strong>Teknisi</strong> (Step 1&ndash;3, Pre-Audit, Submit) dan <strong>Manager Mutu</strong> (Review cepat &amp; Verify/Approve langsung di samping Google Sheet).</td>
+                </tr>
+                <tr>
+                  <th>Web Dashboard (Next.js)</th>
+                  <td><em>Operational &amp; Management Portal</em></td>
+                  <td>Digunakan <strong>Admin CS</strong> (PO/Order), <strong>Penerimaan</strong> (Foto + QR), <strong>Penyelia</strong> (Assign IK), <strong>Shipping</strong>, <strong>Finance</strong> (Buku Rekap &amp; Invoice), dan <strong>Asesor KAN</strong>.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 id="postgres-schema">5.2 Skema Database Inti PostgreSQL (10 Tabel)</h3>
+          <div class="schema-grid">
+            <div class="schema-card">
+              <div class="schema-head"><span class="schema-name">1. calibration_orders</span><span class="badge badge-blue">PO &amp; Order</span></div>
+              <div class="schema-cols"><code>id</code>, <code>order_no</code>, <code>po_number</code>, <code>po_date</code>, <code>customer_name</code>, <code>contract_review_ok</code> (&sect;7.1), <code>sla_due_date</code>, <code>po_file_id</code>, <code>total_items</code>, <code>order_status</code></div>
+            </div>
+            <div class="schema-card">
+              <div class="schema-head"><span class="schema-name">2. customer_instruments</span><span class="badge badge-teal">Kartu Alat</span></div>
+              <div class="schema-cols"><code>id</code>, <code>asset_code</code>, <code>customer_name</code>, <code>instrument_name</code>, <code>brand</code>, <code>model_type</code>, <code>serial_number</code> (unique), <code>capacity_range</code>, <code>resolution</code>, <code>default_ik_code</code>, <code>last_calibrated_at</code>, <code>next_due_date</code></div>
+            </div>
+            <div class="schema-card">
+              <div class="schema-head"><span class="schema-name">3. calibration_order_items</span><span class="badge badge-indigo">Unit Job</span></div>
+              <div class="schema-cols"><code>id</code>, <code>order_id</code>, <code>instrument_id</code>, <code>item_code</code>, <code>qr_code</code>, <code>certificate_no</code>, <code>ik_code</code>, <code>assigned_technician_id</code>, <code>spreadsheet_id</code>, <code>final_pdf_file_id</code>, <code>final_pdf_sha256</code>, <code>status</code>, <code>approved_by</code></div>
+            </div>
+            <div class="schema-card">
+              <div class="schema-head"><span class="schema-name">4. receiving_inspections</span><span class="badge badge-blue">&sect;7.4</span></div>
+              <div class="schema-cols"><code>id</code>, <code>order_item_id</code>, <code>received_at</code>, <code>received_by</code>, <code>physical_condition</code>, <code>accessories_list</code>, <code>seal_intact</code>, <code>condition_notes</code>, <code>photo_file_id</code>, <code>photo_sha256</code></div>
+            </div>
+            <div class="schema-card">
+              <div class="schema-head"><span class="schema-name">5. calibration_results_summary</span><span class="badge badge-teal">Aggregator</span></div>
+              <div class="schema-cols"><code>order_item_id</code>, <code>standard_no_inv</code>, <code>suhu_rata2_c</code>, <code>rh_rata2_pct</code>, <code>stdev_max_g</code>, <code>eccentricity_max_diff_g</code>, <code>max_u95_mg</code>, <code>limit_of_performance_g</code>, <code>reading_points_json</code>, <code>synced_at</code></div>
+            </div>
+            <div class="schema-card">
+              <div class="schema-head"><span class="schema-name">6. personnel_authorizations</span><span class="badge badge-indigo">&sect;6.2</span></div>
+              <div class="schema-cols"><code>id</code>, <code>user_id</code>, <code>full_name</code>, <code>email</code>, <code>role</code> (7 role), <code>ik_code</code>, <code>auth_level</code> (<code>AUTHORIZED</code>/<code>TRAINEE</code>/<code>APPROVER</code>), <code>valid_until</code>, <code>sk_file_id</code></div>
+            </div>
+            <div class="schema-card">
+              <div class="schema-head"><span class="schema-name">7. item_evidences</span><span class="badge badge-ok">SHA-256</span></div>
+              <div class="schema-cols"><code>id</code>, <code>order_id</code>, <code>order_item_id</code>, <code>evidence_type</code> (<code>PO_PDF</code>, <code>RECEIVING_PHOTO</code>, <code>WORKSHEET_GSHEET</code>, <code>FINAL_CERT_PDF</code>, <code>SHIPPING_BAST</code>, <code>INVOICE_PDF</code>), <code>drive_file_id</code>, <code>sha256_hash</code></div>
+            </div>
+            <div class="schema-card">
+              <div class="schema-head"><span class="schema-name">8. shipments</span><span class="badge badge-blue">Shipping</span></div>
+              <div class="schema-cols"><code>id</code>, <code>order_id</code>, <code>order_item_id</code>, <code>delivery_method</code>, <code>tracking_no</code>, <code>recipient_name</code>, <code>shipped_at</code>, <code>delivered_at</code>, <code>bast_file_id</code>, <code>handled_by</code></div>
+            </div>
+            <div class="schema-card">
+              <div class="schema-head"><span class="schema-name">9. finance_invoices</span><span class="badge badge-ok">Finance</span></div>
+              <div class="schema-cols"><code>id</code>, <code>order_id</code>, <code>invoice_no</code>, <code>po_number</code>, <code>subtotal</code>, <code>tax_ppn</code>, <code>total_amount</code>, <code>billing_status</code> (<code>READY_TO_BILL</code>/<code>INVOICED</code>/<code>PAID</code>), <code>bookkeeping_ref</code>, <code>invoice_file_id</code></div>
+            </div>
+            <div class="schema-card">
+              <div class="schema-head"><span class="schema-name">10. audit_ledger_events</span><span class="badge badge-err">IMMUTABLE</span></div>
+              <div class="schema-cols"><code>id</code>, <code>event_time</code>, <code>order_id</code>, <code>order_item_id</code>, <code>instrument_id</code>, <code>event_type</code>, <code>actor_id</code>, <code>actor_role</code>, <code>payload_json</code>, <code>prev_hash</code>, <code>event_hash</code> (trigger <code>BEFORE UPDATE OR DELETE &rarr; RAISE EXCEPTION</code>)</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 06. CHECKLIST GO-LIVE PRODUKSI -->
+        <section id="golive-checklist" class="card" tabindex="-1">
+          <div class="card-head">
+            <h2>6. Checklist Pengamanan Produksi &amp; Handover Go-Live</h2>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span id="chkBadge" class="badge badge-blue">0 / 6 Selesai</span>
+              <button id="btnResetChk" class="btn btn-soft no-print" type="button">Reset</button>
+            </div>
+          </div>
+          <p style="margin-top:0;font-size:13.5px;color:var(--muted);">
+            Tandai item yang sudah rampung selama proses implementasi atau serah terima ke tim engineering (status tersimpan lokal di browser).
+          </p>
+          <ul id="handoverChecklist" class="checklist">
+            <li data-key="gl1">
+              <label><input type="checkbox" /> <span><strong>Autentikasi Extension (<code>X-Lab-API-Key</code>):</strong> Pasang validasi header API Key + identitas user (Teknisi vs Manager Mutu) di seluruh webhook n8n.</span></label>
+            </li>
+            <li data-key="gl2">
+              <label><input type="checkbox" /> <span><strong>Google Drive Parent-Folder Guard:</strong> Pastikan n8n memverifikasi bahwa <code>spreadsheetId</code> berada di dalam folder root <code>KALIBRASI_&lt;NAMA_LAB&gt;</code> sebelum memproses.</span></label>
+            </li>
+            <li data-key="gl3">
+              <label><input type="checkbox" /> <span><strong>Provisioning 10 Tabel PostgreSQL + Immutable Trigger:</strong> Deploy skema di Supabase/PostgreSQL beserta trigger <code>BEFORE UPDATE OR DELETE</code> pada <code>audit_ledger_events</code> &amp; backup harian.</span></label>
+            </li>
+            <li data-key="gl4">
+              <label><input type="checkbox" /> <span><strong>Endpoint Approval &amp; Auto-Lock PDF:</strong> Aktifkan <code>POST /kalibrasi/audit/approve</code> (cek <code>approver &ne; teknisi</code>, kunci tab Sheet Read-Only, export PDF + SHA-256, trigger Shipping &amp; Finance).</span></label>
+            </li>
+            <li data-key="gl5">
+              <label><input type="checkbox" /> <span><strong>Distribusi Chrome Extension (Unlisted):</strong> Publish paket <code>extension/</code> ke Chrome Web Store mode <em>Unlisted</em> agar klien tinggal 1-klik install &amp; auto-update.</span></label>
+            </li>
+            <li data-key="gl6">
+              <label><input type="checkbox" /> <span><strong>Paket Dokumen ISO 17025:</strong> Siapkan template NDA/DPA (&sect;4.2) dan Berita Acara Validasi Software UAT 3 sertifikat (&sect;7.11) untuk tanda tangan Manager Mutu saat go-live.</span></label>
+            </li>
+          </ul>
+        </section>
+
+        <div class="footer-note">
+          Handover Document &middot; <code>docs/shipping-and-e2e-traceability-strategy.html</code> &middot; Source Markdown: <code>docs/SHIPPING_AND_E2E_TRACEABILITY_STRATEGY.md</code> &middot; Project <code>n8n-kalibrasi</code>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    // 1. Clone sidebar TOC into mobile <dialog> drawer so links stay 100% synced
+    const desktopToc = document.getElementById('desktopTocNav');
+    const mobileSlot = document.getElementById('mobileTocSlot');
+    const mobileDrawer = document.getElementById('mobileDrawer');
+    const btnOpenDrawer = document.getElementById('btnOpenDrawer');
+    const btnCloseDrawer = document.getElementById('btnCloseDrawer');
+
+    if (desktopToc && mobileSlot) {
+      const clonedNav = desktopToc.cloneNode(true);
+      clonedNav.id = 'mobileTocNav';
+      mobileSlot.appendChild(clonedNav);
+    }
+
+    function openMobileDrawer() {
+      mobileDrawer.showModal();
+      btnOpenDrawer.setAttribute('aria-expanded', 'true');
+    }
+    function closeMobileDrawer() {
+      if (mobileDrawer.open) mobileDrawer.close();
+      btnOpenDrawer.setAttribute('aria-expanded', 'false');
+    }
+
+    btnOpenDrawer.addEventListener('click', openMobileDrawer);
+    btnCloseDrawer.addEventListener('click', closeMobileDrawer);
+    mobileDrawer.addEventListener('click', (e) => {
+      if (e.target === mobileDrawer) closeMobileDrawer();
+      if (e.target.closest('a[href^="#"]')) closeMobileDrawer();
+    });
+    mobileDrawer.addEventListener('close', () => {
+      btnOpenDrawer.setAttribute('aria-expanded', 'false');
+    });
+
+    // 2. Scrollspy: native CSS `scroll-target-group` with aria-current sync + IntersectionObserver fallback
+    const allTocLinks = [...document.querySelectorAll('.toc-nav a[href^="#"]')];
+    const targetIds = [...new Set(allTocLinks.map((a) => a.getAttribute('href').slice(1)))];
+    const targetEls = targetIds.map((id) => document.getElementById(id)).filter(Boolean);
+
+    const supportsScrollTargetGroup = CSS.supports('scroll-target-group: auto');
+
+    if (supportsScrollTargetGroup) {
+      const syncAriaCurrent = () => {
+        const currentDesktop = desktopToc.querySelector('a:target-current');
+        const activeHref = currentDesktop ? currentDesktop.getAttribute('href') : null;
+        allTocLinks.forEach((link) => {
+          const isCurrent = activeHref && link.getAttribute('href') === activeHref;
+          link.setAttribute('aria-current', isCurrent ? 'true' : 'false');
+        });
+      };
+      syncAriaCurrent();
+      document.addEventListener('scrollend', syncAriaCurrent);
+      window.addEventListener('hashchange', syncAriaCurrent);
+    } else {
+      const setActiveId = (id) => {
+        allTocLinks.forEach((link) => {
+          const isActive = link.getAttribute('href') === `#${id}`;
+          link.classList.toggle('target-current', isActive);
+          link.setAttribute('aria-current', isActive ? 'true' : 'false');
+        });
+      };
+      const observer = new IntersectionObserver(
+        (entries) => {
+          const visible = entries.filter((e) => e.isIntersecting);
+          if (visible.length > 0) {
+            setActiveId(visible[0].target.id);
+          }
+        },
+        { rootMargin: '-20% 0px -65% 0px', threshold: 0 }
+      );
+      targetEls.forEach((el) => observer.observe(el));
+      if (targetEls[0]) setActiveId(targetEls[0].id);
+    }
+
+    // 3. Persistent Handover Checklist (localStorage)
+    const CHK_KEY = 'kalibrasi_handover_golive_v1';
+    const chkSaved = JSON.parse(localStorage.getItem(CHK_KEY) || '{}');
+    const chkItems = [...document.querySelectorAll('#handoverChecklist li')];
+    const chkBadge = document.getElementById('chkBadge');
+
+    function updateChkProgress() {
+      const done = chkItems.filter((li) => li.querySelector('input').checked).length;
+      chkBadge.textContent = `${done} / ${chkItems.length} Selesai`;
+      chkBadge.className = done === chkItems.length ? 'badge badge-ok' : 'badge badge-blue';
+    }
+
+    chkItems.forEach((li) => {
+      const key = li.dataset.key;
+      const cb = li.querySelector('input');
+      if (chkSaved[key]) {
+        cb.checked = true;
+        li.classList.add('done');
+      }
+      cb.addEventListener('change', () => {
+        chkSaved[key] = cb.checked;
+        li.classList.toggle('done', cb.checked);
+        localStorage.setItem(CHK_KEY, JSON.stringify(chkSaved));
+        updateChkProgress();
+      });
+    });
+    updateChkProgress();
+
+    document.getElementById('btnResetChk').addEventListener('click', () => {
+      localStorage.removeItem(CHK_KEY);
+      chkItems.forEach((li) => {
+        li.querySelector('input').checked = false;
+        li.classList.remove('done');
+      });
+      updateChkProgress();
+    });
+  </script>
+</body>
+</html>

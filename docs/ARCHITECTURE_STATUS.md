@@ -118,7 +118,7 @@ flowchart LR
 
 ## 4. Indeks Dokumen Proyek (`docs/`)
 
-- `docs/SHIPPING_AND_E2E_TRACEABILITY_STRATEGY.md` — Strategi shipping multi-lab (Managed Single-Tenant, 1 Service Account per lab, Chrome Web Store Unlisted, ISO 17025 §4.2 & §7.11), validasi global workflow PO → Kartu Alat → Shipping/Finance, anjuran struktur folder Google Drive, dan skema 10 tabel PostgreSQL hybrid.
+- `docs/shipping-and-e2e-traceability-strategy.html` & `docs/SHIPPING_AND_E2E_TRACEABILITY_STRATEGY.md` — Dokumen handover interaktif (dengan sidebar kiri *jump-to-context* + scrollspy, drawer mobile, diagram 4 fase, & checklist Go-Live) untuk strategi shipping multi-lab, kepatuhan ISO 17025 (§4.2 & §7.11), validasi global workflow PO → Kartu Alat → Shipping/Finance, struktur folder Google Drive, dan skema 10 tabel PostgreSQL hybrid.
 - `docs/gsheet-usage-bandwidth.html` — Laporan visual & kalkulator interaktif **Gsheet Usage Bandwidth** (rincian pemakaian Read/Write Google Sheets API per 1 IK kalibrasi, perbandingan 8 limit resmi Google, kapasitas SLA klien, dan strategi scale-up 5×–10×).
 - `docs/how-to-run-local.md` — Runbook harian cara menjalankan n8n lokal (macOS native tanpa Docker via Node 24 di `~/.local/node24` & `~/.local/n8n`), folder kerja VS Code/`agy`, koneksi Chrome Extension, dan smoke test.
 - `docs/LOCAL_N8N_MAC_SETUP.md` — Panduan failover instalasi & import n8n lokal di macOS (Docker / `npx`, skema 4 Data Tables, Cloudflare Tunnel, & switch Chrome Extension) saat server Biznet down.
@@ -134,6 +134,7 @@ flowchart LR
 
 | Tanggal | Ringkasan Perubahan |
 |---|---|
+| 2026-12-15 | Membangun versi HTML handover interaktif `docs/shipping-and-e2e-traceability-strategy.html` lengkap dengan menu sidebar kiri (*jump-to-context* + native scrollspy/fallback), drawer mobile, visual diagram alur 4 fase, pohon folder Google Drive, 10 kartu skema PostgreSQL, checklist Go-Live persisten, dan mode cetak PDF. |
 | 2026-12-15 | Merancang & menyimpan `docs/SHIPPING_AND_E2E_TRACEABILITY_STRATEGY.md` (strategi shipping multi-lab Managed Single-Tenant + isolasi ISO 17025 §4.2/§7.11, validasi global workflow PO → Order → Kartu Alat → Penerimaan → Email Tiket → Verifikasi Mutu → Shipping & Finance, struktur folder Google Drive 6-tier, dan perluasan skema hybrid menjadi 10 tabel PostgreSQL) serta memperbarui `docs/ARCHITECTURE_STATUS.md`. |
 | 2026-12-14 | Menambahkan laporan HTML interaktif `docs/gsheet-usage-bandwidth.html` (*Gsheet Usage Bandwidth*) berisi rincian aktual Read/Write Google Sheets API per 1 IK (26–30 Read, 18 Write, 0 Apps Script), kalkulator simulasi kapasitas teknisi & volume harian, matriks komitmen SLA klien, dan opsi optimasi 5×–10×. |
 | 2026-12-14 | Menambahkan tombol dummy demo `Kirim Sertifikat as PDF ke Manager` (`href="#"`) pada Step 3 Side Panel Chrome Extension (`extension/src/sidepanel.html`). |
