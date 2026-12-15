@@ -1,6 +1,6 @@
 # Architecture Status & Living Project Dossier — `n8n-kalibrasi`
 
-> **Terakhir Diperbarui:** 2026-12-14  
+> **Terakhir Diperbarui:** 2026-12-15  
 > **Repositori:** `https://github.com/bbyhartanto/kalibrasi`  
 > **Status Umum:** Prototype v0.3.0 **Live & Siap Demo** (Builder API + KAN Pre-Audit + KAN Audit Register) | Checkpoint 1–3 & PostgreSQL Audit Ledger **Dalam Tahap Architecture Plan**
 
@@ -30,10 +30,11 @@ Membangun **Spreadsheet-Native Calibration Automation & ISO/IEC 17025 (KAN) Audi
 
 ## 3. Target Architecture Plan: Checkpoint 1–3 & Audit Ledger
 
-### 3.1 Koreksi Desain Utama (Hasil Review Blueprint)
-1. **Pisahkan `calibration_orders` vs `calibration_items` (1-to-Many):** 1 Order/PO klien bisa memiliki banyak unit alat (`1 item = 1 QR = 1 Google Sheet = 1 Sertifikat`).
-2. **Evidence Integrity (`SHA-256` + Private Storage):** Foto penerimaan alat (CP2), PO PDF (CP1), dan PDF sertifikat final (CP6) disimpan di object storage terproteksi dengan hash `SHA-256` tercatat di ledger.
-3. **Reuse Prototype n8n Existing:** Tambah 1 endpoint `POST /kalibrasi/builder/provision` untuk auto-create Google Sheet di folder `KALIBRASI` + jalankan Step 1 & 2 + **auto-prefill header `worksheet data` (`AE3`, `AE4`, `I7:I16`, `AC13`)** saat Penyelia klik **Assign** di CP3 (*zero double-entry*).
+### 3.1 Koreksi Desain Utama & Validasi Global Workflow (PO → Finance)
+1. **Hierarki 3-Level (`PO/Order` → `Order Item` → `Kartu Alat`):** 1 PO klien mendapatkan 1 Nomor Order (`ORD-2026-xxxx`, memudahkan 1 Invoice Finance & 1 Kaji Ulang §7.1), lalu dipecah menjadi N `calibration_order_items` (`1 Item = 1 QR = 1 Tiket Kerja = 1 Google Sheet = 1 Sertifikat`) yang terhubung ke **`customer_instruments` (Kartu Alat permanen)** agar histori & drift alat pelanggan terlacak lintas-tahun.
+2. **Hapus Double-Entry Google Form di Teknisi:** Saat Penyelia menugaskan IK & Teknisi (§6.2), n8n auto-create Google Sheet + pre-fill header lalu kirim **Email Tiket Kerja** berisi link Sheet. Teknisi langsung mengisi `worksheet data`, menjalankan Pre-Audit + Generate, lalu klik **Submit ke Manager Mutu** langsung dari Extension.
+3. **Verifikasi Manager Mutu → Trigger Paralel Shipping & Finance:** Saat Manager Mutu klik Approve di Extension/Dashboard (`approver_id ≠ technician_id`), n8n mengunci Sheet (*Read-Only*), mengekspor PDF final (`SHA-256`) ke `04_SERTIFIKAT_FINAL_PDF/`, lalu otomatis memicu notifikasi **Shipping** (cetak/kirim + BAST/resi) dan **Finance** (buku laporan + penerbitan invoice).
+4. **Strategi Shipping Multi-Lab & Isolasi ISO 17025 (§4.2 & §7.11):** Untuk 1–10 lab pertama memakai **Managed Single-Tenant** (1 kontainer Docker n8n + 1 DB + **1 Google Service Account terpisah per lab** + 1 folder root `KALIBRASI_<LAB>` di Drive klien sendiri) dan distribusi Extension via **Chrome Web Store Unlisted** + `X-Lab-API-Key` (tanpa Google OAuth di browser teknisi). Detail lengkap lihat `docs/SHIPPING_AND_E2E_TRACEABILITY_STRATEGY.md`.
 
 ### 3.2 Suggested Tech Stack (Opsi 2 — Sweet Spot Produksi)
 - **Thin Web App (4 Halaman, Desktop + Mobile Camera/QR):** Next.js (App Router) + TypeScript + Tailwind CSS + shadcn/ui (deploy di Vercel / Docker VPS).
@@ -45,14 +46,17 @@ Membangun **Spreadsheet-Native Calibration Automation & ISO/IEC 17025 (KAN) Audi
 - **Orkestrator:** **n8n (`n8n.tempa.dev`)** — tetap menjadi jembatan Google Drive/Sheets API, PDF export, Lock Sheet, notifikasi WA/Email, & cron reminder *expiry*.
 - **Workbench Teknisi (CP4–5):** **Google Sheets + Chrome Side Panel Extension** (`v0.3.0` → `v0.4.0` dengan badge status Ledger & tombol *Submit for Approval*).
 
-### 3.3 Skema Database Inti (7 Tabel PostgreSQL)
-1. `calibration_orders` — Header order klien, PO, hasil kaji ulang §7.1, SLA target.
-2. `calibration_items` — 1 baris = 1 unit alat, QR ID, `spreadsheet_id`, `no_sertifikat`, state machine: `ORDER_REVIEWED → RECEIVED → ASSIGNED → IN_PROGRESS → PRE_AUDIT_PASSED → PENDING_APPROVAL → ISSUED → AMENDED`.
-3. `item_evidences` — Metadata lampiran (PO, foto alat datang, tanda terima, PDF final) + `storage_path` + `sha256_hash`.
-4. `personnel_authorizations` — Matriks kompetensi teknisi & penyelia (§6.2: `ik_code`, `level`, `valid_until`, `sk_file_url`).
-5. `reference_standards_registry` — Mirror *Master Reference* + snapshot sertifikat standar per item (aman dari mutasi historis).
-6. `audit_ledger_events` *(APPEND-ONLY / IMMUTABLE)* — Dilindungi trigger PostgreSQL `BEFORE UPDATE OR DELETE → RAISE EXCEPTION`.
-7. `audit_rules_config` — Parameter 8 guardrail ISO 17025 yang dapat dikonfigurasi Manager Mutu tanpa ubah kode JS n8n.
+### 3.3 Skema Database Inti (10 Tabel PostgreSQL — Hulu ke Hilir)
+1. `calibration_orders` — Header PO & Nomor Order klien, hasil kaji ulang §7.1, SLA target, total item.
+2. `customer_instruments` — **Kartu Alat permanen** (`Pemilik + Merk + Tipe + Serial Number`) untuk histori & tren kalibrasi lintas-tahun.
+3. `calibration_order_items` — 1 baris = 1 unit alat, QR ID, `spreadsheet_id`, `no_sertifikat`, `ik_code`, state machine 10 status: `ORDER_CREATED → RECEIVED → ASSIGNED → IN_PROGRESS → PRE_AUDIT_PASSED → SUBMITTED_FOR_QA → CERT_APPROVED → SHIPPED → DELIVERED` (+ `REVISION_REQUIRED`).
+4. `receiving_inspections` — Log kondisi penerimaan fisik, aksesori, segel, & foto bukti penerimaan (§7.4).
+5. `calibration_results_summary` — Copy data terstruktur hasil kalibrasi (standar, suhu/RH, 10 titik reading error + U95%, repeatability, eccentricity, LoP) untuk aggregator & KAN Register.
+6. `personnel_authorizations` — Matriks kompetensi teknisi, penyelia, Manager Mutu, shipping & finance (§6.2: `ik_code`, `auth_level`, `valid_until`, `sk_file_id`).
+7. `item_evidences` — Indeks lampiran Google Drive (PO, foto terima, GSheet, PDF final, BAST, Invoice) + `drive_file_id` + `sha256_hash`.
+8. `shipments` — Pencatatan cetak/pengiriman sertifikat & alat, kurir/ekspedisi, nomor resi, dan BAST serah terima.
+9. `finance_invoices` — Rekap buku laporan & status penagihan (`READY_TO_BILL → INVOICED → PAID`) berbasis PO/Order.
+10. `audit_ledger_events` *(APPEND-ONLY / IMMUTABLE)* — Dilindungi trigger PostgreSQL `BEFORE UPDATE OR DELETE → RAISE EXCEPTION` (ALCOA+).
 
 ### 3.4 Rencana Eksekusi Bertahap
 - **Fase 0 (1–2 hari):** Observasi lapangan memakai 5 pertanyaan discovery di `docs/blueprint-checkpoint-1-3-audit-ledger.html`.
@@ -114,6 +118,7 @@ flowchart LR
 
 ## 4. Indeks Dokumen Proyek (`docs/`)
 
+- `docs/SHIPPING_AND_E2E_TRACEABILITY_STRATEGY.md` — Strategi shipping multi-lab (Managed Single-Tenant, 1 Service Account per lab, Chrome Web Store Unlisted, ISO 17025 §4.2 & §7.11), validasi global workflow PO → Kartu Alat → Shipping/Finance, anjuran struktur folder Google Drive, dan skema 10 tabel PostgreSQL hybrid.
 - `docs/gsheet-usage-bandwidth.html` — Laporan visual & kalkulator interaktif **Gsheet Usage Bandwidth** (rincian pemakaian Read/Write Google Sheets API per 1 IK kalibrasi, perbandingan 8 limit resmi Google, kapasitas SLA klien, dan strategi scale-up 5×–10×).
 - `docs/how-to-run-local.md` — Runbook harian cara menjalankan n8n lokal (macOS native tanpa Docker via Node 24 di `~/.local/node24` & `~/.local/n8n`), folder kerja VS Code/`agy`, koneksi Chrome Extension, dan smoke test.
 - `docs/LOCAL_N8N_MAC_SETUP.md` — Panduan failover instalasi & import n8n lokal di macOS (Docker / `npx`, skema 4 Data Tables, Cloudflare Tunnel, & switch Chrome Extension) saat server Biznet down.
@@ -129,6 +134,7 @@ flowchart LR
 
 | Tanggal | Ringkasan Perubahan |
 |---|---|
+| 2026-12-15 | Merancang & menyimpan `docs/SHIPPING_AND_E2E_TRACEABILITY_STRATEGY.md` (strategi shipping multi-lab Managed Single-Tenant + isolasi ISO 17025 §4.2/§7.11, validasi global workflow PO → Order → Kartu Alat → Penerimaan → Email Tiket → Verifikasi Mutu → Shipping & Finance, struktur folder Google Drive 6-tier, dan perluasan skema hybrid menjadi 10 tabel PostgreSQL) serta memperbarui `docs/ARCHITECTURE_STATUS.md`. |
 | 2026-12-14 | Menambahkan laporan HTML interaktif `docs/gsheet-usage-bandwidth.html` (*Gsheet Usage Bandwidth*) berisi rincian aktual Read/Write Google Sheets API per 1 IK (26–30 Read, 18 Write, 0 Apps Script), kalkulator simulasi kapasitas teknisi & volume harian, matriks komitmen SLA klien, dan opsi optimasi 5×–10×. |
 | 2026-12-14 | Menambahkan tombol dummy demo `Kirim Sertifikat as PDF ke Manager` (`href="#"`) pada Step 3 Side Panel Chrome Extension (`extension/src/sidepanel.html`). |
 | 2026-12-14 | Menyederhanakan tampilan hasil Pre-Audit KAN di Chrome Extension (`extension/src/sidepanel.js`) dan workflow Audit Pack (`workflows/kalibrasi-audit-pack.ts` + `workflows/json/kalibrasi-audit-pack.json`): mengganti format persentase `Skor X% (✓/!/✕)` & pembedaan WARN/FAIL menjadi bahasa yang mudah dipahami (`X sesuai · Y perlu koreksi`, badge `SESUAI` vs `PERLU KOREKSI`, dan narasi `Terdapat Y temuan yang perlu dikoreksi`). |
