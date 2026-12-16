@@ -1,6 +1,6 @@
 # Architecture Status & Living Project Dossier — `n8n-kalibrasi`
 
-> **Terakhir Diperbarui:** 2026-12-16  
+> **Terakhir Diperbarui:** 2026-12-17  
 > **Repositori:** `https://github.com/bbyhartanto/kalibrasi`  
 > **Status Umum:** Prototype v0.3.1 **Live & Siap Demo** (Builder API + KAN Pre-Audit + KAN Audit Register + **Monitoring Order per PO**) | Checkpoint 1–3 & PostgreSQL Audit Ledger **Dalam Tahap Architecture Plan**
 
@@ -121,6 +121,7 @@ flowchart LR
 ## 4. Indeks Dokumen Proyek (`docs/`)
 
 - `docs/shipping-and-e2e-traceability-strategy.html` & `docs/SHIPPING_AND_E2E_TRACEABILITY_STRATEGY.md` — Dokumen handover interaktif (dengan sidebar kiri *jump-to-context* + scrollspy, drawer mobile, diagram 4 fase, & checklist Go-Live) untuk strategi shipping multi-lab, kepatuhan ISO 17025 (§4.2 & §7.11), validasi global workflow PO → Kartu Alat → Shipping/Finance, struktur folder Google Drive, dan skema 10 tabel PostgreSQL hybrid.
+- `docs/gas-realtime-update-cost-simulation.html` — Simulasi & analisis biaya interaktif **Google Apps Script Real-Time Update** (`UrlFetch`, runtime trigger, concurrent limits, & maintenance multi-file) dibandingkan dengan `Drive modifiedTime` Auto-Sync, `Drive files.watch` + Supabase Realtime, dan Web UI First, lengkap dengan kalkulator slider & snippet `Code.gs` siap pakai.
 - `docs/gsheet-usage-bandwidth.html` — Laporan visual & kalkulator interaktif **Gsheet Usage Bandwidth** (rincian pemakaian Read/Write Google Sheets API per 1 IK kalibrasi, perbandingan 8 limit resmi Google, kapasitas SLA klien, dan strategi scale-up 5×–10×).
 - `docs/how-to-run-local.md` — Runbook harian cara menjalankan n8n lokal (macOS native tanpa Docker via Node 24 di `~/.local/node24` & `~/.local/n8n`), folder kerja VS Code/`agy`, koneksi Chrome Extension, dan smoke test.
 - `docs/LOCAL_N8N_MAC_SETUP.md` — Panduan failover instalasi & import n8n lokal di macOS (Docker / `npx`, skema 4 Data Tables, Cloudflare Tunnel, & switch Chrome Extension) saat server Biznet down.
@@ -136,6 +137,7 @@ flowchart LR
 
 | Tanggal | Ringkasan Perubahan |
 |---|---|
+| 2026-12-17 | Menambahkan simulator & analisis biaya interaktif **`docs/gas-realtime-update-cost-simulation.html`** (*Google Apps Script Real-Time Update Simulation & Cost*): kalkulator kuota `UrlFetch`/runtime/concurrency GAS, perbandingan biaya bulanan 4 arsitektur real-time (GAS `onEdit`, `Drive modifiedTime` Auto-Sync, `Drive files.watch` + Supabase Realtime, dan Web UI First), analisis risiko operasional & ISO 17025, serta snippet `Code.gs` ber-debounce siap salin. |
 | 2026-12-16 | Membangun workflow n8n **`Kalibrasi Monitoring PO Orders API`** (`workflows/kalibrasi-monitoring-po-api.ts` + `workflows/json/kalibrasi-monitoring-po-api.json`, published live di n8n lokal `LM7TqApUli29OnVC` pada `GET /webhook/kalibrasi/monitoring/po-orders`) yang membaca tab `DATA ORDER` dari Google Sheet native **`Monitoring Order`** (`15wttY0-IM3178qF9pq8UNIv3orrK40Mw2wa6dO0z5wA`) dan mengelompokkan seluruh baris Order ID di bawah Master Nomor PO, plus halaman standalone **`monitoring-po-orders.html`** (zero-build HTML/CSS/JS) dengan KPI ringkasan, pencarian/filter, accordion Master PO expandable dengan seluruh informasi Order & baris item, Export CSV, dan modal pengaturan sumber Sheet. |
 | 2026-12-15 | Membangun versi HTML handover interaktif `docs/shipping-and-e2e-traceability-strategy.html` lengkap dengan menu sidebar kiri (*jump-to-context* + native scrollspy/fallback), drawer mobile, visual diagram alur 4 fase, pohon folder Google Drive, 10 kartu skema PostgreSQL, checklist Go-Live persisten, dan mode cetak PDF. |
 | 2026-12-15 | Merancang & menyimpan `docs/SHIPPING_AND_E2E_TRACEABILITY_STRATEGY.md` (strategi shipping multi-lab Managed Single-Tenant + isolasi ISO 17025 §4.2/§7.11, validasi global workflow PO → Order → Kartu Alat → Penerimaan → Email Tiket → Verifikasi Mutu → Shipping & Finance, struktur folder Google Drive 6-tier, dan perluasan skema hybrid menjadi 10 tabel PostgreSQL) serta memperbarui `docs/ARCHITECTURE_STATUS.md`. |

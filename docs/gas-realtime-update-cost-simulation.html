@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Google Apps Script Real-Time Update — Simulation &amp; Cost Analysis</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-subtle: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-secondary: #334155;
+      --muted: #64748b;
+      --navy: #0f294a;
+      --blue: #1d4ed8;
+      --blue-soft: #eff6ff;
+      --teal: #0f766e;
+      --indigo: #4338ca;
+      --ok-bg: #f0fdf4;
+      --ok-border: #bbf7d0;
+      --ok-text: #166534;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+      --warn-text: #92400e;
+      --err-bg: #fef2f2;
+      --err-border: #fecaca;
+      --err-text: #991b1b;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    header {
+      background: linear-gradient(135deg, #0f294a 0%, #0f4c64 56%, #1e3a8a 100%);
+      color: #ffffff;
+      padding: 28px 24px;
+      box-shadow: 0 3px 14px rgba(15, 23, 42, 0.2);
+    }
+
+    .header-inner {
+      max-width: 1120px;
+      margin-inline: auto;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 26px;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      margin: 8px 0 0;
+      color: #dbeafe;
+      max-width: 840px;
+      font-size: 14px;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: 8px;
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    pre:focus-visible,
+    .table-wrapper:focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: 2px;
+    }
+
+    .btn-glass {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    .btn-glass:hover {
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    .btn-light {
+      background: #ffffff;
+      color: var(--navy);
+    }
+
+    .btn-light:hover {
+      background: #f1f5f9;
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    .btn-secondary:hover {
+      background: var(--surface-subtle);
+    }
+
+    main {
+      max-width: 1120px;
+      margin: 22px auto 60px;
+      padding-inline: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 22px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+    }
+
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-head h2 {
+      margin: 0;
+      font-size: 17px;
+      color: var(--navy);
+      letter-spacing: -0.01em;
+    }
+
+    .card-head .tag {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--blue-soft);
+      color: var(--blue);
+    }
+
+    /* Executive KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+
+    .kpi-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 15px 16px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+
+    .kpi-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+
+    .kpi-val {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--navy);
+      margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    /* Simulator Layout */
+    .sim-layout {
+      display: grid;
+      grid-template-columns: minmax(290px, 1fr) minmax(320px, 1.35fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 860px) {
+      .sim-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .controls-panel {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .preset-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .pill-btn {
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .pill-btn:hover {
+      border-color: var(--blue);
+      color: var(--blue);
+      background: var(--blue-soft);
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .control-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .control-top label {
+      font-size: 12.5px;
+      font-weight: 650;
+      color: var(--text-secondary);
+    }
+
+    .control-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--blue);
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--blue);
+      cursor: pointer;
+    }
+
+    select.select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+    }
+
+    .control-hint {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    /* Simulation Output */
+    .results-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .meter-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+    }
+
+    .meter-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      background: var(--surface);
+    }
+
+    .meter-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .meter-num {
+      margin-top: 4px;
+      font-size: 19px;
+      font-weight: 800;
+      color: var(--navy);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .meter-bar-track {
+      margin-top: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
+    }
+
+    .meter-bar-fill {
+      height: 100%;
+      width: var(--pct, 0%);
+      background: var(--bar-color, #16a34a);
+      border-radius: 999px;
+      transition: width 0.2s ease, background-color 0.2s ease;
+    }
+
+    .meter-foot {
+      margin-top: 6px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    /* Verdict Box */
+    .verdict-box {
+      border-radius: 10px;
+      padding: 13px 15px;
+      border: 1px solid var(--ok-border);
+      background: var(--ok-bg);
+      color: var(--ok-text);
+      font-size: 13px;
+    }
+
+    .verdict-box.warn {
+      border-color: var(--warn-border);
+      background: var(--warn-bg);
+      color: var(--warn-text);
+    }
+
+    .verdict-box.err {
+      border-color: var(--err-border);
+      background: var(--err-bg);
+      color: var(--err-text);
+    }
+
+    .verdict-box strong {
+      display: block;
+      margin-bottom: 3px;
+      font-size: 13.5px;
+    }
+
+    /* Comparison Cards */
+    .cost-compare-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 10px;
+    }
+
+    .cost-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 14px;
+      background: var(--surface-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .cost-card.recommended {
+      border-color: #93c5fd;
+      background: #f8fbff;
+      box-shadow: 0 2px 10px rgba(29, 78, 216, 0.08);
+    }
+
+    .cost-card-title {
+      font-size: 12.5px;
+      font-weight: 750;
+      color: var(--navy);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .cost-price {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--navy);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cost-detail {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin: 0;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .badge-ok { background: #dcfce7; color: #166534; }
+    .badge-warn { background: #fef3c7; color: #92400e; }
+    .badge-err { background: #fee2e2; color: #991b1b; }
+    .badge-blue { background: var(--blue-soft); color: var(--blue); }
+    .badge-neutral { background: #e2e8f0; color: #334155; }
+
+    /* Responsive Table */
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 13px;
+    }
+
+    thead th {
+      position: sticky;
+      inset-block-start: 0;
+      background: #f1f5f9;
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 750;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-strong);
+      white-space: nowrap;
+    }
+
+    tbody td, tbody th {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      text-align: left;
+    }
+
+    tbody tr:last-child td,
+    tbody tr:last-child th {
+      border-bottom: none;
+    }
+
+    tbody tr:hover td,
+    tbody tr:hover th {
+      background: #f8fbff;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+    }
+
+    /* Risk / Gotcha Grid */
+    .gotcha-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 12px;
+    }
+
+    .gotcha-item {
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--blue);
+      border-radius: 10px;
+      padding: 12px 14px;
+      background: var(--surface-subtle);
+    }
+
+    .gotcha-item.warn {
+      border-left-color: #d97706;
+    }
+
+    .gotcha-item h3 {
+      margin: 0 0 4px;
+      font-size: 13.5px;
+      color: var(--navy);
+    }
+
+    .gotcha-item p {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    /* Code Block */
+    .code-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #0f172a;
+      color: #cbd5e1;
+      padding: 9px 14px;
+      border-radius: 10px 10px 0 0;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    pre.code-block {
+      margin: 0;
+      padding: 14px 16px;
+      background: #1e293b;
+      color: #e2e8f0;
+      border-radius: 0 0 10px 10px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .roadmap-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+    }
+
+    .phase-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 15px 16px;
+      background: var(--surface);
+    }
+
+    .phase-card h3 {
+      margin: 6px 0 6px;
+      font-size: 14.5px;
+      color: var(--navy);
+    }
+
+    .phase-card ul {
+      margin: 6px 0 0;
+      padding-left: 18px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .phase-card li + li {
+      margin-top: 4px;
+    }
+
+    footer {
+      max-width: 1120px;
+      margin: 0 auto 36px;
+      padding-inline: 20px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    @media print {
+      body { background: #ffffff; }
+      header { box-shadow: none; }
+      .no-print { display: none !important; }
+      .card { break-inside: avoid; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="eyebrow">n8n-kalibrasi &middot; Architecture &amp; Cost Simulation</div>
+      <h1>Google Apps Script Real-Time Update &mdash; Simulation &amp; Cost</h1>
+      <p>
+        Simulasi kuota, latensi, biaya uang langsung, serta <em>hidden maintenance cost</em> untuk menghubungkan edit Google Sheets secara real-time ke UI melalui <strong>Google Apps Script (GAS)</strong> dibandingkan dengan <strong>Drive <code>modifiedTime</code> Auto-Sync</strong>, <strong>Drive Push (<code>files.watch</code>) + Supabase Realtime</strong>, dan <strong>Web UI First</strong>.
+      </p>
+      <div class="header-actions no-print">
+        <a class="btn btn-glass" href="../monitoring-po-orders.html">Buka Monitoring PO</a>
+        <a class="btn btn-glass" href="./gsheet-usage-bandwidth.html">Lihat Gsheet Usage Bandwidth</a>
+        <button id="btnPrint" type="button" class="btn btn-light">Cetak / Simpan PDF</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Executive KPIs -->
+    <section class="kpi-grid" aria-label="Ringkasan Angka Kunci">
+      <div class="kpi-box">
+        <div class="kpi-label">Biaya Uang Langsung GAS</div>
+        <div class="kpi-val">Rp 0 / bln</div>
+        <div class="kpi-sub">Gratis di Gmail biasa &amp; sudah termasuk di Google Workspace</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-label">Kuota UrlFetch GAS / Hari</div>
+        <div class="kpi-val">20rb &ndash; 100rb</div>
+        <div class="kpi-sub">20.000/hari (Gmail) &middot; 100.000/hari (Workspace)</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-label">Total Runtime Trigger / Hari</div>
+        <div class="kpi-val">90 mnt &ndash; 6 jam</div>
+        <div class="kpi-sub">Batas keras: maks 30 eksekusi simultan per akun</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-label">Latency Edit &rarr; Webhook</div>
+        <div class="kpi-val">1 &ndash; 3 detik</div>
+        <div class="kpi-sub">Wajib URL HTTPS publik (tidak bisa <code>localhost</code> langsung)</div>
+      </div>
+    </section>
+
+    <!-- Interactive Simulator -->
+    <section class="card" aria-labelledby="sim-heading">
+      <div class="card-head">
+        <h2 id="sim-heading">1. Kalkulator Simulasi Beban &amp; Biaya Real-Time</h2>
+        <span class="tag">Interaktif</span>
+      </div>
+
+      <div class="sim-layout">
+        <div class="controls-panel">
+          <div>
+            <div class="kpi-label" style="margin-bottom:6px;">Skenario Cepat</div>
+            <div class="preset-pills">
+              <button type="button" class="pill-btn" data-preset="local">Pilot 1 Lab (Lokal)</button>
+              <button type="button" class="pill-btn" data-preset="growing">3 Lab Aktif (DAS)</button>
+              <button type="button" class="pill-btn" data-preset="scale">10 Lab (Multi-Tenant)</button>
+              <button type="button" class="pill-btn" data-preset="heavy">Heavy Bulk Paste</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="control-top">
+              <label for="inpTier">Tipe Akun Google (Pemilik Trigger GAS)</label>
+            </div>
+            <select id="inpTier" class="select">
+              <option value="consumer">Gmail Gratis (@gmail.com) &mdash; 20rb UrlFetch &middot; 90 mnt/hari</option>
+              <option value="workspace">Google Workspace Business &mdash; 100rb UrlFetch &middot; 360 mnt/hari</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <div class="control-top">
+              <label for="inpLabs">Jumlah Lab / File Sheet Dipantau</label>
+              <span id="valLabs" class="control-val">1 lab</span>
+            </div>
+            <input id="inpLabs" type="range" min="1" max="25" step="1" value="1">
+            <span class="control-hint">Setiap file Sheet perlu instalasi &amp; otorisasi GAS terpisah.</span>
+          </div>
+
+          <div class="control-group">
+            <div class="control-top">
+              <label for="inpEditors">Jumlah Editor Aktif per Lab</label>
+              <span id="valEditors" class="control-val">3 orang</span>
+            </div>
+            <input id="inpEditors" type="range" min="1" max="15" step="1" value="3">
+          </div>
+
+          <div class="control-group">
+            <div class="control-top">
+              <label for="inpEdits">Rata-rata Edit Sel / Hari per Editor</label>
+              <span id="valEdits" class="control-val">150 edit</span>
+            </div>
+            <input id="inpEdits" type="range" min="20" max="1000" step="10" value="150">
+            <span class="control-hint">Termasuk input order, update status lab, sertifikat, &amp; penagihan.</span>
+          </div>
+
+          <div class="control-group">
+            <div class="control-top">
+              <label for="inpViewers">Tab Browser UI Terbuka Bersamaan</label>
+              <span id="valViewers" class="control-val">5 tab</span>
+            </div>
+            <input id="inpViewers" type="range" min="1" max="60" step="1" value="5">
+            <span class="control-hint">Mempengaruhi beban polling/realtime push ke browser.</span>
+          </div>
+
+          <div class="control-group">
+            <div class="control-top">
+              <label for="inpDebounce">Strategi Debounce / Batching di GAS</label>
+            </div>
+            <select id="inpDebounce" class="select">
+              <option value="1">Tanpa Debounce (1 edit = 1 webhook)</option>
+              <option value="0.4" selected>Debounce Ringan 5 dtk via CacheService (~60% lebih hemat)</option>
+              <option value="0.15">Batch 30 dtk (~85% lebih hemat, latency 30 dtk)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="results-panel">
+          <div class="meter-grid">
+            <div class="meter-card">
+              <div class="meter-head">
+                <span>GAS UrlFetch / Hari</span>
+                <span id="badgeFetch" class="badge badge-ok">AMAN</span>
+              </div>
+              <div id="outFetch" class="meter-num">-</div>
+              <div class="meter-bar-track"><div id="barFetch" class="meter-bar-fill"></div></div>
+              <div id="subFetch" class="meter-foot">-</div>
+            </div>
+
+            <div class="meter-card">
+              <div class="meter-head">
+                <span>GAS Trigger Runtime / Hari</span>
+                <span id="badgeRuntime" class="badge badge-ok">AMAN</span>
+              </div>
+              <div id="outRuntime" class="meter-num">-</div>
+              <div class="meter-bar-track"><div id="barRuntime" class="meter-bar-fill"></div></div>
+              <div id="subRuntime" class="meter-foot">-</div>
+            </div>
+
+            <div class="meter-card">
+              <div class="meter-head">
+                <span>Estimasi Peak Concurrent GAS</span>
+                <span id="badgeConc" class="badge badge-ok">AMAN</span>
+              </div>
+              <div id="outConc" class="meter-num">-</div>
+              <div class="meter-bar-track"><div id="barConc" class="meter-bar-fill"></div></div>
+              <div id="subConc" class="meter-foot">Limit keras Google: 30 eksekusi bersamaan</div>
+            </div>
+
+            <div class="meter-card">
+              <div class="meter-head">
+                <span>Beban Maintenance GAS</span>
+                <span id="badgeMaint" class="badge badge-ok">RINGAN</span>
+              </div>
+              <div id="outMaint" class="meter-num">-</div>
+              <div class="meter-bar-track"><div id="barMaint" class="meter-bar-fill"></div></div>
+              <div id="subMaint" class="meter-foot">Setup, otorisasi ulang, &amp; update script per file</div>
+            </div>
+          </div>
+
+          <div id="verdictBox" class="verdict-box">
+            <strong id="verdictTitle">Menghitung simulasi...</strong>
+            <span id="verdictDesc">-</span>
+          </div>
+
+          <div>
+            <div class="kpi-label" style="margin-bottom:8px;">Estimasi Biaya Bulanan &mdash; Perbandingan 4 Arsitektur pada Skenario Ini</div>
+            <div class="cost-compare-grid">
+              <div id="cardGas" class="cost-card">
+                <div class="cost-card-title">
+                  <span>1. GAS <code>onEdit</code> &rarr; n8n</span>
+                  <span id="tagGas" class="badge badge-neutral">Push 1-3 dtk</span>
+                </div>
+                <div id="priceGas" class="cost-price">Rp 0</div>
+                <p id="descGas" class="cost-detail">-</p>
+              </div>
+
+              <div id="cardPoll" class="cost-card">
+                <div class="cost-card-title">
+                  <span>2. Drive <code>modifiedTime</code></span>
+                  <span id="tagPoll" class="badge badge-blue">Lokal Ready</span>
+                </div>
+                <div id="pricePoll" class="cost-price">Rp 0</div>
+                <p id="descPoll" class="cost-detail">-</p>
+              </div>
+
+              <div id="cardWatch" class="cost-card recommended">
+                <div class="cost-card-title">
+                  <span>3. Drive <code>watch</code> + Supabase</span>
+                  <span id="tagWatch" class="badge badge-ok">Zero Script</span>
+                </div>
+                <div id="priceWatch" class="cost-price">Rp 0</div>
+                <p id="descWatch" class="cost-detail">-</p>
+              </div>
+
+              <div id="cardWeb" class="cost-card">
+                <div class="cost-card-title">
+                  <span>4. Web UI &rarr; DB &rarr; Sheet</span>
+                  <span id="tagWeb" class="badge badge-ok">&lt; 0,3 dtk</span>
+                </div>
+                <div id="priceWeb" class="cost-price">Rp 0</div>
+                <p id="descWeb" class="cost-detail">-</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Official Limits Comparison Table -->
+    <section class="card" aria-labelledby="limits-heading">
+      <div class="card-head">
+        <h2 id="limits-heading">2. Matriks Limit Resmi Google &amp; Komponen Biaya Infrastruktur</h2>
+        <span class="tag">Referensi Kuota</span>
+      </div>
+
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="Matriks limit Google Apps Script dan API">
+        <table>
+          <thead>
+            <tr>
+              <th>Komponen / Mekanisme</th>
+              <th>Biaya Lisensi / API</th>
+              <th>Batas Kuota Resmi</th>
+              <th>Syarat Jaringan</th>
+              <th>Catatan untuk Sistem Kalibrasi</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th>Google Apps Script (<code>UrlFetchApp</code>)</th>
+              <td><strong>Rp 0</strong> (Gmail) / termasuk Workspace</td>
+              <td class="mono">20.000/hari (Gmail)<br>100.000/hari (Workspace)</td>
+              <td>Wajib <strong>HTTPS publik</strong> (n8n VPS / Cloudflare Tunnel)</td>
+              <td>Cocok untuk 1&ndash;3 file Sheet; tidak bisa menembak <code>http://localhost:5678</code> langsung.</td>
+            </tr>
+            <tr>
+              <th>Google Apps Script Trigger Runtime</th>
+              <td><strong>Rp 0</strong></td>
+              <td class="mono">90 mnt/hari (Gmail)<br>360 mnt/hari (Workspace)<br>Maks 30 simultan</td>
+              <td>Server Google Cloud</td>
+              <td>Asumsi 1 kali <code>onEdit</code> + HTTP POST &approx; <strong>0,5&ndash;0,8 detik</strong>. Wajib pakai debounce saat user copy-paste massal.</td>
+            </tr>
+            <tr>
+              <th>Google Drive API (<code>modifiedTime</code> / <code>watch</code>)</th>
+              <td><strong>Rp 0</strong> (Google Cloud Free)</td>
+              <td class="mono">12.000 req / menit / project</td>
+              <td><code>modifiedTime</code> jalan di lokal; <code>files.watch</code> butuh HTTPS publik</td>
+              <td>40&times; lebih longgar dari Sheets API; <strong>Zero Apps Script</strong> di file Sheet klien.</td>
+            </tr>
+            <tr>
+              <th>Google Sheets API (Read Range)</th>
+              <td><strong>Rp 0</strong></td>
+              <td class="mono">300 read / menit / project<br>60 read / menit / user</td>
+              <td>Service Account (lokal &amp; VPS)</td>
+              <td>Hanya dipanggil saat ada perubahan (dipicu GAS, <code>watch</code>, atau <code>modifiedTime</code> berubah).</td>
+            </tr>
+            <tr>
+              <th>Cloudflare Tunnel (<code>cloudflared</code>)</th>
+              <td><strong>Rp 0</strong> (Free Tier)</td>
+              <td class="mono">Unlimited tunnel dev/pilot</td>
+              <td>Outbound dari Mac/VPS</td>
+              <td>Menjembatani Google Apps Script / Drive <code>watch</code> ke n8n lokal di port <code>5678</code>.</td>
+            </tr>
+            <tr>
+              <th>Supabase Realtime (Push ke Browser UI)</th>
+              <td><strong>$0</strong> (Free) &rarr; <strong>$25/bln</strong> (Pro, ~Rp 400rb)</td>
+              <td class="mono">Free: 200 conn, 2M msg/bln<br>Pro: 500 conn, 5M msg/bln</td>
+              <td>WebSocket WSS ke Browser</td>
+              <td>Free cukup untuk pilot 1&ndash;5 lab; Pro disarankan saat komersial (tanpa auto-pause 7 hari + daily backup).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Hidden Costs & Gotchas -->
+    <section class="card" aria-labelledby="gotcha-heading">
+      <div class="card-head">
+        <h2 id="gotcha-heading">3. Hidden Cost &amp; Risiko Operasional Google Apps Script</h2>
+        <span class="tag">Wajib Diperhatikan</span>
+      </div>
+
+      <div class="gotcha-grid">
+        <article class="gotcha-item warn">
+          <h3>1. Tidak Bisa Menembak <code>localhost</code> Secara Langsung</h3>
+          <p>
+            Apps Script dieksekusi di server Google, bukan di laptop Anda. Untuk uji coba ke n8n lokal, wajib menyalakan <strong>Cloudflare Tunnel</strong> atau memakai VPS <code>https://n8n.tempa.dev</code>.
+          </p>
+        </article>
+        <article class="gotcha-item warn">
+          <h3>2. Harus Menggunakan <em>Installable Trigger</em></h3>
+          <p>
+            Simple trigger <code>onEdit(e)</code> bawaan diblokir Google untuk memanggil <code>UrlFetchApp</code>. Anda harus mendaftarkan <strong>Installable Trigger</strong> secara manual per file Sheet (dan memberi izin OAuth sekali).
+          </p>
+        </article>
+        <article class="gotcha-item warn">
+          <h3>3. Beban Maintenance Saat Multi-Lab / Duplikat Sheet</h3>
+          <p>
+            Jika lab membuat file Monitoring baru setiap tahun (2026, 2027) atau Anda onboarding 10 lab klien, script harus disalin &amp; diotorisasi ulang per file. Saat update kode webhook, semua file harus diperbarui satu per satu.
+          </p>
+        </article>
+        <article class="gotcha-item">
+          <h3>4. Spam Webhook Saat User Paste / Drag Rumus</h3>
+          <p>
+            Edit cepat 10 sel beruntun dapat memicu 10 HTTP POST dalam 3 detik. Gunakan <code>CacheService</code> + <code>LockService</code> (debounce 3&ndash;5 detik) agar hanya 1 webhook terkirim per gelombang edit.
+          </p>
+        </article>
+        <article class="gotcha-item">
+          <h3>5. Push ke Browser Tetap Butuh Jalur Kedua</h3>
+          <p>
+            GAS hanya mendorong notifikasi dari <strong>Google Sheet &rarr; n8n</strong>. Agar layar HTML/Vue pengguna ikut berubah otomatis tanpa reload, browser tetap memerlukan <strong>SSE / Supabase Realtime / short-poll</strong> ke n8n.
+          </p>
+        </article>
+        <article class="gotcha-item">
+          <h3>6. Kepatuhan ISO/IEC 17025 Multi-Tenant (&sect;4.2)</h3>
+          <p>
+            Untuk klien lab eksternal, menaruh script + token webhook di file Sheet klien rawan terhapus/terbaca editor lain. Untuk skala komersial multi-lab, arsitektur server-side (<code>Drive files.watch</code> + Service Account) jauh lebih aman.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Ready-to-Use GAS Blueprint -->
+    <section class="card" aria-labelledby="code-heading">
+      <div class="card-head">
+        <h2 id="code-heading">4. Contoh Implementasi Google Apps Script (Dengan Debounce &amp; Secret Header)</h2>
+        <span class="tag">Siap Pakai</span>
+      </div>
+
+      <p style="margin-top:0;color:var(--text-secondary);">
+        Jika ingin menguji push real-time berbasis GAS pada file <strong>Monitoring Order</strong> (via <code>https://n8n.tempa.dev</code> atau Cloudflare Tunnel), pasang kode ini di <strong>Extensions &rarr; Apps Script</strong> lalu tambahkan <strong>Installable Trigger</strong>: <em>From spreadsheet &rarr; On edit &rarr; <code>handleSheetEdit</code></em>.
+      </p>
+
+      <div class="code-header">
+        <span class="mono">Code.gs &mdash; GAS Installable onEdit Webhook (Debounce 5 detik)</span>
+        <button id="btnCopyGas" type="button" class="btn btn-glass no-print" style="padding:4px 10px;font-size:11.5px;">Copy Script</button>
+      </div>
+      <pre id="gasCodeBlock" class="code-block" role="region" aria-label="Kode Google Apps Script onEdit webhook" tabindex="0"><code>const WEBHOOK_URL = 'https://n8n.tempa.dev/webhook/kalibrasi/monitoring/sheet-changed';
+const WEBHOOK_SECRET = 'GANTI-DENGAN-TOKEN-RAHASIA';
+const TARGET_SHEET_NAME = 'DATA ORDER';
+const DEBOUNCE_SECONDS = 5;
+
+function handleSheetEdit(e) {
+  if (!e || !e.range) return;
+
+  const sheet = e.range.getSheet();
+  if (sheet.getName() !== TARGET_SHEET_NAME) return;
+
+  // Debounce sederhana: cegah spam webhook saat editor mengetik cepat
+  const cache = CacheService.getDocumentCache();
+  const lockKey = 'gas_webhook_cooldown';
+  if (cache.get(lockKey)) return;
+  cache.put(lockKey, '1', DEBOUNCE_SECONDS);
+
+  const payload = {
+    event: 'sheet_edited',
+    spreadsheetId: e.source.getId(),
+    spreadsheetName: e.source.getName(),
+    sheetName: sheet.getName(),
+    rangeA1: e.range.getA1Notation(),
+    rowStart: e.range.getRow(),
+    numRows: e.range.getNumRows(),
+    editedAt: new Date().toISOString(),
+  };
+
+  UrlFetchApp.fetch(WEBHOOK_URL, {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { 'X-Webhook-Secret': WEBHOOK_SECRET },
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true,
+  });
+}</code></pre>
+    </section>
+
+    <!-- Recommended Adoption Roadmap -->
+    <section class="card" aria-labelledby="roadmap-heading">
+      <div class="card-head">
+        <h2 id="roadmap-heading">5. Rekomendasi Strategi Berdasarkan Tahap Produk</h2>
+        <span class="tag">Decision Guide</span>
+      </div>
+
+      <div class="roadmap-grid">
+        <div class="phase-card">
+          <span class="badge badge-blue">Tahap 1 &middot; Lokal / Demo Sekarang</span>
+          <h3>Drive <code>modifiedTime</code> Smart Auto-Sync</h3>
+          <ul>
+            <li><strong>Biaya:</strong> Rp 0</li>
+            <li><strong>Setup:</strong> 5 menit, jalan 100% di <code>localhost:5678</code></li>
+            <li><strong>Keunggulan:</strong> Tanpa tunnel, tanpa Apps Script, hanya baca ulang <code>DATA ORDER</code> jika file benar-benar berubah.</li>
+          </ul>
+        </div>
+        <div class="phase-card">
+          <span class="badge badge-warn">Tahap 2 &middot; Pilot 1&ndash;3 Lab (Sheet-First)</span>
+          <h3>GAS <code>onEdit</code> (Opsional) atau <code>Drive watch</code></h3>
+          <ul>
+            <li><strong>Biaya:</strong> Rp 0 (VPS n8n + Supabase Free)</li>
+            <li><strong>Setup:</strong> GAS cepat dipasang untuk 1 sheet internal; pilih <code>Drive files.watch</code> jika sudah ada klien eksternal.</li>
+            <li><strong>Keunggulan:</strong> Update tampil 1&ndash;5 detik tanpa polling terus-menerus.</li>
+          </ul>
+        </div>
+        <div class="phase-card">
+          <span class="badge badge-ok">Tahap 3 &middot; Produksi 5&ndash;20 Lab</span>
+          <h3>Web UI &rarr; PostgreSQL/Supabase &rarr; Sync Sheet</h3>
+          <ul>
+            <li><strong>Biaya:</strong> ~$25/bln (~Rp 400rb, Supabase Pro)</li>
+            <li><strong>Setup:</strong> Input order langsung di Web App (CP 1&ndash;3), n8n menulis otomatis ke Sheet &amp; Audit Ledger.</li>
+            <li><strong>Keunggulan:</strong> Real-time &lt; 0,3 dtk, zero script di Sheet, 100% patuh isolasi ISO 17025.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>n8n-kalibrasi &middot; Dokumen Simulasi Biaya &amp; Kuota Real-Time Google Sheets</span>
+    <span>Kurs referensi: USD 1 &approx; Rp 16.000 &middot; Diperbarui 17 Desember 2026</span>
+  </footer>
+
+  <script>
+    const USD_TO_IDR = 16000;
+
+    const PRESETS = {
+      local: { tier: 'consumer', labs: 1, editors: 2, edits: 120, viewers: 3, debounce: '0.4' },
+      growing: { tier: 'consumer', labs: 3, editors: 4, edits: 200, viewers: 10, debounce: '0.4' },
+      scale: { tier: 'workspace', labs: 10, editors: 5, edits: 250, viewers: 25, debounce: '0.4' },
+      heavy: { tier: 'consumer', labs: 6, editors: 10, edits: 600, viewers: 35, debounce: '1' },
+    };
+
+    const el = {
+      inpTier: document.getElementById('inpTier'),
+      inpLabs: document.getElementById('inpLabs'),
+      inpEditors: document.getElementById('inpEditors'),
+      inpEdits: document.getElementById('inpEdits'),
+      inpViewers: document.getElementById('inpViewers'),
+      inpDebounce: document.getElementById('inpDebounce'),
+      valLabs: document.getElementById('valLabs'),
+      valEditors: document.getElementById('valEditors'),
+      valEdits: document.getElementById('valEdits'),
+      valViewers: document.getElementById('valViewers'),
+      outFetch: document.getElementById('outFetch'),
+      barFetch: document.getElementById('barFetch'),
+      subFetch: document.getElementById('subFetch'),
+      badgeFetch: document.getElementById('badgeFetch'),
+      outRuntime: document.getElementById('outRuntime'),
+      barRuntime: document.getElementById('barRuntime'),
+      subRuntime: document.getElementById('subRuntime'),
+      badgeRuntime: document.getElementById('badgeRuntime'),
+      outConc: document.getElementById('outConc'),
+      barConc: document.getElementById('barConc'),
+      badgeConc: document.getElementById('badgeConc'),
+      outMaint: document.getElementById('outMaint'),
+      barMaint: document.getElementById('barMaint'),
+      badgeMaint: document.getElementById('badgeMaint'),
+      verdictBox: document.getElementById('verdictBox'),
+      verdictTitle: document.getElementById('verdictTitle'),
+      verdictDesc: document.getElementById('verdictDesc'),
+      priceGas: document.getElementById('priceGas'),
+      descGas: document.getElementById('descGas'),
+      pricePoll: document.getElementById('pricePoll'),
+      descPoll: document.getElementById('descPoll'),
+      priceWatch: document.getElementById('priceWatch'),
+      descWatch: document.getElementById('descWatch'),
+      priceWeb: document.getElementById('priceWeb'),
+      descWeb: document.getElementById('descWeb'),
+      cardGas: document.getElementById('cardGas'),
+      cardPoll: document.getElementById('cardPoll'),
+      cardWatch: document.getElementById('cardWatch'),
+      btnPrint: document.getElementById('btnPrint'),
+      btnCopyGas: document.getElementById('btnCopyGas'),
+      gasCodeBlock: document.getElementById('gasCodeBlock'),
+    };
+
+    function fmtNum(n) {
+      return Math.round(n).toLocaleString('id-ID');
+    }
+
+    function fmtRp(n) {
+      return 'Rp ' + Math.round(n).toLocaleString('id-ID');
+    }
+
+    function setMeter(barEl, badgeEl, pct, labels) {
+      const clamped = Math.min(100, Math.max(2, pct));
+      barEl.style.setProperty('--pct', clamped.toFixed(1) + '%');
+      if (pct >= 85) {
+        barEl.style.setProperty('--bar-color', '#dc2626');
+        badgeEl.className = 'badge badge-err';
+        badgeEl.textContent = labels.err;
+      } else if (pct >= 55) {
+        barEl.style.setProperty('--bar-color', '#d97706');
+        badgeEl.className = 'badge badge-warn';
+        badgeEl.textContent = labels.warn;
+      } else {
+        barEl.style.setProperty('--bar-color', '#16a34a');
+        badgeEl.className = 'badge badge-ok';
+        badgeEl.textContent = labels.ok;
+      }
+    }
+
+    function recalc() {
+      const tier = el.inpTier.value;
+      const labs = Number(el.inpLabs.value);
+      const editors = Number(el.inpEditors.value);
+      const editsPerEditor = Number(el.inpEdits.value);
+      const viewers = Number(el.inpViewers.value);
+      const debounceFactor = Number(el.inpDebounce.value);
+
+      el.valLabs.textContent = labs + ' lab';
+      el.valEditors.textContent = editors + ' orang';
+      el.valEdits.textContent = fmtNum(editsPerEditor) + ' edit';
+      el.valViewers.textContent = viewers + ' tab';
+
+      const fetchLimit = tier === 'workspace' ? 100000 : 20000;
+      const runtimeLimitMin = tier === 'workspace' ? 360 : 90;
+
+      const rawEditsDay = labs * editors * editsPerEditor;
+      const webhookCallsDay = Math.ceil(rawEditsDay * debounceFactor);
+      const fetchPct = (webhookCallsDay / fetchLimit) * 100;
+
+      // Average 0.65 sec per GAS trigger + UrlFetch call
+      const runtimeMinDay = (webhookCallsDay * 0.65) / 60;
+      const runtimePct = (runtimeMinDay / runtimeLimitMin) * 100;
+
+      // Peak burst concurrency estimate (30% of active editors editing within same second * debounce)
+      const totalEditors = labs * editors;
+      const peakConc = Math.max(1, Math.ceil(totalEditors * 0.25 * (debounceFactor >= 1 ? 1.5 : 0.7)));
+      const concPct = (peakConc / 30) * 100;
+
+      // Maintenance burden: ~0.5 hr/month per Sheet file (re-auth, template copy, script update)
+      const maintHoursMonth = labs * 0.5;
+      const maintPct = (maintHoursMonth / 12) * 100;
+
+      el.outFetch.textContent = fmtNum(webhookCallsDay) + ' / hari';
+      el.subFetch.textContent = fetchPct.toFixed(1) + '% dari kuota ' + fmtNum(fetchLimit) + '/hari (' + fmtNum(rawEditsDay) + ' edit mentah)';
+      setMeter(el.barFetch, el.badgeFetch, fetchPct, { ok: 'AMAN', warn: 'WASPADA', err: 'OVER QUOTA' });
+
+      el.outRuntime.textContent = runtimeMinDay.toFixed(1) + ' mnt / hari';
+      el.subRuntime.textContent = runtimePct.toFixed(1) + '% dari limit ' + runtimeLimitMin + ' mnt/hari (asumsi 0,65 dtk/call)';
+      setMeter(el.barRuntime, el.badgeRuntime, runtimePct, { ok: 'AMAN', warn: 'WASPADA', err: 'OVER LIMIT' });
+
+      el.outConc.textContent = peakConc + ' / 30';
+      setMeter(el.barConc, el.badgeConc, concPct, { ok: 'AMAN', warn: 'PADAT', err: 'RISIKO LIMIT' });
+
+      el.outMaint.textContent = maintHoursMonth.toFixed(1) + ' jam / bln';
+      setMeter(el.barMaint, el.badgeMaint, maintPct, { ok: 'RINGAN', warn: 'SEDANG', err: 'TINGGI' });
+
+      // Verdict
+      if (fetchPct >= 85 || runtimePct >= 85 || concPct >= 85) {
+        el.verdictBox.className = 'verdict-box err';
+        el.verdictTitle.textContent = 'GAS Berisiko Kena Limit Kuota / Concurrency!';
+        el.verdictDesc.textContent = 'Pada beban ini, Google Apps Script berisiko gagal kirim webhook di jam sibuk. Aktifkan debounce/batching, upgrade ke Workspace, atau langsung pindah ke Drive files.watch + Supabase Realtime.';
+      } else if (labs >= 5 || fetchPct >= 55 || runtimePct >= 55) {
+        el.verdictBox.className = 'verdict-box warn';
+        el.verdictTitle.textContent = 'Kuota GAS Masih Masuk, Tapi Maintenance Multi-File Mulai Tinggi';
+        el.verdictDesc.textContent = 'Secara kuota harian masih cukup, namun merawat script di ' + labs + ' file Sheet terpisah memakan ~' + maintHoursMonth.toFixed(1) + ' jam/bln. Untuk skala ini, Drive files.watch (Zero Script) jauh lebih rapi.';
+      } else {
+        el.verdictBox.className = 'verdict-box';
+        el.verdictTitle.textContent = 'Skenario Aman & Ekonomis (Rp 0 Tambahan untuk API)';
+        el.verdictDesc.textContent = 'Pemakaian UrlFetch hanya ' + fetchPct.toFixed(1) + '% dan runtime ' + runtimePct.toFixed(1) + '% dari kuota harian. Untuk lokal pakai Drive modifiedTime Auto-Sync; untuk server publik GAS atau Drive watch sama-sama Rp 0.';
+      }
+
+      // Cost comparisons (monthly)
+      const workspaceUsd = tier === 'workspace' ? 7 : 0; // Business Starter ~$7/user/mo for trigger owner
+      const gasDirectIdr = workspaceUsd * USD_TO_IDR;
+      el.priceGas.textContent = gasDirectIdr === 0 ? 'Rp 0 / bln' : fmtRp(gasDirectIdr) + ' / bln';
+      el.descGas.textContent = (workspaceUsd > 0 ? '1 akun Workspace (~$7/bln) + ' : 'API Rp 0 + ') +
+        'maintenance ~' + maintHoursMonth.toFixed(1) + ' jam/bln di ' + labs + ' file Sheet. Wajib HTTPS publik.';
+
+      // Option 2: Smart Auto-Sync via Drive modifiedTime every 10s (with 5s server cache in n8n)
+      const drivePollPerMinCached = labs * 12; // max 12 checks/min per lab with 5s n8n cache regardless of viewer count
+      const drivePct = (drivePollPerMinCached / 12000) * 100;
+      el.pricePoll.textContent = 'Rp 0 / bln';
+      el.descPoll.textContent = 'Jalan di localhost & VPS. Dengan cache 5 dtk di n8n: ' + fmtNum(drivePollPerMinCached) + ' req/mnt ke Drive API (' + drivePct.toFixed(2) + '% dari limit 12rb/mnt) untuk ' + viewers + ' tab.';
+
+      // Option 3: Drive watch + Supabase Realtime
+      const realtimeMsgsMonth = webhookCallsDay * viewers * 26; // 26 workdays/mo
+      const needsSupabasePro = viewers > 150 || realtimeMsgsMonth > 1500000 || labs >= 3;
+      const supaUsd = needsSupabasePro ? 25 : 0;
+      el.priceWatch.textContent = supaUsd === 0 ? 'Rp 0 / bln' : fmtRp(supaUsd * USD_TO_IDR) + ' / bln';
+      el.descWatch.textContent = (supaUsd === 0 ? 'Supabase Free Tier' : 'Supabase Pro ($25/bln, anti-pause + backup)') +
+        ' · ~' + fmtNum(realtimeMsgsMonth) + ' msg/bln · Zero Apps Script di ' + labs + ' lab.';
+
+      // Option 4: Web UI -> DB -> Sheet
+      el.priceWeb.textContent = supaUsd === 0 ? 'Rp 0 / bln' : fmtRp(supaUsd * USD_TO_IDR) + ' / bln';
+      el.descWeb.textContent = 'Latency < 0,3 dtk langsung dari DB. Google Sheet hanya menerima write sinkronisasi (hemat kuota & 100% patuh ISO 17025).';
+
+      // Highlight recommended card dynamically
+      el.cardGas.classList.remove('recommended');
+      el.cardPoll.classList.remove('recommended');
+      el.cardWatch.classList.remove('recommended');
+      if (labs <= 2 && viewers <= 10) {
+        el.cardPoll.classList.add('recommended');
+      } else {
+        el.cardWatch.classList.add('recommended');
+      }
+    }
+
+    ['change', 'input'].forEach((evt) => {
+      el.inpTier.addEventListener(evt, recalc);
+      el.inpLabs.addEventListener(evt, recalc);
+      el.inpEditors.addEventListener(evt, recalc);
+      el.inpEdits.addEventListener(evt, recalc);
+      el.inpViewers.addEventListener(evt, recalc);
+      el.inpDebounce.addEventListener(evt, recalc);
+    });
+
+    document.querySelectorAll('.pill-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = PRESETS[btn.dataset.preset];
+        if (!p) return;
+        el.inpTier.value = p.tier;
+        el.inpLabs.value = p.labs;
+        el.inpEditors.value = p.editors;
+        el.inpEdits.value = p.edits;
+        el.inpViewers.value = p.viewers;
+        el.inpDebounce.value = p.debounce;
+        recalc();
+      });
+    });
+
+    el.btnPrint.addEventListener('click', () => window.print());
+
+    el.btnCopyGas.addEventListener('click', async () => {
+      const text = el.gasCodeBlock.textContent;
+      try {
+        await navigator.clipboard.writeText(text);
+        el.btnCopyGas.textContent = 'Tersalin!';
+        setTimeout(() => { el.btnCopyGas.textContent = 'Copy Script'; }, 1800);
+      } catch {
+        el.btnCopyGas.textContent = 'Gagal salin';
+      }
+    });
+
+    recalc();
+  </script>
+</body>
+</html>
