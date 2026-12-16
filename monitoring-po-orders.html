@@ -1,0 +1,1631 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monitoring Order per PO — PT. Digital Akurasi Sistem</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-subtle: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-secondary: #334155;
+      --muted: #64748b;
+      --navy: #0f294a;
+      --navy-mid: #163a66;
+      --blue: #1d4ed8;
+      --blue-soft: #eff6ff;
+      --teal: #0f766e;
+      --ok-bg: #dcfce7;
+      --ok-text: #166534;
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
+      --err-bg: #fee2e2;
+      --err-text: #991b1b;
+      --neutral-bg: #e2e8f0;
+      --neutral-text: #334155;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 14px;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.12);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    /* Header */
+    .site-header {
+      background: linear-gradient(135deg, var(--navy) 0%, var(--navy-mid) 100%);
+      color: #fff;
+      padding: 18px 24px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.16);
+    }
+
+    .header-inner {
+      max-width: 1440px;
+      margin-inline: auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 750;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-sub {
+      margin: 4px 0 0;
+      font-size: 0.82rem;
+      color: #bae6fd;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-dot {
+      display: inline-block;
+      inline-size: 8px;
+      block-size: 8px;
+      border-radius: 999px;
+      background: #4ade80;
+      box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.25);
+    }
+
+    .status-dot.loading {
+      background: #fbbf24;
+      box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.25);
+    }
+
+    .status-dot.error {
+      background: #f87171;
+      box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.25);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      font: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    summary:focus-visible,
+    .table-wrapper:focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: 2px;
+    }
+
+    .btn-header {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.26);
+    }
+
+    .btn-header:hover {
+      background: rgba(255, 255, 255, 0.22);
+    }
+
+    .btn-primary {
+      background: var(--blue);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: #1e40af;
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    .btn-secondary:hover {
+      background: var(--surface-subtle);
+    }
+
+    .btn-sm {
+      padding: 6px 11px;
+      font-size: 0.78rem;
+    }
+
+    .btn[disabled] {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* Main Container */
+    main {
+      max-width: 1440px;
+      margin: 20px auto 56px;
+      padding-inline: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .kpi-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+
+    .kpi-val {
+      margin-top: 4px;
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: var(--navy);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+
+    .kpi-val.money {
+      font-size: 1.25rem;
+    }
+
+    .kpi-val.warn {
+      color: var(--warn-text);
+    }
+
+    .kpi-val.ok {
+      color: var(--ok-text);
+    }
+
+    .kpi-sub {
+      margin-top: 3px;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    /* Toolbar / Search */
+    .toolbar-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .search-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .field-grow {
+      flex: 1 1 280px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field-compact {
+      flex: 0 1 185px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .input,
+    .select {
+      width: 100%;
+      padding: 8px 11px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.85rem;
+    }
+
+    .toolbar-footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .result-meta {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+
+    .toolbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    /* Expand/Collapse All button label toggle */
+    [command="--toggle-all"][aria-expanded="true"] .label-expand,
+    [command="--toggle-all"][aria-expanded="false"] .label-collapse {
+      display: none;
+    }
+
+    /* Status Banners */
+    .banner {
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .banner.error {
+      background: #fef2f2;
+      border-color: #fecaca;
+      color: #7f1d1d;
+    }
+
+    .banner.info {
+      background: var(--blue-soft);
+      border-color: #bfdbfe;
+      color: #1e3a8a;
+    }
+
+    .banner[hidden] {
+      display: none;
+    }
+
+    /* Master PO Accordion */
+    .po-section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .section-heading {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--navy);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .po-accordion {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .po-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .po-item[open] {
+      border-color: #93c5fd;
+      box-shadow: 0 4px 16px rgba(29, 78, 216, 0.08);
+    }
+
+    .po-summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 13px 16px;
+      display: grid;
+      grid-template-columns: auto minmax(190px, 1.35fr) minmax(200px, 1.5fr) minmax(130px, 1fr) minmax(145px, 0.9fr) auto;
+      align-items: center;
+      gap: 12px;
+      background: var(--surface);
+      transition: background-color 0.15s ease;
+    }
+
+    .po-summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .po-summary:hover {
+      background: var(--surface-subtle);
+    }
+
+    .po-item[open] > .po-summary {
+      background: #f8fbff;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* Custom accessible chevron marker next to PO label */
+    .po-summary::before {
+      content: "";
+      inline-size: 16px;
+      block-size: 16px;
+      flex-shrink: 0;
+      background-color: var(--navy);
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='black'%3E%3Cpath fill-rule='evenodd' d='M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z' clip-rule='evenodd'/%3E%3C/svg%3E") no-repeat center / contain;
+      -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='black'%3E%3Cpath fill-rule='evenodd' d='M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z' clip-rule='evenodd'/%3E%3C/svg%3E") no-repeat center / contain;
+      rotate: -90deg;
+    }
+
+    .po-item[open] > .po-summary::before {
+      rotate: 0deg;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .po-summary::before {
+        transition: rotate 0.2s ease;
+      }
+      .po-item::details-content {
+        transition: block-size 0.28s ease-in-out, content-visibility 0.28s allow-discrete;
+      }
+    }
+
+    .po-item::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      contain: layout;
+    }
+
+    .po-item:not([open])::details-content {
+      block-size: 0;
+    }
+
+    .sum-col {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .po-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--navy);
+      word-break: break-word;
+    }
+
+    .po-company {
+      font-weight: 650;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sub-text {
+      font-size: 0.76rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .order-chip {
+      display: inline-block;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.74rem;
+      font-weight: 650;
+      background: #eef2ff;
+      color: #3730a3;
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+
+    .money-col {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .money-main {
+      font-weight: 750;
+      color: var(--navy);
+      font-size: 0.88rem;
+    }
+
+    .money-due {
+      font-size: 0.75rem;
+      color: var(--warn-text);
+      font-weight: 600;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      white-space: nowrap;
+      letter-spacing: 0.02em;
+    }
+
+    .badge-ok { background: var(--ok-bg); color: var(--ok-text); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn-text); }
+    .badge-err { background: var(--err-bg); color: var(--err-text); }
+    .badge-neutral { background: var(--neutral-bg); color: var(--neutral-text); }
+    .badge-blue { background: var(--blue-soft); color: var(--blue); }
+
+    /* Expanded PO Body */
+    .po-body {
+      padding: 16px;
+      background: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .order-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    .order-block-head {
+      padding: 12px 16px;
+      background: linear-gradient(90deg, #f1f5f9 0%, #f8fafc 100%);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .order-title-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .order-title-group h3 {
+      margin: 0;
+      font-size: 0.96rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--navy);
+    }
+
+    .order-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 10px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      background: #fcfdff;
+    }
+
+    .meta-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+    }
+
+    .meta-panel h4 {
+      margin: 0 0 8px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--teal);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 5px;
+    }
+
+    .kv-list {
+      margin: 0;
+      display: grid;
+      grid-template-columns: minmax(98px, auto) 1fr;
+      gap: 4px 10px;
+      font-size: 0.79rem;
+    }
+
+    .kv-list dt {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .kv-list dd {
+      margin: 0;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.8rem;
+    }
+
+    .num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* Responsive Scrollable Data Table */
+    .table-bar {
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .table-bar-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--navy);
+    }
+
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: min(460px, 65vh);
+      container-type: inline-size;
+      background: var(--surface);
+    }
+
+    table.data-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.8rem;
+    }
+
+    table.data-table thead th {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      background: #f1f5f9;
+      color: var(--text-secondary);
+      font-size: 0.7rem;
+      font-weight: 750;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border-strong);
+      white-space: nowrap;
+    }
+
+    table.data-table thead th.num {
+      text-align: right;
+    }
+
+    table.data-table tbody th,
+    table.data-table tbody td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      text-align: left;
+    }
+
+    table.data-table tbody th {
+      position: sticky;
+      inset-inline-start: 0;
+      z-index: 1;
+      background: var(--surface);
+      font-weight: 700;
+      color: var(--navy);
+      white-space: nowrap;
+      border-right: 1px solid var(--border);
+    }
+
+    table.data-table thead th:first-child {
+      position: sticky;
+      inset-inline-start: 0;
+      z-index: 3;
+      border-right: 1px solid var(--border-strong);
+    }
+
+    table.data-table tbody tr:hover td,
+    table.data-table tbody tr:hover th {
+      background: #f8fbff;
+    }
+
+    table.data-table tbody tr:last-child td,
+    table.data-table tbody tr:last-child th {
+      border-bottom: none;
+    }
+
+    .cell-wrap {
+      min-width: 170px;
+      max-width: 280px;
+      white-space: normal;
+      word-break: break-word;
+    }
+
+    .cell-nowrap {
+      white-space: nowrap;
+    }
+
+    /* Native Modal Dialog */
+    dialog.settings-dialog {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 0;
+      max-width: 540px;
+      width: calc(100% - 32px);
+      box-shadow: var(--shadow-md);
+      color: var(--text);
+    }
+
+    dialog.settings-dialog::backdrop {
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(2px);
+    }
+
+    .dialog-head {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .dialog-head h2 {
+      margin: 0;
+      font-size: 1rem;
+      color: var(--navy);
+    }
+
+    .dialog-body {
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .dialog-foot {
+      padding: 12px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-subtle);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .empty-state {
+      background: var(--surface);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 40px 20px;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    /* Responsive Summary Grid */
+    @media (max-width: 1020px) {
+      .po-summary {
+        grid-template-columns: auto 1fr auto;
+      }
+      .po-summary .sum-orders,
+      .po-summary .sum-money {
+        grid-column: 2 / -1;
+      }
+      .money-col {
+        text-align: left;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .site-header {
+        padding: 14px 16px;
+      }
+      main {
+        padding-inline: 12px;
+      }
+      .po-summary {
+        grid-template-columns: auto 1fr;
+      }
+      .po-summary .sum-badges {
+        grid-column: 2 / -1;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <h1>Monitoring Order Kalibrasi — Master per Nomor PO</h1>
+        <p class="brand-sub">
+          <span id="connDot" class="status-dot loading" aria-hidden="true"></span>
+          <span id="connStatusText">Menghubungkan ke n8n lokal...</span>
+        </p>
+      </div>
+      <div class="header-actions">
+        <a id="sheetLink" class="btn btn-header" href="https://docs.google.com/spreadsheets/d/15wttY0-IM3178qF9pq8UNIv3orrK40Mw2wa6dO0z5wA/edit#gid=626804793" target="_blank" rel="noopener noreferrer">
+          Buka Google Sheet
+        </a>
+        <button id="btnExportCsv" type="button" class="btn btn-header" disabled>
+          Export CSV
+        </button>
+        <button id="btnSettings" type="button" class="btn btn-header">
+          Pengaturan API
+        </button>
+        <button id="btnRefresh" type="button" class="btn btn-primary">
+          Refresh Data
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div id="errorBanner" class="banner error" role="alert" hidden>
+      <div>
+        <strong id="errorTitle">Gagal memuat data dari n8n</strong>
+        <div id="errorDetail" style="margin-top:4px;font-size:0.82rem;"></div>
+      </div>
+      <button id="btnRetry" type="button" class="btn btn-secondary btn-sm">Coba Lagi</button>
+    </div>
+
+    <section class="kpi-grid" aria-label="Ringkasan Monitoring Order">
+      <div class="kpi-card">
+        <div class="kpi-label">Total Master PO</div>
+        <div id="kpiPo" class="kpi-val">-</div>
+        <div id="kpiPoSub" class="kpi-sub">Memuat data...</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Order ID &amp; Baris Item</div>
+        <div id="kpiOrders" class="kpi-val">-</div>
+        <div id="kpiOrdersSub" class="kpi-sub">-</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Nilai Order</div>
+        <div id="kpiValue" class="kpi-val money">-</div>
+        <div id="kpiValueSub" class="kpi-sub">Berdasarkan Sub Total / Nilai Item</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Terbayar</div>
+        <div id="kpiPaid" class="kpi-val money ok">-</div>
+        <div id="kpiPaidSub" class="kpi-sub">-</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Sisa Bayar (Piutang)</div>
+        <div id="kpiDue" class="kpi-val money warn">-</div>
+        <div id="kpiDueSub" class="kpi-sub">-</div>
+      </div>
+    </section>
+
+    <section class="toolbar-card" aria-label="Pencarian dan Filter">
+      <search>
+        <div class="search-row">
+          <div class="field-grow">
+            <label for="searchInput" class="field-label">Cari PO / Order / Perusahaan / Alat / Sertifikat / Invoice</label>
+            <input id="searchInput" class="input" type="search" placeholder="Contoh: 21/PO-GAP, DAS21,0001, Timbangan, Wika, 0001/INV...">
+          </div>
+          <div class="field-compact">
+            <label for="filterWork" class="field-label">Status Pengerjaan</label>
+            <select id="filterWork" class="select">
+              <option value="ALL">Semua Status</option>
+              <option value="DONE">DONE (Selesai)</option>
+              <option value="PROGRESS">Proses / Belum Selesai</option>
+              <option value="BTL">BTL (Batal)</option>
+            </select>
+          </div>
+          <div class="field-compact">
+            <label for="filterPay" class="field-label">Status Penagihan</label>
+            <select id="filterPay" class="select">
+              <option value="ALL">Semua Penagihan</option>
+              <option value="SL">SL — Sudah Lunas</option>
+              <option value="DP">DP — Dalam Proses</option>
+              <option value="TB">TB — Telat Bayar</option>
+              <option value="UNBILLED">Belum Ada Status</option>
+            </select>
+          </div>
+          <div class="field-compact">
+            <label for="filterPo" class="field-label">Kelengkapan PO</label>
+            <select id="filterPo" class="select">
+              <option value="ALL">Semua (Termasuk Tanpa PO)</option>
+              <option value="WITH_PO">Hanya yang Punya No PO</option>
+              <option value="WITHOUT_PO">Tanpa No PO</option>
+            </select>
+          </div>
+        </div>
+      </search>
+
+      <div class="toolbar-footer">
+        <div id="resultMeta" class="result-meta">Memuat daftar Master PO...</div>
+        <div class="toolbar-controls">
+          <button id="btnToggleCols" type="button" class="btn btn-secondary btn-sm" aria-pressed="false">
+            Mode Tabel: Ringkas (Klik untuk Semua Kolom Sheet)
+          </button>
+          <button id="btnToggleAll" type="button" class="btn btn-secondary btn-sm" commandfor="po-accordion" command="--toggle-all" aria-expanded="false">
+            <span class="label-expand">Buka Semua PO</span>
+            <span class="label-collapse">Tutup Semua PO</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="po-section" aria-labelledby="po-list-heading">
+      <div class="section-heading">
+        <h2 id="po-list-heading" style="margin:0;font-size:1rem;">Daftar Master PO (Klik baris PO untuk melihat seluruh Order ID &amp; detail baris)</h2>
+      </div>
+      <div id="po-accordion" class="po-accordion">
+        <div class="empty-state">Mengambil data live dari Google Sheet via n8n lokal...</div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="settingsDialog" class="settings-dialog" closedby="any" aria-labelledby="settingsTitle">
+    <form id="settingsForm" method="dialog">
+      <div class="dialog-head">
+        <h2 id="settingsTitle">Pengaturan Endpoint n8n &amp; Google Sheet</h2>
+        <button type="submit" value="cancel" class="btn btn-secondary btn-sm" aria-label="Tutup pengaturan">Tutup</button>
+      </div>
+      <div class="dialog-body">
+        <div>
+          <label for="cfgApiUrl" class="field-label">URL Webhook n8n</label>
+          <input id="cfgApiUrl" class="input mono" type="url" required>
+        </div>
+        <div>
+          <label for="cfgSheetId" class="field-label">Google Spreadsheet ID (Native Google Sheet)</label>
+          <input id="cfgSheetId" class="input mono" type="text" required>
+        </div>
+        <div>
+          <div class="field-label" style="margin-bottom:6px;">Preset Cepat Google Sheet</div>
+          <div class="preset-row">
+            <button type="button" class="btn btn-secondary btn-sm preset-btn" data-sheet-id="15wttY0-IM3178qF9pq8UNIv3orrK40Mw2wa6dO0z5wA">
+              Monitoring Order (Utama)
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm preset-btn" data-sheet-id="1m1Qda7w6Oj7H9w6poQSnoLoOt3NPk69PJsMysDMFgck">
+              Copy of Monitoring Order
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="dialog-foot">
+        <button id="btnResetCfg" type="button" class="btn btn-secondary btn-sm">Reset Default</button>
+        <button type="submit" value="cancel" class="btn btn-secondary btn-sm">Batal</button>
+        <button id="btnSaveCfg" type="submit" value="save" class="btn btn-primary btn-sm">Simpan &amp; Muat Ulang</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    const DEFAULT_CONFIG = {
+      apiUrl: 'http://localhost:5678/webhook/kalibrasi/monitoring/po-orders',
+      spreadsheetId: '15wttY0-IM3178qF9pq8UNIv3orrK40Mw2wa6dO0z5wA',
+    };
+
+    const STORAGE_KEY = 'kalibrasi_monitoring_po_cfg_v1';
+
+    let config = loadConfig();
+    let payloadData = null;
+    let filteredPoList = [];
+    let showAllColumns = false;
+
+    const el = {
+      connDot: document.getElementById('connDot'),
+      connStatusText: document.getElementById('connStatusText'),
+      sheetLink: document.getElementById('sheetLink'),
+      errorBanner: document.getElementById('errorBanner'),
+      errorTitle: document.getElementById('errorTitle'),
+      errorDetail: document.getElementById('errorDetail'),
+      kpiPo: document.getElementById('kpiPo'),
+      kpiPoSub: document.getElementById('kpiPoSub'),
+      kpiOrders: document.getElementById('kpiOrders'),
+      kpiOrdersSub: document.getElementById('kpiOrdersSub'),
+      kpiValue: document.getElementById('kpiValue'),
+      kpiValueSub: document.getElementById('kpiValueSub'),
+      kpiPaid: document.getElementById('kpiPaid'),
+      kpiPaidSub: document.getElementById('kpiPaidSub'),
+      kpiDue: document.getElementById('kpiDue'),
+      kpiDueSub: document.getElementById('kpiDueSub'),
+      searchInput: document.getElementById('searchInput'),
+      filterWork: document.getElementById('filterWork'),
+      filterPay: document.getElementById('filterPay'),
+      filterPo: document.getElementById('filterPo'),
+      resultMeta: document.getElementById('resultMeta'),
+      accordion: document.getElementById('po-accordion'),
+      btnRefresh: document.getElementById('btnRefresh'),
+      btnRetry: document.getElementById('btnRetry'),
+      btnExportCsv: document.getElementById('btnExportCsv'),
+      btnToggleAll: document.getElementById('btnToggleAll'),
+      btnToggleCols: document.getElementById('btnToggleCols'),
+      btnSettings: document.getElementById('btnSettings'),
+      settingsDialog: document.getElementById('settingsDialog'),
+      settingsForm: document.getElementById('settingsForm'),
+      cfgApiUrl: document.getElementById('cfgApiUrl'),
+      cfgSheetId: document.getElementById('cfgSheetId'),
+      btnResetCfg: document.getElementById('btnResetCfg'),
+    };
+
+    function loadConfig() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return { ...DEFAULT_CONFIG };
+        const parsed = JSON.parse(raw);
+        return {
+          apiUrl: parsed.apiUrl || DEFAULT_CONFIG.apiUrl,
+          spreadsheetId: parsed.spreadsheetId || DEFAULT_CONFIG.spreadsheetId,
+        };
+      } catch {
+        return { ...DEFAULT_CONFIG };
+      }
+    }
+
+    function saveConfig(next) {
+      config = { ...next };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+      } catch {
+        // Ignore storage restrictions
+      }
+    }
+
+    function esc(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function fmtRp(n) {
+      if (n === null || n === undefined || n === '' || Number.isNaN(Number(n))) return '-';
+      const num = Number(n);
+      return 'Rp ' + Math.round(num).toLocaleString('id-ID');
+    }
+
+    function fmtNum(n) {
+      if (n === null || n === undefined || n === '' || Number.isNaN(Number(n))) return '-';
+      return Number(n).toLocaleString('id-ID');
+    }
+
+    function badgeForWork(status) {
+      const s = String(status || '').trim().toUpperCase();
+      if (s === 'DONE') return '<span class="badge badge-ok">DONE</span>';
+      if (s === 'BTL') return '<span class="badge badge-err">BTL</span>';
+      if (!s) return '<span class="badge badge-warn">PROSES</span>';
+      return '<span class="badge badge-blue">' + esc(s) + '</span>';
+    }
+
+    function badgeForPay(status) {
+      const s = String(status || '').trim().toUpperCase();
+      if (s === 'SL') return '<span class="badge badge-ok">SL · Lunas</span>';
+      if (s === 'DP') return '<span class="badge badge-warn">DP · Proses</span>';
+      if (s === 'TB') return '<span class="badge badge-err">TB · Telat</span>';
+      if (!s) return '<span class="badge badge-neutral">Belum Ditagih</span>';
+      return '<span class="badge badge-neutral">' + esc(s) + '</span>';
+    }
+
+    function setConnectionState(state, message) {
+      el.connDot.className = 'status-dot' + (state === 'ok' ? '' : ' ' + state);
+      el.connStatusText.textContent = message;
+    }
+
+    async function fetchData() {
+      el.errorBanner.hidden = true;
+      el.btnRefresh.disabled = true;
+      setConnectionState('loading', 'Mengambil data live dari Google Sheet via n8n...');
+
+      const url = new URL(config.apiUrl);
+      if (config.spreadsheetId) {
+        url.searchParams.set('spreadsheetId', config.spreadsheetId);
+      }
+
+      try {
+        const res = await fetch(url.toString(), { method: 'GET' });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          throw new Error(data.message || data.hint || ('HTTP ' + res.status));
+        }
+        payloadData = data;
+        el.btnExportCsv.disabled = false;
+
+        if (data.source?.spreadsheetUrl) {
+          el.sheetLink.href = data.source.spreadsheetUrl;
+        }
+
+        const timeLabel = new Date(data.generatedAt).toLocaleString('id-ID', {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        });
+        setConnectionState(
+          'ok',
+          'Live dari "' + (data.source?.title || 'Monitoring Order') + '" · Tab ' + (data.source?.sheetName || 'DATA ORDER') + ' · Sinkron ' + timeLabel
+        );
+
+        renderKpis(data.summary);
+        applyFiltersAndRender();
+      } catch (err) {
+        setConnectionState('error', 'Tidak dapat terhubung ke n8n lokal');
+        el.errorBanner.hidden = false;
+        el.errorTitle.textContent = 'Gagal memuat data dari n8n (' + config.apiUrl + ')';
+        el.errorDetail.textContent = (err?.message || String(err)) + ' — Pastikan n8n lokal aktif di port 5678 dan workflow Kalibrasi Monitoring PO Orders API dalam status Published.';
+        el.accordion.innerHTML = '<div class="empty-state">Data belum dapat dimuat. Klik <strong>Coba Lagi</strong> atau cek <strong>Pengaturan API</strong>.</div>';
+      } finally {
+        el.btnRefresh.disabled = false;
+      }
+    }
+
+    function renderKpis(s) {
+      if (!s) return;
+      el.kpiPo.textContent = fmtNum(s.totalPoGroups);
+      el.kpiPoSub.textContent = fmtNum(s.totalWithPo) + ' punya No PO · ' + fmtNum(s.totalWithoutPo) + ' tanpa PO';
+
+      el.kpiOrders.textContent = fmtNum(s.totalUniqueOrders) + ' Order';
+      el.kpiOrdersSub.textContent = fmtNum(s.totalRows) + ' baris item · ' + fmtNum(s.totalUnitsQty) + ' unit alat';
+
+      el.kpiValue.textContent = fmtRp(s.totalValue);
+      el.kpiValueSub.textContent = 'DONE: ' + fmtNum(s.doneRows) + ' · Proses: ' + fmtNum(s.inProgressRows) + ' · BTL: ' + fmtNum(s.cancelRows);
+
+      el.kpiPaid.textContent = fmtRp(s.totalPaid);
+      const pct = s.totalValue > 0 ? Math.round((s.totalPaid / s.totalValue) * 100) : 0;
+      el.kpiPaidSub.textContent = 'Realisasi pembayaran ' + pct + '% dari total nilai';
+
+      el.kpiDue.textContent = fmtRp(s.totalBalanceDue);
+      el.kpiDueSub.textContent = s.totalBalanceDue > 0 ? 'Masih menunggu pelunasan' : 'Seluruh tagihan tercatat lunas';
+    }
+
+    function matchesSearch(po, q) {
+      if (!q) return true;
+      const hay = [
+        po.poNumber,
+        po.poKey,
+        po.poCompany,
+        po.poAddress,
+        po.certCompany,
+        po.pic,
+        po.phone,
+        po.email,
+        ...(po.orderIds || []),
+        ...(po.invoiceNos || []),
+        ...(po.labs || []),
+      ];
+      for (const ord of po.orders || []) {
+        hay.push(ord.noOrder, ord.invoiceNo, ord.receiptNo, ord.npwpName, ord.npwpNo, ord.taxInvoiceSerial, ord.courier);
+        for (const r of ord.rows || []) {
+          hay.push(r.instrumentName, r.certNo, r.lab, r.subLab, r.location, r.kanStatus, r.workStatus, r.cancelReason);
+        }
+      }
+      return hay.join(' ').toLowerCase().includes(q);
+    }
+
+    function applyFiltersAndRender() {
+      if (!payloadData) return;
+      const q = el.searchInput.value.trim().toLowerCase();
+      const workF = el.filterWork.value;
+      const payF = el.filterPay.value;
+      const poF = el.filterPo.value;
+
+      filteredPoList = (payloadData.poList || []).filter((po) => {
+        if (!matchesSearch(po, q)) return false;
+
+        if (poF === 'WITH_PO' && !po.hasPo) return false;
+        if (poF === 'WITHOUT_PO' && po.hasPo) return false;
+
+        if (workF !== 'ALL') {
+          const allStatuses = (po.orders || []).flatMap((o) => (o.rows || []).map((r) => String(r.workStatus || '').toUpperCase()));
+          if (workF === 'DONE' && !allStatuses.includes('DONE')) return false;
+          if (workF === 'BTL' && !allStatuses.includes('BTL')) return false;
+          if (workF === 'PROGRESS' && !allStatuses.some((s) => s !== 'DONE' && s !== 'BTL')) return false;
+        }
+
+        if (payF !== 'ALL') {
+          const pays = (po.paymentStatuses || []).map((x) => x.toUpperCase());
+          if (payF === 'UNBILLED' && pays.length > 0) return false;
+          if (payF !== 'UNBILLED' && !pays.includes(payF)) return false;
+        }
+
+        return true;
+      });
+
+      const totalOrderShown = filteredPoList.reduce((acc, p) => acc + p.orderCount, 0);
+      const totalRowsShown = filteredPoList.reduce((acc, p) => acc + p.rowCount, 0);
+      el.resultMeta.textContent =
+        'Menampilkan ' + filteredPoList.length + ' Master PO (' + totalOrderShown + ' Order ID · ' + totalRowsShown + ' baris item)';
+
+      renderAccordion(filteredPoList);
+      syncToggleAllButton();
+    }
+
+    function renderRowsTable(ord) {
+      const rows = ord.rows || [];
+      if (!showAllColumns) {
+        return `
+          <div class="table-wrapper" tabindex="0" role="region" aria-label="Daftar item Order ${esc(ord.noOrder)}">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Baris</th>
+                  <th>No Order</th>
+                  <th>Nama Alat / Barang</th>
+                  <th class="num">Qty</th>
+                  <th class="num">Harga Satuan</th>
+                  <th class="num">Jumlah</th>
+                  <th class="num">PPN / PPH</th>
+                  <th>Pelaksana</th>
+                  <th>KAN / Lokasi</th>
+                  <th>Masuk / Target Lab</th>
+                  <th>Selesai Alat / Sert</th>
+                  <th>No Sertifikat</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rows.map((r) => `
+                  <tr>
+                    <th class="mono">#${esc(r.rowNumber)} ${r.lineNo != null ? '(L' + esc(r.lineNo) + ')' : ''}</th>
+                    <td class="mono cell-nowrap">${esc(r.noOrder)}</td>
+                    <td class="cell-wrap"><strong>${esc(r.instrumentName || '-')}</strong></td>
+                    <td class="num">${r.qty != null ? esc(r.qty) + ' ' + esc(r.unit || '') : '-'}</td>
+                    <td class="num">${fmtRp(r.unitPrice)}</td>
+                    <td class="num"><strong>${fmtRp(r.amount)}</strong></td>
+                    <td class="num">
+                      <div>PPN: ${fmtRp(r.ppn)}</div>
+                      ${r.pph ? '<div class="sub-text">PPH: ' + fmtRp(r.pph) + '</div>' : ''}
+                    </td>
+                    <td class="cell-nowrap">${esc(r.lab || '-')}${r.subLab ? '<div class="sub-text">Sub: ' + esc(r.subLab) + '</div>' : ''}</td>
+                    <td class="cell-nowrap">
+                      ${r.kanStatus ? '<span class="badge badge-blue">' + esc(r.kanStatus) + '</span> ' : ''}
+                      ${r.location ? '<span class="badge badge-neutral">' + esc(r.location) + '</span>' : ''}
+                    </td>
+                    <td class="cell-nowrap">
+                      <div>In: ${esc(r.labInDate || '-')}</div>
+                      <div class="sub-text">Target: ${esc(r.targetDate || '-')}</div>
+                    </td>
+                    <td class="cell-nowrap">
+                      <div>Alat: ${esc(r.equipmentDoneDate || '-')}</div>
+                      <div class="sub-text">Sert: ${esc(r.certDoneDate || '-')}</div>
+                    </td>
+                    <td class="mono cell-nowrap">${esc(r.certNo || '-')}</td>
+                    <td class="cell-nowrap">
+                      ${badgeForWork(r.workStatus)}
+                      ${r.statusAS ? '<div class="sub-text">A-S: ' + esc(r.statusAS) + '</div>' : ''}
+                      ${r.lagDays ? '<div class="sub-text">Lag: ' + esc(r.lagDays) + '</div>' : ''}
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      // Full Sheet Columns Mode (every mapped field from E..BO)
+      return `
+        <div class="table-wrapper" tabindex="0" role="region" aria-label="Semua kolom sheet untuk Order ${esc(ord.noOrder)}">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Row Sheet</th>
+                <th>No Urut (M)</th>
+                <th>No Order (N)</th>
+                <th>Tgl Masuk (O)</th>
+                <th>No PO (Z)</th>
+                <th>Perusahaan PO (P)</th>
+                <th>Alamat PO (Q)</th>
+                <th>Status A-S / Lag / DONE (R-T)</th>
+                <th>Perusahaan Sert (U)</th>
+                <th>PIC / Telp / Email (W-Y)</th>
+                <th>Nama Alat (AA)</th>
+                <th class="num">Qty (AB-AC)</th>
+                <th class="num">Satuan Rp (AD)</th>
+                <th class="num">Jumlah Rp (AE)</th>
+                <th class="num">PPN (AF)</th>
+                <th class="num">PPH (AG)</th>
+                <th class="num">Transp (AH)</th>
+                <th class="num">Sub Total (AI)</th>
+                <th class="num">Total Bayar (AJ)</th>
+                <th class="num">Sisa Bayar (AK)</th>
+                <th>Lab / Sub (AL-AM)</th>
+                <th>KAN / Lokasi (AN-AO)</th>
+                <th>Masuk Lab (AP)</th>
+                <th>Target (AQ)</th>
+                <th>Selesai Alat (AS)</th>
+                <th>Selesai Sert (AT)</th>
+                <th>No Sertifikat (AU)</th>
+                <th>No Invoice (AV)</th>
+                <th>No Kwitansi (AW)</th>
+                <th>Tgl Tagih / Tempo (AX-AY)</th>
+                <th>Status Bayar (AZ-BC)</th>
+                <th>NPWP &amp; Faktur Pajak (BD-BG)</th>
+                <th>Ambil Pelanggan (BH-BJ)</th>
+                <th>Ekspedisi (BK-BN)</th>
+                <th>Ket Batal (BO)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map((r) => `
+                <tr>
+                  <th class="mono">#${esc(r.rowNumber)}</th>
+                  <td class="num">${r.seqNo ?? '-'}</td>
+                  <td class="mono cell-nowrap">${esc(r.noOrder)}</td>
+                  <td class="cell-nowrap">${esc(r.orderDate || '-')}</td>
+                  <td class="mono cell-nowrap">${esc(r.rawPoNumber || '(inherit: ' + (r.poNumber || '-') + ')')}</td>
+                  <td class="cell-wrap">${esc(r.poCompany || '-')}</td>
+                  <td class="cell-wrap">${esc(r.poAddress || '-')}</td>
+                  <td class="cell-nowrap">${badgeForWork(r.workStatus)} ${esc([r.statusAS, r.lagDays].filter(Boolean).join(' · '))}</td>
+                  <td class="cell-wrap">${esc(r.certCompany || '-')}</td>
+                  <td class="cell-wrap">${esc([r.pic, r.phone, r.email].filter(Boolean).join(' · ') || '-')}</td>
+                  <td class="cell-wrap"><strong>${esc(r.instrumentName || '-')}</strong></td>
+                  <td class="num">${r.qty != null ? esc(r.qty) + ' ' + esc(r.unit || '') : '-'}</td>
+                  <td class="num">${fmtRp(r.unitPrice)}</td>
+                  <td class="num">${fmtRp(r.amount)}</td>
+                  <td class="num">${fmtRp(r.ppn)}</td>
+                  <td class="num">${fmtRp(r.pph)}</td>
+                  <td class="num">${fmtRp(r.transportFee)}</td>
+                  <td class="num">${fmtRp(r.subTotal)}</td>
+                  <td class="num">${fmtRp(r.totalPaid)}</td>
+                  <td class="num">${fmtRp(r.balanceDue)}</td>
+                  <td class="cell-nowrap">${esc([r.lab, r.subLab].filter(Boolean).join(' / ') || '-')}</td>
+                  <td class="cell-nowrap">${esc([r.kanStatus, r.location].filter(Boolean).join(' · ') || '-')}</td>
+                  <td class="cell-nowrap">${esc(r.labInDate || '-')}</td>
+                  <td class="cell-nowrap">${esc(r.targetDate || '-')}</td>
+                  <td class="cell-nowrap">${esc(r.equipmentDoneDate || '-')}</td>
+                  <td class="cell-nowrap">${esc(r.certDoneDate || '-')}</td>
+                  <td class="mono cell-nowrap">${esc(r.certNo || '-')}</td>
+                  <td class="mono cell-nowrap">${esc(r.invoiceNo || '-')}</td>
+                  <td class="mono cell-nowrap">${esc(r.receiptNo || '-')}</td>
+                  <td class="cell-nowrap">${esc([r.billingDate, r.dueDate].filter(Boolean).join(' → ') || '-')}</td>
+                  <td class="cell-nowrap">${badgeForPay(r.paymentStatus)} ${esc([r.tbStatus, r.paidDate, r.paymentMethod].filter(Boolean).join(' · '))}</td>
+                  <td class="cell-wrap">${esc([r.npwpName, r.npwpNo, r.taxInvoiceSerial].filter(Boolean).join(' | ') || '-')}</td>
+                  <td class="cell-wrap">${esc([r.pickupEquipDate && ('Alat: ' + r.pickupEquipDate), r.pickupCertDate && ('Sert: ' + r.pickupCertDate), r.pickupName].filter(Boolean).join(' · ') || '-')}</td>
+                  <td class="cell-wrap">${esc([r.courier, r.shipEquipDate && ('Alat: ' + r.shipEquipDate), r.shipCertDate && ('Sert: ' + r.shipCertDate), r.shippingAddress].filter(Boolean).join(' · ') || '-')}</td>
+                  <td class="cell-wrap">${esc(r.cancelReason || '-')}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderOrderBlock(ord) {
+      return `
+        <article class="order-block">
+          <div class="order-block-head">
+            <div class="order-title-group">
+              <h3>${esc(ord.noOrder)}</h3>
+              ${ord.seqNo != null ? '<span class="badge badge-neutral">No Urut #' + esc(ord.seqNo) + '</span>' : ''}
+              ${ord.orderDate ? '<span class="badge badge-blue">Masuk: ' + esc(ord.orderDate) + '</span>' : ''}
+              ${badgeForWork(ord.workStatus)}
+              ${badgeForPay(ord.paymentStatus)}
+              ${(ord.labs || []).map((l) => '<span class="badge badge-neutral">Lab: ' + esc(l) + '</span>').join('')}
+            </div>
+            <div class="sub-text">
+              <strong>${ord.rowCount}</strong> baris item · <strong>${fmtNum(ord.itemsQtySum)}</strong> unit · Jumlah item: <strong>${fmtRp(ord.itemsAmountSum)}</strong>
+            </div>
+          </div>
+
+          <div class="order-meta-grid">
+            <div class="meta-panel">
+              <h4>1. Identitas Pemilik &amp; Sertifikat</h4>
+              <dl class="kv-list">
+                <dt>Pemilik PO</dt><dd><strong>${esc(ord.poCompany || '-')}</strong></dd>
+                <dt>Alamat PO</dt><dd>${esc(ord.poAddress || '-')}</dd>
+                <dt>AN. Sertifikat</dt><dd>${esc(ord.certCompany || '-')}</dd>
+                <dt>Alamat Sert.</dt><dd>${esc(ord.certAddress || '-')}</dd>
+                <dt>PIC / Kontak</dt><dd>${esc([ord.pic, ord.phone, ord.email].filter(Boolean).join(' · ') || '-')}</dd>
+              </dl>
+            </div>
+
+            <div class="meta-panel">
+              <h4>2. Keuangan &amp; Penagihan</h4>
+              <dl class="kv-list">
+                <dt>Sub Total</dt><dd><strong>${fmtRp(ord.subTotal ?? ord.itemsAmountSum)}</strong></dd>
+                <dt>Total Bayar</dt><dd>${fmtRp(ord.totalPaid)}</dd>
+                <dt>Sisa Bayar</dt><dd><strong>${fmtRp(ord.balanceDue)}</strong></dd>
+                <dt>No Invoice</dt><dd class="mono">${esc(ord.invoiceNo || '-')}</dd>
+                <dt>No Kwitansi</dt><dd class="mono">${esc(ord.receiptNo || '-')}</dd>
+                <dt>Tagih / Tempo</dt><dd>${esc(ord.billingDate || '-')} → ${esc(ord.dueDate || '-')}</dd>
+                <dt>Lunas / Metode</dt><dd>${esc([ord.paidDate, ord.paymentMethod, ord.tbStatus].filter(Boolean).join(' · ') || '-')}</dd>
+              </dl>
+            </div>
+
+            <div class="meta-panel">
+              <h4>3. Identitas NPWP &amp; Pajak</h4>
+              <dl class="kv-list">
+                <dt>Nama NPWP</dt><dd>${esc(ord.npwpName || '-')}</dd>
+                <dt>No NPWP</dt><dd class="mono">${esc(ord.npwpNo || '-')}</dd>
+                <dt>Seri Faktur</dt><dd class="mono">${esc(ord.taxInvoiceSerial || '-')}</dd>
+                <dt>Alamat Pajak</dt><dd>${esc(ord.npwpAddress || '-')}</dd>
+              </dl>
+            </div>
+
+            <div class="meta-panel">
+              <h4>4. Penyerahan &amp; Ekspedisi</h4>
+              <dl class="kv-list">
+                <dt>Ambil Alat</dt><dd>${esc(ord.pickupEquipDate || '-')}</dd>
+                <dt>Ambil Sert.</dt><dd>${esc(ord.pickupCertDate || '-')}${ord.pickupName ? ' (' + esc(ord.pickupName) + ')' : ''}</dd>
+                <dt>Kirim Ekspedisi</dt><dd>${esc([ord.courier, ord.shipEquipDate && ('Alat: ' + ord.shipEquipDate), ord.shipCertDate && ('Sert: ' + ord.shipCertDate)].filter(Boolean).join(' · ') || '-')}</dd>
+                <dt>Alamat Kirim</dt><dd>${esc(ord.shippingAddress || '-')}</dd>
+                ${ord.cancelReason ? '<dt>Ket. Batal</dt><dd style="color:var(--err-text);font-weight:600;">' + esc(ord.cancelReason) + '</dd>' : ''}
+              </dl>
+            </div>
+          </div>
+
+          <div class="table-bar">
+            <span class="table-bar-title">Rincian Baris Order ${esc(ord.noOrder)} (${ord.rowCount} baris · ${showAllColumns ? 'Semua Kolom Sheet E–BO' : 'Tampilan Ringkas'})</span>
+            <span class="sub-text">Geser tabel ke kanan untuk melihat seluruh kolom</span>
+          </div>
+
+          ${renderRowsTable(ord)}
+        </article>
+      `;
+    }
+
+    function renderAccordion(list) {
+      if (!list.length) {
+        el.accordion.innerHTML = '<div class="empty-state">Tidak ada Master PO yang cocok dengan filter atau kata kunci pencarian.</div>';
+        return;
+      }
+
+      // Preserve currently open PO keys across re-renders (e.g. toggling column mode)
+      const openKeys = new Set(
+        Array.from(el.accordion.querySelectorAll('details.po-item[open]')).map((d) => d.dataset.poKey)
+      );
+
+      el.accordion.innerHTML = list.map((po) => {
+        const displayValue = po.subTotal > 0 ? po.subTotal : po.itemsAmountSum;
+        const primaryWork = po.workStatuses.includes('BTL')
+          ? 'BTL'
+          : (po.workStatuses.length === 1 && po.workStatuses[0] === 'DONE' ? 'DONE' : (po.workStatuses[0] || ''));
+        const primaryPay = po.paymentStatuses[0] || '';
+        const isOpen = openKeys.has(po.poKey);
+
+        return `
+          <details class="po-item" data-po-key="${esc(po.poKey)}"${isOpen ? ' open' : ''}>
+            <summary class="po-summary">
+              <div class="sum-col">
+                <span class="po-code">${esc(po.poNumber)}</span>
+                <span class="sub-text">${po.earliestOrderDate ? 'Tgl Masuk: ' + esc(po.earliestOrderDate) : 'Tanggal belum diisi'}${!po.hasPo ? ' · Tanpa No PO' : ''}</span>
+              </div>
+
+              <div class="sum-col">
+                <span class="po-company">${esc(po.poCompany)}</span>
+                <span class="sub-text">${esc([po.pic, po.phone].filter(Boolean).join(' · ') || po.poAddress || '-')}</span>
+              </div>
+
+              <div class="sum-col sum-orders">
+                <div class="chip-row">
+                  ${(po.orderIds || []).map((id) => '<span class="order-chip">' + esc(id) + '</span>').join('')}
+                </div>
+                <span class="sub-text">${po.orderCount} Order · ${po.rowCount} baris · ${fmtNum(po.totalQty)} unit</span>
+              </div>
+
+              <div class="sum-col money-col sum-money">
+                <span class="money-main">${fmtRp(displayValue)}</span>
+                ${po.balanceDue > 0
+                  ? '<span class="money-due">Sisa: ' + fmtRp(po.balanceDue) + '</span>'
+                  : '<span class="sub-text">Terbayar: ' + fmtRp(po.totalPaid) + '</span>'}
+              </div>
+
+              <div class="chip-row sum-badges">
+                ${badgeForWork(primaryWork)}
+                ${badgeForPay(primaryPay)}
+              </div>
+            </summary>
+
+            <div class="po-body">
+              ${(po.orders || []).map(renderOrderBlock).join('')}
+            </div>
+          </details>
+        `;
+      }).join('');
+    }
+
+    function syncToggleAllButton() {
+      const items = el.accordion.querySelectorAll(':scope > details.po-item');
+      const allOpen = items.length > 0 && Array.prototype.every.call(items, (d) => d.open);
+      el.btnToggleAll.setAttribute('aria-expanded', String(allOpen));
+    }
+
+    function setAllAccordionItems(expand) {
+      for (const details of el.accordion.querySelectorAll(':scope > details.po-item')) {
+        details.open = expand;
+      }
+      syncToggleAllButton();
+    }
+
+    // Modern Invoker Commands API + fallback for browsers without commandForElement
+    document.addEventListener('command', (event) => {
+      if (event.command !== '--toggle-all') return;
+      const expand = event.source.getAttribute('aria-expanded') !== 'true';
+      setAllAccordionItems(expand);
+    }, { capture: true });
+
+    if (!Object.hasOwn(HTMLButtonElement.prototype, 'commandForElement')) {
+      el.btnToggleAll.addEventListener('click', () => {
+        const expand = el.btnToggleAll.getAttribute('aria-expanded') !== 'true';
+        setAllAccordionItems(expand);
+      });
+    }
+
+    // Sync Expand/Collapse All button whenever any <details> toggles individually
+    document.addEventListener('toggle', (event) => {
+      if (!event.target.matches('#po-accordion > details.po-item')) return;
+      syncToggleAllButton();
+    }, { capture: true });
+
+    // Column mode toggle
+    el.btnToggleCols.addEventListener('click', () => {
+      showAllColumns = !showAllColumns;
+      el.btnToggleCols.setAttribute('aria-pressed', String(showAllColumns));
+      el.btnToggleCols.textContent = showAllColumns
+        ? 'Mode Tabel: Semua Kolom Sheet (Klik untuk Ringkas)'
+        : 'Mode Tabel: Ringkas (Klik untuk Semua Kolom Sheet)';
+      renderAccordion(filteredPoList);
+      syncToggleAllButton();
+    });
+
+    // Search & filter listeners
+    el.searchInput.addEventListener('input', applyFiltersAndRender);
+    el.filterWork.addEventListener('change', applyFiltersAndRender);
+    el.filterPay.addEventListener('change', applyFiltersAndRender);
+    el.filterPo.addEventListener('change', applyFiltersAndRender);
+
+    // Refresh & retry
+    el.btnRefresh.addEventListener('click', fetchData);
+    el.btnRetry.addEventListener('click', fetchData);
+
+    // Export filtered rows to CSV
+    el.btnExportCsv.addEventListener('click', () => {
+      if (!filteredPoList.length) return;
+      const headers = [
+        'PO Master', 'No Order', 'Row Sheet', 'Tgl Masuk', 'Perusahaan PO', 'Perusahaan Sertifikat',
+        'PIC', 'Telp', 'Nama Alat', 'Qty', 'Satuan', 'Harga Satuan', 'Jumlah', 'PPN', 'PPH',
+        'Sub Total Order', 'Total Bayar', 'Sisa Bayar', 'Lab', 'KAN/Non-KAN', 'Inlab/Onsite',
+        'Tgl Masuk Lab', 'Target Selesai', 'Selesai Alat', 'Selesai Sertifikat', 'No Sertifikat',
+        'Status Kerja', 'No Invoice', 'No Kwitansi', 'Status Bayar', 'Ekspedisi'
+      ];
+      const lines = [headers.join(',')];
+      const csvCell = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+
+      for (const po of filteredPoList) {
+        for (const ord of po.orders || []) {
+          for (const r of ord.rows || []) {
+            lines.push([
+              po.poNumber, ord.noOrder, r.rowNumber, r.orderDate, r.poCompany, r.certCompany,
+              r.pic, r.phone, r.instrumentName, r.qty, r.unit, r.unitPrice, r.amount, r.ppn, r.pph,
+              ord.subTotal, ord.totalPaid, ord.balanceDue, r.lab, r.kanStatus, r.location,
+              r.labInDate, r.targetDate, r.equipmentDoneDate, r.certDoneDate, r.certNo,
+              r.workStatus, ord.invoiceNo, ord.receiptNo, ord.paymentStatus, ord.courier
+            ].map(csvCell).join(','));
+          }
+        }
+      }
+
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = 'monitoring-order-per-po-' + new Date().toISOString().slice(0, 10) + '.csv';
+      link.click();
+      URL.revokeObjectURL(blobUrl);
+    });
+
+    // Settings native <dialog>
+    el.btnSettings.addEventListener('click', () => {
+      el.cfgApiUrl.value = config.apiUrl;
+      el.cfgSheetId.value = config.spreadsheetId;
+      el.settingsDialog.showModal();
+    });
+
+    // Light-dismiss fallback for browsers without closedby="any"
+    el.settingsDialog.addEventListener('click', (event) => {
+      if (event.target === el.settingsDialog) {
+        el.settingsDialog.close('cancel');
+      }
+    });
+
+    el.settingsDialog.addEventListener('close', () => {
+      if (el.settingsDialog.returnValue === 'save') {
+        const nextApi = el.cfgApiUrl.value.trim();
+        const nextSheet = el.cfgSheetId.value.trim();
+        if (nextApi && nextSheet) {
+          saveConfig({ apiUrl: nextApi, spreadsheetId: nextSheet });
+          fetchData();
+        }
+      }
+    });
+
+    el.btnResetCfg.addEventListener('click', () => {
+      el.cfgApiUrl.value = DEFAULT_CONFIG.apiUrl;
+      el.cfgSheetId.value = DEFAULT_CONFIG.spreadsheetId;
+    });
+
+    document.querySelectorAll('.preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        el.cfgSheetId.value = btn.dataset.sheetId;
+      });
+    });
+
+    // Initial load
+    fetchData();
+  </script>
+</body>
+</html>

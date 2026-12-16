@@ -1,8 +1,8 @@
 # Architecture Status & Living Project Dossier — `n8n-kalibrasi`
 
-> **Terakhir Diperbarui:** 2026-12-15  
+> **Terakhir Diperbarui:** 2026-12-16  
 > **Repositori:** `https://github.com/bbyhartanto/kalibrasi`  
-> **Status Umum:** Prototype v0.3.0 **Live & Siap Demo** (Builder API + KAN Pre-Audit + KAN Audit Register) | Checkpoint 1–3 & PostgreSQL Audit Ledger **Dalam Tahap Architecture Plan**
+> **Status Umum:** Prototype v0.3.1 **Live & Siap Demo** (Builder API + KAN Pre-Audit + KAN Audit Register + **Monitoring Order per PO**) | Checkpoint 1–3 & PostgreSQL Audit Ledger **Dalam Tahap Architecture Plan**
 
 ---
 
@@ -22,6 +22,8 @@ Membangun **Spreadsheet-Native Calibration Automation & ISO/IEC 17025 (KAN) Audi
 | **Importable n8n Workflow JSON** | `workflows/json/*.json` | **Ready** | Ekspor JSON standar siap *Import from File* untuk instalasi n8n lokal di macOS (saat Biznet server down) + `docker-compose.local-n8n.yml`. |
 | **n8n Builder API** | `Xg09PVRfewKR1HIi` (`workflows/kalibrasi-builder-api.ts`) | **Published Live (v2.1)** | 4 route `POST /webhook/kalibrasi/builder/{inspect,worksheet,reference,generate}`. Menghasilkan 8 tab identik template dengan 100% rumus live + upsert 4 n8n Data Tables. |
 | **n8n KAN Audit Pack** | `XRodax9rhyrDLmBA` (`workflows/kalibrasi-audit-pack.ts`) | **Published Live (v1.0)** | `POST /webhook/kalibrasi/audit/check` (8 guardrail deterministik ISO 17025) & `GET /webhook/kalibrasi/audit/register` (HTML Dashboard + Radar Standar + CSV Export + Vertical Audit Modal). |
+| **n8n Monitoring PO API** | `LM7TqApUli29OnVC` lokal (`workflows/kalibrasi-monitoring-po-api.ts`) | **Published Live (Local)** | `GET /webhook/kalibrasi/monitoring/po-orders` — membaca live tab `DATA ORDER` dari Google Sheet **`Monitoring Order`** (`15wttY0-IM3178qF9pq8UNIv3orrK40Mw2wa6dO0z5wA`, `gid=626804793`), menormalisasi 67 kolom (`E`–`BO`), dan mengelompokkan seluruh baris Order ID di bawah Master Nomor PO (`37` grup PO, `36` order unik, `228` baris item). |
+| **Monitoring Order per PO (Standalone HTML)** | `monitoring-po-orders.html` | **Live (Zero-Build)** | Halaman HTML standalone terhubung live ke n8n lokal (`CORS *`, buka langsung di browser tanpa Vue/Vite): KPI strip, pencarian & filter multi-kriteria, accordion Master PO (`<details>`/`<summary>`) yang dapat diperluas untuk melihat metadata lengkap Order ID (Identitas, Keuangan, NPWP/Pajak, Ekspedisi) & seluruh baris item (mode Ringkas & Semua Kolom Sheet), Export CSV, serta modal `<dialog>` pengaturan endpoint & preset Spreadsheet ID. |
 | **Master Reference Kalibrasi** | Google Sheet `14VoZHWdxZ0hXiTOdL6Mgd-1LPR4-dWtUj0CuIsrP874` | **Live** | Single source of truth untuk `SM 001`, `SM 002`, `SM 004`, titik koreksi, MPE, dan alat lingkungan (`INLAB`/`ONSITE`). |
 | **Template Aktif** | `1. Timbangan Digital 10 - 100 g` (`17p8zmdnpPf9L5ybTIl04md0YHdjekQ4uwvlpep3_P0s`) | **Live** | Metode `IK DAS MS01` (8 tab lengkap, termasuk fix `Hal 2!W46 =ANALISA!X36` & `cmc!B40..B535`). |
 | **Database Sementara** | 4 n8n Data Tables | **Live** | `kalibrasi_job` (`GuI8ZbSEj72f9g97`), `kalibrasi_reading_error` (`mUWxcumVt3Wzyhjs`), `kalibrasi_repeatability` (`qOK2JTxSP284XxX2`), `kalibrasi_eccentricity` (`EzceNUHy4GpW0D92`). |
@@ -134,6 +136,7 @@ flowchart LR
 
 | Tanggal | Ringkasan Perubahan |
 |---|---|
+| 2026-12-16 | Membangun workflow n8n **`Kalibrasi Monitoring PO Orders API`** (`workflows/kalibrasi-monitoring-po-api.ts` + `workflows/json/kalibrasi-monitoring-po-api.json`, published live di n8n lokal `LM7TqApUli29OnVC` pada `GET /webhook/kalibrasi/monitoring/po-orders`) yang membaca tab `DATA ORDER` dari Google Sheet native **`Monitoring Order`** (`15wttY0-IM3178qF9pq8UNIv3orrK40Mw2wa6dO0z5wA`) dan mengelompokkan seluruh baris Order ID di bawah Master Nomor PO, plus halaman standalone **`monitoring-po-orders.html`** (zero-build HTML/CSS/JS) dengan KPI ringkasan, pencarian/filter, accordion Master PO expandable dengan seluruh informasi Order & baris item, Export CSV, dan modal pengaturan sumber Sheet. |
 | 2026-12-15 | Membangun versi HTML handover interaktif `docs/shipping-and-e2e-traceability-strategy.html` lengkap dengan menu sidebar kiri (*jump-to-context* + native scrollspy/fallback), drawer mobile, visual diagram alur 4 fase, pohon folder Google Drive, 10 kartu skema PostgreSQL, checklist Go-Live persisten, dan mode cetak PDF. |
 | 2026-12-15 | Merancang & menyimpan `docs/SHIPPING_AND_E2E_TRACEABILITY_STRATEGY.md` (strategi shipping multi-lab Managed Single-Tenant + isolasi ISO 17025 §4.2/§7.11, validasi global workflow PO → Order → Kartu Alat → Penerimaan → Email Tiket → Verifikasi Mutu → Shipping & Finance, struktur folder Google Drive 6-tier, dan perluasan skema hybrid menjadi 10 tabel PostgreSQL) serta memperbarui `docs/ARCHITECTURE_STATUS.md`. |
 | 2026-12-14 | Menambahkan laporan HTML interaktif `docs/gsheet-usage-bandwidth.html` (*Gsheet Usage Bandwidth*) berisi rincian aktual Read/Write Google Sheets API per 1 IK (26–30 Read, 18 Write, 0 Apps Script), kalkulator simulasi kapasitas teknisi & volume harian, matriks komitmen SLA klien, dan opsi optimasi 5×–10×. |
