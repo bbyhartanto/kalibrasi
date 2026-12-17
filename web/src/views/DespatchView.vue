@@ -414,40 +414,24 @@ async function resetAllInOrder() {
             </span>
           </div>
 
-          <input
-            v-model="searchQuery"
-            type="search"
-            placeholder="Cari alat, S/N, IK, atau PO..."
-            class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-slate-900/15"
-          />
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
+            <input
+              v-model="searchQuery"
+              type="search"
+              placeholder="Cari alat, S/N, IK, atau PO..."
+              class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+            />
 
-          <div class="flex flex-wrap gap-1">
-            <button
-              type="button"
-              class="px-2 py-0.5 rounded-md text-[10px] font-semibold border cursor-pointer"
-              :class="
-                scopeFilter === 'ALL'
-                  ? 'bg-slate-900 text-white border-slate-900'
-                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-              "
-              @click="scopeFilter = 'ALL'"
+            <select
+              v-model="scopeFilter"
+              aria-label="Filter lingkup kalibrasi"
+              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900/15"
             >
-              Semua
-            </button>
-            <button
-              v-for="sc in availableScopes"
-              :key="sc"
-              type="button"
-              class="px-2 py-0.5 rounded-md text-[10px] font-semibold border cursor-pointer"
-              :class="
-                scopeFilter === sc
-                  ? 'bg-slate-900 text-white border-slate-900'
-                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-              "
-              @click="scopeFilter = sc"
-            >
-              {{ sc }}
-            </button>
+              <option value="ALL">Semua Lingkup ({{ jobs.filter((j) => !j.assigned_technician_id).length }} job)</option>
+              <option v-for="sc in availableScopes" :key="sc" :value="sc">
+                {{ sc }} — {{ SCOPE_LABELS[sc] || sc }}
+              </option>
+            </select>
           </div>
         </div>
 
