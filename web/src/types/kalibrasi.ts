@@ -189,6 +189,8 @@ export interface CalibrationOrderItem {
   pph?: number | null;
   transport_fee?: number | null;
   sub_total?: number | null;
+  total_paid?: number | null;
+  balance_due?: number | null;
   lab: string | null;
   sub_lab: string | null;
   lingkup_code: string | null;
@@ -205,6 +207,7 @@ export interface CalibrationOrderItem {
   work_status: string | null;
   ledger_stage: string;
   cancel_reason: string | null;
+  raw_row?: Record<string, unknown> | null;
 }
 
 export interface FinanceInvoice {

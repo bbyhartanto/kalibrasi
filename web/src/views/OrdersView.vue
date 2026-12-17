@@ -21,6 +21,13 @@ const statusFilter = ref('ALL');
 const sortBy = ref<'ORDER_ASC' | 'ORDER_DESC' | 'VALUE_DESC' | 'DUE_DESC'>('ORDER_ASC');
 const expandedOrders = ref<Record<string, boolean>>({});
 const loadingItems = ref<Record<string, boolean>>({});
+const showAllSheetCols = ref(false);
+
+function rawStr(raw: Record<string, unknown> | null | undefined, key: string): string {
+  if (!raw) return '';
+  const v = raw[key];
+  return v === null || v === undefined ? '' : String(v).trim();
+}
 
 // FM-ADM-02 Print Modal state
 const printDialogRef = ref<HTMLDialogElement | null>(null);
@@ -345,8 +352,21 @@ function statusPillClass(status: string | null | undefined): string {
         <div v-if="expandedOrders[order.no_order]" class="border-t border-slate-200 bg-slate-50/70 p-4 space-y-4">
           <!-- Action Toolbar -->
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="text-xs text-slate-600">
-              Terakhir sync: <b>{{ formatDateId(order.synced_at) }}</b>
+            <div class="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+              <span>Terakhir sync: <b>{{ formatDateId(order.synced_at) }}</b></span>
+              <button
+                v-if="showFinancials"
+                type="button"
+                class="px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer"
+                :class="
+                  showAllSheetCols
+                    ? 'bg-indigo-600 text-white border-indigo-600'
+                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                "
+                @click="showAllSheetCols = !showAllSheetCols"
+              >
+                {{ showAllSheetCols ? 'Mode: Semua Kolom Sheet (E–BO)' : 'Mode: Ringkas (12 Kolom)' }}
+              </button>
             </div>
             <div class="flex flex-wrap gap-2">
               <button
@@ -398,38 +418,173 @@ function statusPillClass(status: string | null | undefined): string {
             <div v-if="loadingItems[order.no_order]" class="p-4 text-xs text-slate-500">
               Memuat daftar alat...
             </div>
-            <table v-else class="w-full text-xs text-left border-collapse">
+            <!-- Ringkas Mode (Matches Monitoring GSheet 12 columns) -->
+            <table v-else-if="!showAllSheetCols || !showFinancials" class="w-full text-xs text-left border-collapse">
               <thead class="bg-slate-100 text-slate-700 border-b border-slate-200">
                 <tr>
-                  <th class="px-3 py-2 font-semibold">Row</th>
-                  <th class="px-3 py-2 font-semibold">Nama Alat</th>
-                  <th class="px-3 py-2 font-semibold text-center">Qty</th>
-                  <th class="px-3 py-2 font-semibold">Lingkup / Lab</th>
-                  <th class="px-3 py-2 font-semibold">No Sertifikat</th>
-                  <th class="px-3 py-2 font-semibold">Tahap Ledger</th>
-                  <th v-if="showFinancials" class="px-3 py-2 font-semibold text-right">Jumlah</th>
+                  <th class="px-3 py-2 font-semibold whitespace-nowrap">Baris</th>
+                  <th class="px-3 py-2 font-semibold min-w-[200px]">Nama Alat / Barang</th>
+                  <th class="px-3 py-2 font-semibold text-right whitespace-nowrap">Qty</th>
+                  <th v-if="showFinancials" class="px-3 py-2 font-semibold text-right whitespace-nowrap">Harga Satuan</th>
+                  <th v-if="showFinancials" class="px-3 py-2 font-semibold text-right whitespace-nowrap">Jumlah</th>
+                  <th v-if="showFinancials" class="px-3 py-2 font-semibold text-right whitespace-nowrap">PPN / PPH</th>
+                  <th class="px-3 py-2 font-semibold whitespace-nowrap">Pelaksana</th>
+                  <th class="px-3 py-2 font-semibold whitespace-nowrap">KAN / Lokasi</th>
+                  <th class="px-3 py-2 font-semibold whitespace-nowrap">Masuk / Target Lab</th>
+                  <th class="px-3 py-2 font-semibold whitespace-nowrap">Selesai Alat / Sert</th>
+                  <th class="px-3 py-2 font-semibold whitespace-nowrap">No Sertifikat</th>
+                  <th class="px-3 py-2 font-semibold whitespace-nowrap">Status</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                <tr v-for="item in store.itemsByOrder[order.no_order] || []" :key="item.id" class="hover:bg-slate-50">
-                  <td class="px-3 py-2 font-mono text-slate-500">{{ item.sheet_row_number }}</td>
-                  <td class="px-3 py-2 font-medium text-slate-900">{{ item.instrument_name }}</td>
-                  <td class="px-3 py-2 text-center">{{ item.qty ?? 1 }} {{ item.unit || '' }}</td>
-                  <td class="px-3 py-2">
-                    <span v-if="item.lingkup_code" class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 font-mono text-[10px] mr-1">
-                      {{ item.lingkup_code }}
-                    </span>
-                    {{ item.lab || '-' }}
+                <tr v-for="item in store.itemsByOrder[order.no_order] || []" :key="item.id" class="hover:bg-slate-50 align-top">
+                  <td class="px-3 py-2 font-mono text-slate-500 whitespace-nowrap">
+                    #{{ item.sheet_row_number }}
+                    <span v-if="item.line_no != null" class="text-[10px] text-slate-400">(L{{ item.line_no }})</span>
                   </td>
-                  <td class="px-3 py-2 font-mono text-slate-700">{{ item.cert_no || '-' }}</td>
                   <td class="px-3 py-2">
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
-                      {{ item.ledger_stage }}
-                    </span>
+                    <div class="font-semibold text-slate-900">{{ item.instrument_name }}</div>
+                    <div
+                      v-if="item.po_number && item.po_number !== order.po_number"
+                      class="text-[10px] font-mono text-sky-700 mt-0.5"
+                    >
+                      PO Baris: {{ item.po_number }}
+                    </div>
                   </td>
-                  <td v-if="showFinancials" class="px-3 py-2 text-right font-mono">
+                  <td class="px-3 py-2 text-right whitespace-nowrap">
+                    {{ item.qty != null ? `${item.qty} ${item.unit || ''}`.trim() : '-' }}
+                  </td>
+                  <td v-if="showFinancials" class="px-3 py-2 text-right font-mono whitespace-nowrap">
+                    {{ formatRupiah(item.unit_price) }}
+                  </td>
+                  <td v-if="showFinancials" class="px-3 py-2 text-right font-mono font-semibold text-slate-900 whitespace-nowrap">
                     {{ formatRupiah(item.amount) }}
                   </td>
+                  <td v-if="showFinancials" class="px-3 py-2 text-right font-mono whitespace-nowrap">
+                    <div>PPN: {{ formatRupiah(item.ppn) }}</div>
+                    <div v-if="item.pph" class="text-[10px] text-slate-500">PPH: {{ formatRupiah(item.pph) }}</div>
+                  </td>
+                  <td class="px-3 py-2 whitespace-nowrap">
+                    <div class="flex items-center gap-1">
+                      <span
+                        v-if="item.lingkup_code"
+                        class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 font-mono text-[10px] font-semibold"
+                      >
+                        {{ item.lingkup_code }}
+                      </span>
+                      <span class="font-medium text-slate-800">{{ item.lab || '-' }}</span>
+                    </div>
+                    <div v-if="item.sub_lab" class="text-[10px] text-slate-500 mt-0.5">
+                      Sub: {{ item.sub_lab }}
+                    </div>
+                  </td>
+                  <td class="px-3 py-2 whitespace-nowrap">
+                    <div class="flex flex-wrap gap-1">
+                      <span
+                        v-if="item.kan_status"
+                        class="px-1.5 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200 text-[10px] font-semibold"
+                      >
+                        {{ item.kan_status }}
+                      </span>
+                      <span
+                        v-if="item.location"
+                        class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-semibold"
+                      >
+                        {{ item.location }}
+                      </span>
+                      <span v-if="!item.kan_status && !item.location" class="text-slate-400">-</span>
+                    </div>
+                  </td>
+                  <td class="px-3 py-2 whitespace-nowrap">
+                    <div>In: {{ formatDateId(item.lab_in_date) }}</div>
+                    <div class="text-[10px] text-slate-500">Target: {{ formatDateId(item.target_date) }}</div>
+                  </td>
+                  <td class="px-3 py-2 whitespace-nowrap">
+                    <div>Alat: {{ formatDateId(item.equipment_done_date) }}</div>
+                    <div class="text-[10px] text-slate-500">Sert: {{ formatDateId(item.cert_done_date) }}</div>
+                  </td>
+                  <td class="px-3 py-2 font-mono text-slate-700 whitespace-nowrap">
+                    {{ item.cert_no || '-' }}
+                  </td>
+                  <td class="px-3 py-2 whitespace-nowrap">
+                    <span
+                      class="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold border"
+                      :class="statusPillClass(item.work_status)"
+                    >
+                      {{ item.work_status || item.ledger_stage }}
+                    </span>
+                    <div v-if="rawStr(item.raw_row, 'statusAS')" class="text-[10px] text-slate-500 mt-0.5">
+                      A-S: {{ rawStr(item.raw_row, 'statusAS') }}
+                    </div>
+                    <div v-if="rawStr(item.raw_row, 'lagDays')" class="text-[10px] text-slate-500">
+                      Lag: {{ rawStr(item.raw_row, 'lagDays') }}
+                    </div>
+                    <div class="text-[10px] text-slate-400 font-mono mt-0.5">
+                      {{ item.ledger_stage }}
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+
+            <!-- Full Sheet Columns Mode (E–BO, commercial roles only) -->
+            <table v-else class="w-full text-xs text-left border-collapse">
+              <thead class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                <tr>
+                  <th class="px-3 py-2 font-semibold whitespace-nowrap">Row</th>
+                  <th class="px-3 py-2 font-semibold whitespace-nowrap">No Order (N)</th>
+                  <th class="px-3 py-2 font-semibold whitespace-nowrap">No PO (Z)</th>
+                  <th class="px-3 py-2 font-semibold min-w-[180px]">Nama Alat (AA)</th>
+                  <th class="px-3 py-2 font-semibold text-right whitespace-nowrap">Qty (AB-AC)</th>
+                  <th class="px-3 py-2 font-semibold text-right whitespace-nowrap">Satuan (AD)</th>
+                  <th class="px-3 py-2 font-semibold text-right whitespace-nowrap">Jumlah (AE)</th>
+                  <th class="px-3 py-2 font-semibold text-right whitespace-nowrap">PPN (AF)</th>
+                  <th class="px-3 py-2 font-semibold text-right whitespace-nowrap">PPH (AG)</th>
+                  <th class="px-3 py-2 font-semibold text-right whitespace-nowrap">Transp (AH)</th>
+                  <th class="px-3 py-2 font-semibold text-right whitespace-nowrap">Sub Total (AI)</th>
+                  <th class="px-3 py-2 font-semibold text-right whitespace-nowrap">Terbayar (AJ)</th>
+                  <th class="px-3 py-2 font-semibold text-right whitespace-nowrap">Sisa (AK)</th>
+                  <th class="px-3 py-2 font-semibold whitespace-nowrap">Lab / Sub (AL-AM)</th>
+                  <th class="px-3 py-2 font-semibold whitespace-nowrap">KAN / Lokasi (AN-AO)</th>
+                  <th class="px-3 py-2 font-semibold whitespace-nowrap">Masuk Lab (AP)</th>
+                  <th class="px-3 py-2 font-semibold whitespace-nowrap">Target (AQ)</th>
+                  <th class="px-3 py-2 font-semibold whitespace-nowrap">Selesai Alat (AS)</th>
+                  <th class="px-3 py-2 font-semibold whitespace-nowrap">Selesai Sert (AT)</th>
+                  <th class="px-3 py-2 font-semibold whitespace-nowrap">No Sert (AU)</th>
+                  <th class="px-3 py-2 font-semibold whitespace-nowrap">Status (R-T)</th>
+                  <th class="px-3 py-2 font-semibold whitespace-nowrap">Invoice / Kwitansi (AV-AW)</th>
+                  <th class="px-3 py-2 font-semibold whitespace-nowrap">Ket Batal (BO)</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr v-for="item in store.itemsByOrder[order.no_order] || []" :key="item.id" class="hover:bg-slate-50 align-top">
+                  <td class="px-3 py-2 font-mono text-slate-500">#{{ item.sheet_row_number }}</td>
+                  <td class="px-3 py-2 font-mono whitespace-nowrap">{{ item.no_order }}</td>
+                  <td class="px-3 py-2 font-mono whitespace-nowrap">{{ item.po_number || '-' }}</td>
+                  <td class="px-3 py-2 font-semibold text-slate-900">{{ item.instrument_name }}</td>
+                  <td class="px-3 py-2 text-right whitespace-nowrap">{{ item.qty != null ? `${item.qty} ${item.unit || ''}`.trim() : '-' }}</td>
+                  <td class="px-3 py-2 text-right font-mono whitespace-nowrap">{{ formatRupiah(item.unit_price) }}</td>
+                  <td class="px-3 py-2 text-right font-mono whitespace-nowrap">{{ formatRupiah(item.amount) }}</td>
+                  <td class="px-3 py-2 text-right font-mono whitespace-nowrap">{{ formatRupiah(item.ppn) }}</td>
+                  <td class="px-3 py-2 text-right font-mono whitespace-nowrap">{{ formatRupiah(item.pph) }}</td>
+                  <td class="px-3 py-2 text-right font-mono whitespace-nowrap">{{ formatRupiah(item.transport_fee) }}</td>
+                  <td class="px-3 py-2 text-right font-mono whitespace-nowrap">{{ formatRupiah(item.sub_total) }}</td>
+                  <td class="px-3 py-2 text-right font-mono whitespace-nowrap">{{ formatRupiah(item.total_paid) }}</td>
+                  <td class="px-3 py-2 text-right font-mono whitespace-nowrap">{{ formatRupiah(item.balance_due) }}</td>
+                  <td class="px-3 py-2 whitespace-nowrap">{{ [item.lab, item.sub_lab].filter(Boolean).join(' / ') || '-' }}</td>
+                  <td class="px-3 py-2 whitespace-nowrap">{{ [item.kan_status, item.location].filter(Boolean).join(' · ') || '-' }}</td>
+                  <td class="px-3 py-2 whitespace-nowrap">{{ formatDateId(item.lab_in_date) }}</td>
+                  <td class="px-3 py-2 whitespace-nowrap">{{ formatDateId(item.target_date) }}</td>
+                  <td class="px-3 py-2 whitespace-nowrap">{{ formatDateId(item.equipment_done_date) }}</td>
+                  <td class="px-3 py-2 whitespace-nowrap">{{ formatDateId(item.cert_done_date) }}</td>
+                  <td class="px-3 py-2 font-mono whitespace-nowrap">{{ item.cert_no || '-' }}</td>
+                  <td class="px-3 py-2 whitespace-nowrap">
+                    {{ [item.work_status, rawStr(item.raw_row, 'statusAS'), rawStr(item.raw_row, 'lagDays')].filter(Boolean).join(' · ') || '-' }}
+                  </td>
+                  <td class="px-3 py-2 font-mono whitespace-nowrap">
+                    {{ [rawStr(item.raw_row, 'invoiceNo'), rawStr(item.raw_row, 'receiptNo')].filter(Boolean).join(' / ') || '-' }}
+                  </td>
+                  <td class="px-3 py-2">{{ item.cancel_reason || '-' }}</td>
                 </tr>
               </tbody>
             </table>
