@@ -527,6 +527,43 @@
       flex-direction: column;
     }
 
+    .order-action-bar {
+      padding: 10px 16px;
+      background: #eff6ff;
+      border-bottom: 1px solid #bfdbfe;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .order-action-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--navy);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .order-action-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn-teal {
+      background: var(--teal);
+      color: #fff;
+    }
+
+    .btn-teal:hover {
+      background: #115e59;
+    }
+
     .order-meta-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -774,6 +811,393 @@
         grid-column: 2 / -1;
       }
     }
+
+    /* FM-ADM-02 (Job Order) Modal & Printable A4 Sheet */
+    dialog.jo-dialog {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 0;
+      width: min(1040px, calc(100% - 24px));
+      max-height: calc(100dvh - 24px);
+      box-shadow: var(--shadow-md);
+      background: #e2e8f0;
+      color: var(--text);
+      overflow: hidden;
+    }
+
+    dialog.jo-dialog[open] {
+      display: flex;
+      flex-direction: column;
+    }
+
+    dialog.jo-dialog::backdrop {
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(2px);
+    }
+
+    .jo-toolbar {
+      background: var(--navy);
+      color: #fff;
+      padding: 12px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .jo-toolbar-title {
+      font-size: 0.92rem;
+      font-weight: 750;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .jo-toolbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      font-size: 0.78rem;
+    }
+
+    .jo-toolbar-controls label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      padding: 5px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .jo-toolbar-controls select,
+    .jo-toolbar-controls input[type="number"] {
+      background: #fff;
+      color: var(--text);
+      border: none;
+      border-radius: 4px;
+      padding: 2px 6px;
+      font: inherit;
+      font-size: 0.78rem;
+    }
+
+    .jo-scroll {
+      overflow: auto;
+      padding: 18px;
+      flex: 1;
+      display: flex;
+      justify-content: center;
+    }
+
+    .jo-sheet {
+      background: #ffffff;
+      color: #000000;
+      width: 210mm;
+      min-height: 297mm;
+      padding: 10mm 11mm;
+      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.2);
+      font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
+      font-size: 9.5pt;
+      line-height: 1.3;
+    }
+
+    .jo-kop {
+      width: 100%;
+      border-collapse: collapse;
+      border: 2px solid #000;
+    }
+
+    .jo-kop td {
+      border: 1px solid #000;
+      padding: 3px 6px;
+      vertical-align: middle;
+    }
+
+    .jo-kop .jo-logo-cell {
+      width: 24%;
+      text-align: center;
+      padding: 6px;
+    }
+
+    .jo-kop .jo-logo-cell img {
+      max-width: 155px;
+      max-height: 70px;
+      object-fit: contain;
+      display: block;
+      margin: 0 auto;
+    }
+
+    .jo-kop .jo-title-main {
+      text-align: center;
+      font-size: 13.5pt;
+      font-weight: 700;
+      padding: 4px 6px;
+    }
+
+    .jo-kop .jo-title-sub {
+      text-align: center;
+      font-size: 11.5pt;
+      padding: 4px 6px;
+    }
+
+    .jo-kop .jo-meta-label {
+      width: 11%;
+      font-size: 9pt;
+      white-space: nowrap;
+    }
+
+    .jo-kop .jo-meta-colon {
+      width: 2%;
+      text-align: center;
+      padding: 2px;
+    }
+
+    .jo-kop .jo-meta-val {
+      width: 14%;
+      font-size: 9pt;
+      font-weight: 600;
+    }
+
+    .jo-kop .jo-address-bar {
+      background: #d8d8d8;
+      text-align: center;
+      font-weight: 700;
+      font-size: 8.5pt;
+      padding: 3px 6px;
+      border-top: 2px solid #000;
+    }
+
+    .jo-info-grid {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 6px;
+      font-size: 8.5pt;
+    }
+
+    .jo-info-grid td {
+      border: 1px solid #000;
+      padding: 3px 5px;
+      vertical-align: middle;
+    }
+
+    .jo-info-lbl {
+      font-weight: 700;
+      width: 12%;
+      background: #fafafa;
+      line-height: 1.2;
+    }
+
+    .jo-info-lbl i {
+      font-weight: 400;
+      font-size: 7.8pt;
+      display: block;
+    }
+
+    .jo-items-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 6px;
+      font-size: 8.5pt;
+    }
+
+    .jo-items-table th,
+    .jo-items-table td {
+      border: 1px solid #000;
+      padding: 3px 5px;
+      vertical-align: middle;
+    }
+
+    .jo-items-table thead tr.jo-th-main th {
+      background: #d8d8d8;
+      text-align: center;
+      font-weight: 700;
+    }
+
+    .jo-items-table thead tr.jo-th-num th {
+      background: #000;
+      color: #fff;
+      text-align: center;
+      font-size: 8pt;
+      padding: 2px 4px;
+    }
+
+    .jo-items-table .jo-chk {
+      width: 18px;
+      text-align: center;
+      padding: 2px;
+    }
+
+    .jo-items-table .jo-blank-row td {
+      height: 22px;
+    }
+
+    .jo-items-table .jo-r {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .jo-items-table .jo-c {
+      text-align: center;
+    }
+
+    .jo-bottom-grid {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 8px;
+      margin-top: 6px;
+      font-size: 8.5pt;
+    }
+
+    .jo-cert-box {
+      border: 1px solid #000;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .jo-cert-sec {
+      padding: 4px 6px;
+      border-bottom: 1px solid #000;
+    }
+
+    .jo-cert-sec:last-child {
+      border-bottom: none;
+    }
+
+    .jo-totals-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .jo-totals-table td {
+      border: 1px solid #000;
+      padding: 3px 6px;
+    }
+
+    .jo-totals-table tr.jo-grand td {
+      font-weight: 700;
+      font-size: 9.5pt;
+      background: #f3f4f6;
+    }
+
+    .jo-terms-wrap {
+      display: grid;
+      grid-template-columns: 1.75fr 1fr;
+      gap: 6px;
+      margin-top: 8px;
+      font-size: 8pt;
+    }
+
+    .jo-terms-box {
+      border: 2px solid #000;
+      padding: 6px 8px;
+    }
+
+    .jo-terms-box h4 {
+      margin: 0 0 4px;
+      font-size: 8.5pt;
+      text-transform: uppercase;
+    }
+
+    .jo-terms-list {
+      margin: 0;
+      padding-left: 16px;
+    }
+
+    .jo-terms-list li {
+      margin-bottom: 3px;
+    }
+
+    .jo-checkbox-inline {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      border: 1px solid #000;
+      text-align: center;
+      line-height: 10px;
+      font-size: 9px;
+      font-weight: 700;
+      vertical-align: middle;
+      margin-right: 3px;
+    }
+
+    .jo-sig-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .jo-sig-card {
+      border: 2px solid #000;
+      padding: 6px 8px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 98px;
+    }
+
+    .jo-sig-card .jo-sig-head {
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .jo-sig-card .jo-sig-head i {
+      font-weight: 400;
+      display: block;
+    }
+
+    .jo-sig-lines {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: 52px 1fr;
+      gap: 3px 4px;
+      font-size: 8pt;
+    }
+
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 8mm;
+      }
+      body > header,
+      body > main,
+      #settingsDialog,
+      .jo-toolbar {
+        display: none !important;
+      }
+      body {
+        background: #fff !important;
+        margin: 0 !important;
+      }
+      dialog.jo-dialog {
+        position: static !important;
+        width: 100% !important;
+        max-height: none !important;
+        border: none !important;
+        box-shadow: none !important;
+        background: #fff !important;
+        overflow: visible !important;
+      }
+      dialog.jo-dialog::backdrop {
+        display: none !important;
+      }
+      .jo-scroll {
+        padding: 0 !important;
+        overflow: visible !important;
+        display: block !important;
+      }
+      .jo-sheet {
+        width: 100% !important;
+        min-height: auto !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -945,6 +1369,37 @@
     </form>
   </dialog>
 
+  <dialog id="jobOrderDialog" class="jo-dialog" closedby="any" aria-labelledby="joDialogTitle">
+    <div class="jo-toolbar">
+      <div class="jo-toolbar-title">
+        <span id="joDialogTitle">FM-ADM-02 — Bukti Pesan (Job Order)</span>
+      </div>
+      <div class="jo-toolbar-controls">
+        <label>
+          Mode:
+          <select id="joModeSelect">
+            <option value="FULL">Full Pre-Filled (Batch Lengkap)</option>
+            <option value="BLANK">Blanko Header (Tulis Tangan)</option>
+          </select>
+        </label>
+        <label>
+          <input id="joShowPrice" type="checkbox" checked>
+          Tampilkan Harga
+        </label>
+        <label>
+          Baris Kosong:
+          <input id="joBlankRows" type="number" min="0" max="20" value="2" style="width:48px;">
+        </label>
+        <button id="btnJoNewTab" type="button" class="btn btn-header btn-sm">Buka Tab Baru</button>
+        <button id="btnJoPrint" type="button" class="btn btn-primary btn-sm">Print / Save PDF</button>
+        <button id="btnJoClose" type="button" class="btn btn-header btn-sm">Tutup</button>
+      </div>
+    </div>
+    <div class="jo-scroll">
+      <div id="joSheetContainer" class="jo-sheet"></div>
+    </div>
+  </dialog>
+
   <script>
     const DEFAULT_CONFIG = {
       apiUrl: 'http://localhost:5678/webhook/kalibrasi/monitoring/po-orders',
@@ -992,7 +1447,18 @@
       cfgApiUrl: document.getElementById('cfgApiUrl'),
       cfgSheetId: document.getElementById('cfgSheetId'),
       btnResetCfg: document.getElementById('btnResetCfg'),
+      joDialog: document.getElementById('jobOrderDialog'),
+      joDialogTitle: document.getElementById('joDialogTitle'),
+      joModeSelect: document.getElementById('joModeSelect'),
+      joShowPrice: document.getElementById('joShowPrice'),
+      joBlankRows: document.getElementById('joBlankRows'),
+      joSheetContainer: document.getElementById('joSheetContainer'),
+      btnJoNewTab: document.getElementById('btnJoNewTab'),
+      btnJoPrint: document.getElementById('btnJoPrint'),
+      btnJoClose: document.getElementById('btnJoClose'),
     };
+
+    let activeJoOrder = null;
 
     function loadConfig() {
       try {
@@ -1401,6 +1867,21 @@
             </summary>
 
             <div class="order-body">
+              <div class="order-action-bar">
+                <div class="order-action-label">
+                  <span>Dokumen Order <strong class="mono">${esc(ord.noOrder)}</strong></span>
+                  <span class="badge badge-blue">FM-ADM-02 / Job Order</span>
+                </div>
+                <div class="order-action-btns">
+                  <button type="button" class="btn btn-teal btn-sm btn-open-jo" data-order-key="${esc(ord.noOrder)}" data-mode="FULL">
+                    Cetak FM-ADM-02 (Full Pre-Filled)
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm btn-open-jo" data-order-key="${esc(ord.noOrder)}" data-mode="BLANK">
+                    Cetak FM-ADM-02 (Blanko Header)
+                  </button>
+                </div>
+              </div>
+
               <div class="order-meta-grid">
                 <div class="meta-panel">
                   <h3>1. Identitas Pemilik &amp; Sertifikat</h3>
@@ -1577,6 +2058,295 @@
       btn.addEventListener('click', () => {
         el.cfgSheetId.value = btn.dataset.sheetId;
       });
+    });
+
+    // Indonesian Terbilang converter (fixes Excel #VALUE! bug)
+    function terbilangInt(n) {
+      const num = Math.floor(Math.abs(Number(n) || 0));
+      if (num === 0) return 'Nol';
+      const words = ['', 'Satu', 'Dua', 'Tiga', 'Empat', 'Lima', 'Enam', 'Tujuh', 'Delapan', 'Sembilan', 'Sepuluh', 'Sebelas'];
+      function helper(x) {
+        if (x < 12) return words[x];
+        if (x < 20) return helper(x - 10) + ' Belas';
+        if (x < 100) return helper(Math.floor(x / 10)) + ' Puluh' + (x % 10 ? ' ' + helper(x % 10) : '');
+        if (x < 200) return 'Seratus' + (x - 100 ? ' ' + helper(x - 100) : '');
+        if (x < 1000) return helper(Math.floor(x / 100)) + ' Ratus' + (x % 100 ? ' ' + helper(x % 100) : '');
+        if (x < 2000) return 'Seribu' + (x - 1000 ? ' ' + helper(x - 1000) : '');
+        if (x < 1000000) return helper(Math.floor(x / 1000)) + ' Ribu' + (x % 1000 ? ' ' + helper(x % 1000) : '');
+        if (x < 1000000000) return helper(Math.floor(x / 1000000)) + ' Juta' + (x % 1000000 ? ' ' + helper(x % 1000000) : '');
+        if (x < 1000000000000) return helper(Math.floor(x / 1000000000)) + ' Miliar' + (x % 1000000000 ? ' ' + helper(x % 1000000000) : '');
+        return helper(Math.floor(x / 1000000000000)) + ' Triliun' + (x % 1000000000000 ? ' ' + helper(x % 1000000000000) : '');
+      }
+      return helper(num).replace(/\s+/g, ' ').trim();
+    }
+
+    function terbilangRupiah(n) {
+      const val = Math.round(Number(n) || 0);
+      if (val <= 0) return '-';
+      return '(' + terbilangInt(val) + ' Rupiah)';
+    }
+
+    function buildJobOrderMarkup(ord, mode, showPrice, blankCount) {
+      const isBlank = mode === 'BLANK';
+      const rows = isBlank ? [] : (ord.rows || []);
+      const extraRows = Math.max(0, Math.min(20, Number(blankCount) || 0));
+
+      const transportSum = (ord.rows || []).reduce((acc, r) => acc + (r.transportFee || 0), 0);
+      const totalItemsRp = ord.itemsAmountSum || 0;
+      const ppnRp = ord.ppnSum || 0;
+      const pphRp = ord.pphSum || 0;
+      const grandTotalRp = (ord.subTotal && ord.subTotal > 0)
+        ? ord.subTotal
+        : (totalItemsRp + ppnRp - pphRp + transportSum);
+
+      const locs = (ord.locations || []).map((l) => String(l).toUpperCase().replace(/\s+/g, ''));
+      const isInlab = locs.some((l) => l.includes('INLAB'));
+      const isOnsite = locs.some((l) => l.includes('ONSITE'));
+
+      const itemRowsHtml = rows.map((r, idx) => `
+        <tr>
+          <td class="jo-c">${idx + 1}</td>
+          <td>${esc(r.instrumentName || '-')}</td>
+          <td class="jo-chk"></td><td class="jo-chk"></td>
+          <td class="jo-chk"></td><td class="jo-chk"></td>
+          <td class="jo-chk"></td><td class="jo-chk"></td>
+          <td class="jo-chk"></td><td class="jo-chk"></td>
+          ${showPrice ? `<td class="jo-r">${r.unitPrice != null ? fmtRp(r.unitPrice) : '-'}</td>` : ''}
+          <td class="jo-c">${r.qty != null ? esc(r.qty) + ' ' + esc(r.unit || '') : '-'}</td>
+          ${showPrice ? `<td class="jo-r">${r.amount != null ? fmtRp(r.amount) : '-'}</td>` : ''}
+        </tr>
+      `).join('');
+
+      const blankRowsHtml = Array.from({ length: extraRows }, (_, idx) => `
+        <tr class="jo-blank-row">
+          <td class="jo-c">${rows.length + idx + 1}</td>
+          <td></td>
+          <td class="jo-chk"></td><td class="jo-chk"></td>
+          <td class="jo-chk"></td><td class="jo-chk"></td>
+          <td class="jo-chk"></td><td class="jo-chk"></td>
+          <td class="jo-chk"></td><td class="jo-chk"></td>
+          ${showPrice ? '<td></td>' : ''}
+          <td></td>
+          ${showPrice ? '<td></td>' : ''}
+        </tr>
+      `).join('');
+
+      const poDisplay = (ord.poNumbers && ord.poNumbers.length) ? ord.poNumbers.join(', ') : '-';
+
+      return `
+        <table class="jo-kop">
+          <tr>
+            <td class="jo-logo-cell" rowspan="3">
+              <img src="assets/das-logo.jpg" alt="Logo PT. Digital Akurasi Sistem">
+            </td>
+            <td class="jo-title-main">Laboratorium Kalibrasi</td>
+            <td class="jo-meta-label">No.</td>
+            <td class="jo-meta-colon">:</td>
+            <td class="jo-meta-val">FM-ADM-02</td>
+          </tr>
+          <tr>
+            <td class="jo-title-main">PT. DIGITAL AKURASI SISTEM</td>
+            <td class="jo-meta-label">Revision</td>
+            <td class="jo-meta-colon">:</td>
+            <td class="jo-meta-val">01 / 00</td>
+          </tr>
+          <tr>
+            <td class="jo-title-sub">Form Order / <i>Form Order</i> &mdash; <strong>Bukti Pesan (Job Order)</strong></td>
+            <td class="jo-meta-label">App. Date</td>
+            <td class="jo-meta-colon">:</td>
+            <td class="jo-meta-val">22/12/2022</td>
+          </tr>
+          <tr>
+            <td colspan="5" class="jo-address-bar">
+              Jl. Batujajar Regency II H, Blok AH 5-7 Kec. Padalarang, Kab. Bandung Barat<br>
+              Homepage: www.daskal.com | eMail: info@daskal.co.id | Phone: 022-86673367 | Hotline: 082118448225
+            </td>
+          </tr>
+        </table>
+
+        <table class="jo-info-grid">
+          <tr>
+            <td class="jo-info-lbl">Nama Perusahaan<i>Company</i></td>
+            <td style="width:31%;"><strong>${esc(ord.poCompany || '-')}</strong></td>
+            <td class="jo-info-lbl">NO. PO<i>PO. No</i></td>
+            <td class="mono" style="width:17%;">${esc(poDisplay)}</td>
+            <td class="jo-info-lbl">Telp / Fax<i>Phone / Fax</i></td>
+            <td style="width:16%;">${esc(ord.phone || '-')}</td>
+          </tr>
+          <tr>
+            <td class="jo-info-lbl">Alamat<i>Address</i></td>
+            <td>${esc(ord.poAddress || '-')}</td>
+            <td class="jo-info-lbl">No. Order<i>Order. No</i></td>
+            <td class="mono"><strong>${esc(ord.noOrder)}</strong></td>
+            <td class="jo-info-lbl">eMail<i>eMail</i></td>
+            <td>${esc(ord.email || '-')}</td>
+          </tr>
+          <tr>
+            <td class="jo-info-lbl">Jenis Pekerjaan<i>Type of Work</i></td>
+            <td><strong>CALIBRATION</strong> / TRAINING / TRADING / CONSULTING / REPAIR-MAINTENANCE</td>
+            <td class="jo-info-lbl">Kontak<i>Contact</i></td>
+            <td>${esc(ord.pic || '-')}</td>
+            <td class="jo-info-lbl">Tgl. Pesan<i>Date of Order</i></td>
+            <td>${esc(ord.orderDate || '-')}</td>
+          </tr>
+        </table>
+
+        <table class="jo-items-table">
+          <thead>
+            <tr class="jo-th-main">
+              <th rowspan="2" style="width:28px;">No</th>
+              <th rowspan="2">Nama Alat / <i>Eq. Name</i></th>
+              <th colspan="8">Acceptance Test</th>
+              ${showPrice ? '<th rowspan="2" style="width:92px;">Harga Satuan<br><i>Unit Price</i></th>' : ''}
+              <th rowspan="2" style="width:58px;">Jml / <i>Qty</i></th>
+              ${showPrice ? '<th rowspan="2" style="width:96px;">Total / <i>Total Rp</i></th>' : ''}
+            </tr>
+            <tr class="jo-th-main">
+              <th colspan="2">Fisik</th>
+              <th colspan="2">Fungsi</th>
+              <th colspan="2">SDM</th>
+              <th colspan="2">STD</th>
+            </tr>
+            <tr class="jo-th-num">
+              <th>1</th>
+              <th>2</th>
+              <th colspan="2">3</th>
+              <th colspan="2">4</th>
+              <th colspan="2">5</th>
+              <th colspan="2">6</th>
+              ${showPrice ? '<th>7</th>' : ''}
+              <th>${showPrice ? '8' : '7'}</th>
+              ${showPrice ? '<th>9</th>' : ''}
+            </tr>
+          </thead>
+          <tbody>
+            ${itemRowsHtml}
+            ${blankRowsHtml}
+          </tbody>
+        </table>
+
+        <div class="jo-bottom-grid" style="${showPrice ? '' : 'grid-template-columns:1fr;'}">
+          <div class="jo-cert-box">
+            <div class="jo-cert-sec">
+              <div style="font-weight:700;margin-bottom:3px;">Sertifikat Dibuat Atas Nama :</div>
+              <div><strong>Nama :</strong> ${esc(ord.certCompany || ord.poCompany || '-')}</div>
+              <div><strong>Alamat :</strong> ${esc(ord.certAddress || ord.poAddress || '-')}</div>
+            </div>
+            <div class="jo-cert-sec" style="min-height:36px;">
+              <strong>Catatan :</strong> ${isBlank ? 'Mode Blanko Header (daftar alat diisi saat penerimaan / acceptance test).' : esc(ord.cancelReason || '')}
+            </div>
+            ${showPrice ? `
+              <div class="jo-cert-sec">
+                <strong>Terbilang :</strong> <i>${isBlank ? '..............................................................................' : esc(terbilangRupiah(grandTotalRp))}</i>
+              </div>
+            ` : ''}
+          </div>
+
+          ${showPrice ? `
+            <table class="jo-totals-table">
+              <tr><td>Total :</td><td class="jo-r">${isBlank ? '' : fmtRp(totalItemsRp)}</td></tr>
+              <tr><td>Diskon :</td><td class="jo-r"></td></tr>
+              <tr><td>Sub Total :</td><td class="jo-r">${isBlank ? '' : fmtRp(totalItemsRp)}</td></tr>
+              <tr><td>PPn :</td><td class="jo-r">${isBlank ? '' : (ppnRp ? fmtRp(ppnRp) : '-')}</td></tr>
+              <tr><td>PPh :</td><td class="jo-r">${isBlank ? '' : (pphRp ? fmtRp(pphRp) : '-')}</td></tr>
+              <tr><td>Transportasi &amp; akomodasi teknis :</td><td class="jo-r">${isBlank ? '' : (transportSum ? fmtRp(transportSum) : '-')}</td></tr>
+              <tr class="jo-grand"><td>Grand Total :</td><td class="jo-r">${isBlank ? '' : fmtRp(grandTotalRp)}</td></tr>
+            </table>
+          ` : ''}
+        </div>
+
+        <div class="jo-terms-wrap">
+          <div class="jo-terms-box">
+            <h4>PERJANJIAN KERJA :</h4>
+            <ol class="jo-terms-list">
+              <li>
+                Kalibrasi dilakukan di :
+                <span class="jo-checkbox-inline">${isInlab ? '&#10003;' : '&nbsp;'}</span>Inlab &nbsp;&nbsp;
+                <span class="jo-checkbox-inline">${isOnsite ? '&#10003;' : '&nbsp;'}</span>Onsite
+              </li>
+              <li>Waktu penyelesaian pekerjaan : _______ Hari Kerja</li>
+              <li>Formulir ini mohon dibawa pada saat pengambilan alat dan sertifikat yang sudah selesai.</li>
+              <li>Laboratorium Kalibrasi PT. Digital Akurasi Sistem tidak bertanggung jawab atas kerusakan ataupun atas ketidaksesuaian jumlah alat yang dikirim atau diterima melalui Kiriman paket/POS.</li>
+              <li>Alat yang tidak diambil dalam 3 bulan sejak JO ini diterbitkan bukan merupakan tanggung jawab PT. Digital Akurasi Sistem.</li>
+              <li>Cara pembayaran sesuai dengan SPK/PO yang telah diterbitkan atas persetujuan kedua belah pihak.</li>
+              <li>Biaya total kalibrasi / transaksi dibawah Rp.3.000.000 dibayar tunai pada saat pengambilan sertifikat.</li>
+              <li>Invoice dikirimkan paling lambat 1 minggu setelah pekerjaan selesai.</li>
+              <li>Pembayaran dilakukan paling lambat _____ hari kerja sejak invoice diterima.</li>
+              <li>Pembayaran transfer : ____________________________________________</li>
+            </ol>
+          </div>
+
+          <div class="jo-sig-stack">
+            <div class="jo-sig-card">
+              <div class="jo-sig-head">Pemohon /<i>Request By</i></div>
+              <div class="jo-sig-lines">
+                <span><strong>Ttd /</strong> <i>Sign</i></span><span>: ___________________</span>
+                <span><strong>Nama /</strong> <i>Name</i></span><span>: ${esc(ord.pic || '___________________')}</span>
+                <span><strong>Tgl /</strong> <i>Date</i></span><span>: ${esc(ord.orderDate || '___________________')}</span>
+              </div>
+            </div>
+
+            <div class="jo-sig-card">
+              <div class="jo-sig-head">Petugas Administrasi /<i>Administrative Officer</i></div>
+              <div class="jo-sig-lines">
+                <span><strong>Ttd /</strong> <i>Sign</i></span><span>: ___________________</span>
+                <span><strong>Nama /</strong> <i>Name</i></span><span>: ___________________</span>
+                <span><strong>Tgl /</strong> <i>Date</i></span><span>: ___________________</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderActiveJobOrder() {
+      if (!activeJoOrder) return;
+      const mode = el.joModeSelect.value;
+      const showPrice = el.joShowPrice.checked;
+      const blankCount = el.joBlankRows.value;
+      el.joDialogTitle.textContent = 'FM-ADM-02 (Job Order) — ' + activeJoOrder.noOrder + (mode === 'BLANK' ? ' · Blanko Header' : ' · Full Pre-Filled');
+      el.joSheetContainer.innerHTML = buildJobOrderMarkup(activeJoOrder, mode, showPrice, blankCount);
+    }
+
+    function openJobOrderPreview(orderKey, mode) {
+      const ord = (payloadData?.ordersList || []).find((o) => o.noOrder === orderKey);
+      if (!ord) return;
+      activeJoOrder = ord;
+      el.joModeSelect.value = mode === 'BLANK' ? 'BLANK' : 'FULL';
+      el.joBlankRows.value = mode === 'BLANK' ? '12' : '2';
+      el.joShowPrice.checked = true;
+      renderActiveJobOrder();
+      el.joDialog.showModal();
+    }
+
+    // Event delegation for FM-ADM-02 buttons inside Order overview
+    el.accordion.addEventListener('click', (event) => {
+      const btn = event.target.closest('.btn-open-jo');
+      if (!btn) return;
+      openJobOrderPreview(btn.dataset.orderKey, btn.dataset.mode);
+    });
+
+    el.joModeSelect.addEventListener('change', () => {
+      el.joBlankRows.value = el.joModeSelect.value === 'BLANK' ? '12' : '2';
+      renderActiveJobOrder();
+    });
+    el.joShowPrice.addEventListener('change', renderActiveJobOrder);
+    el.joBlankRows.addEventListener('input', renderActiveJobOrder);
+
+    el.btnJoClose.addEventListener('click', () => el.joDialog.close());
+    el.joDialog.addEventListener('click', (event) => {
+      if (event.target === el.joDialog) el.joDialog.close();
+    });
+    el.btnJoPrint.addEventListener('click', () => window.print());
+
+    el.btnJoNewTab.addEventListener('click', () => {
+      if (!activeJoOrder) return;
+      const styles = document.querySelector('style').textContent;
+      const bodyHtml = el.joSheetContainer.innerHTML;
+      const popup = window.open('', '_blank');
+      if (!popup) return;
+      popup.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>FM-ADM-02 — ${esc(activeJoOrder.noOrder)}</title><style>${styles} body{background:#fff;margin:0;padding:10mm;} .jo-sheet{box-shadow:none;margin:0 auto;padding:0;}</style></head><body><div class="jo-sheet">${bodyHtml}</div></body></html>`);
+      popup.document.close();
     });
 
     fetchData();
