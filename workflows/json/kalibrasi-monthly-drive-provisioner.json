@@ -1,0 +1,942 @@
+{
+  "name": "Kalibrasi Monthly Drive Provisioner",
+  "nodes": [
+    {
+      "id": "28ea0f53-3b81-4064-8e28-b051b8e99f59",
+      "name": "POST Provision Month",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "kalibrasi/drive/provision-month",
+        "authentication": "none",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "webhookId": "3000042f-b9a2-4b5c-ab83-69ac244a1101"
+    },
+    {
+      "id": "2e4c6c92-d08c-44f1-9c40-fea213ed6829",
+      "name": "Parse Provision Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        208
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "\nconst raw = $input.first().json || {};\nconst body = raw.body && typeof raw.body === 'object' ? raw.body : raw;\nconst query = raw.query && typeof raw.query === 'object' ? raw.query : {};\n\nconst now = new Date();\nconst year = Number(body.year ?? query.year ?? now.getFullYear());\nconst month = Number(body.month ?? query.month ?? (now.getMonth() + 1));\nconst rootFolderId = String(body.rootFolderId ?? query.rootFolderId ?? '1eg0sQ88ZaPKejhIbJ6c-It8EjlASyzTm').trim();\nconst createMonitoringSheet = body.createMonitoringSheet !== false && String(query.createMonitoringSheet || 'true') !== 'false';\n\nconst monthNames = [\n  'January', 'February', 'March', 'April', 'May', 'June',\n  'July', 'August', 'September', 'October', 'November', 'December',\n];\n\nif (!Number.isInteger(year) || year < 2020 || year > 2050 || !Number.isInteger(month) || month < 1 || month > 12) {\n  throw new Error('Parameter year (2020-2050) atau month (1-12) tidak valid.');\n}\n\nconst mm = String(month).padStart(2, '0');\nconst yearFolderName = String(year);\nconst monthFolderName = mm + '_' + monthNames[month - 1];\nconst monitoringSheetName = 'Monitoring_Order_' + year + '_' + mm;\n\nconst monthSubfolders = [\n  '00_PO_Masuk',\n  '01_Job_Order',\n  '02_Invoice',\n  '03_Kwitansi',\n  '04_Faktur_Pajak',\n  '05_Tanda_Terima_&_Kartu_Alat',\n  '06_Sertifikat_Final',\n  '07_Worksheet',\n];\n\nconst worksheetScopes = [\n  { code: 'DM', folder: '01_Dimensi', label: 'Dimensi' },\n  { code: 'GY', folder: '02_Gaya', label: 'Gaya' },\n  { code: 'KL', folder: '03_Kelistrikan', label: 'Kelistrikan' },\n  { code: 'MS', folder: '04_Massa', label: 'Massa' },\n  { code: 'SH', folder: '05_Suhu', label: 'Suhu' },\n  { code: 'PR', folder: '06_Tekanan', label: 'Tekanan' },\n  { code: 'VL', folder: '07_Volumetrik', label: 'Volumetrik' },\n  { code: 'WF', folder: '08_Waktu_Frekuensi', label: 'Waktu & Frekuensi' },\n];\n\nreturn [{\n  json: {\n    year,\n    month,\n    mm,\n    yearMonth: year + '-' + mm,\n    rootFolderId,\n    yearFolderName,\n    monthFolderName,\n    monitoringSheetName,\n    createMonitoringSheet,\n    monthSubfolders,\n    worksheetScopes,\n    yearQuery: \"name = '\" + yearFolderName + \"' and '\" + rootFolderId + \"' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false\",\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "10e13dd4-5f47-4973-ac6b-8843940793fc",
+      "name": "Find Year Folder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        496,
+        208
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/drive/v3/files?q={{ encodeURIComponent($json.yearQuery) }}&fields=files(id,name,webViewLink)&supportsAllDrives=true&includeItemsFromAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "832ae137-5600-48fa-96cc-15cebebfeb53",
+      "name": "Check Year Folder Status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        208
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "\nconst req = $('Parse Provision Request').first().json;\nconst res = $input.first().json || {};\nconst files = res.body?.files || [];\nconst existing = files[0] || null;\nreturn [{\n  json: {\n    ...req,\n    needCreateYear: !existing,\n    yearFolderId: existing?.id || null,\n    yearFolderUrl: existing?.webViewLink || null,\n    yearStatus: existing ? 'existing' : 'creating',\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "85e5e975-c15c-49ea-acbc-91157268723f",
+      "name": "Create Year Folder?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        944,
+        208
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "need-year",
+              "leftValue": "={{ $json.needCreateYear }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "f1b23c79-8a84-4ee6-960d-5af1a7c5f9a1",
+      "name": "Create Year Folder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1168,
+        128
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/drive/v3/files?fields=id,name,webViewLink&supportsAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $json.yearFolderName, mimeType: \"application/vnd.google-apps.folder\", parents: [$json.rootFolderId] }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "9ba5bb19-96f6-4825-9b87-8fc55c30a22c",
+      "name": "Resolve Year & Build Month Query",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1392,
+        208
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "\nconst req = $('Parse Provision Request').first().json;\nconst prev = $('Check Year Folder Status').first().json;\nconst incoming = $input.first().json || {};\n\nlet yearFolderId = prev.yearFolderId;\nlet yearFolderUrl = prev.yearFolderUrl;\nlet yearStatus = prev.yearStatus;\n\nif (prev.needCreateYear) {\n  if ((incoming.statusCode || 200) >= 400 || !incoming.body?.id) {\n    throw new Error('Gagal membuat folder tahun ' + req.yearFolderName + ': ' + JSON.stringify(incoming.body || incoming));\n  }\n  yearFolderId = incoming.body.id;\n  yearFolderUrl = incoming.body.webViewLink || ('https://drive.google.com/drive/folders/' + yearFolderId);\n  yearStatus = 'created';\n}\n\nreturn [{\n  json: {\n    ...req,\n    yearFolderId,\n    yearFolderUrl,\n    yearStatus,\n    monthQuery: \"name = '\" + req.monthFolderName + \"' and '\" + yearFolderId + \"' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false\",\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "c7eeaf22-35ee-4974-92e4-6b4c9879b986",
+      "name": "Find Month Folder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1616,
+        208
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/drive/v3/files?q={{ encodeURIComponent($json.monthQuery) }}&fields=files(id,name,webViewLink)&supportsAllDrives=true&includeItemsFromAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "f6036694-c23a-4a2f-9c27-5e5e3b3968f5",
+      "name": "Check Month Folder Status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1840,
+        208
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "\nconst yr = $('Resolve Year & Build Month Query').first().json;\nconst res = $input.first().json || {};\nconst files = res.body?.files || [];\nconst existing = files[0] || null;\nreturn [{\n  json: {\n    ...yr,\n    needCreateMonth: !existing,\n    monthFolderId: existing?.id || null,\n    monthFolderUrl: existing?.webViewLink || null,\n    monthStatus: existing ? 'existing' : 'creating',\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "9ac5ee4c-16d5-444e-b439-e6d293df661a",
+      "name": "Create Month Folder?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2064,
+        208
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "need-month",
+              "leftValue": "={{ $json.needCreateMonth }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "8b2ede84-7fc8-4a28-9657-5b94d3e487b1",
+      "name": "Create Month Folder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2288,
+        128
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/drive/v3/files?fields=id,name,webViewLink&supportsAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $json.monthFolderName, mimeType: \"application/vnd.google-apps.folder\", parents: [$json.yearFolderId] }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "8824b324-0bca-411b-8b8b-212ab77e9cc5",
+      "name": "Resolve Month Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2512,
+        208
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "\nconst prev = $('Check Month Folder Status').first().json;\nconst incoming = $input.first().json || {};\n\nlet monthFolderId = prev.monthFolderId;\nlet monthFolderUrl = prev.monthFolderUrl;\nlet monthStatus = prev.monthStatus;\n\nif (prev.needCreateMonth) {\n  if ((incoming.statusCode || 200) >= 400 || !incoming.body?.id) {\n    throw new Error('Gagal membuat folder bulan ' + prev.monthFolderName + ': ' + JSON.stringify(incoming.body || incoming));\n  }\n  monthFolderId = incoming.body.id;\n  monthFolderUrl = incoming.body.webViewLink || ('https://drive.google.com/drive/folders/' + monthFolderId);\n  monthStatus = 'created';\n}\n\nreturn [{\n  json: {\n    ...prev,\n    monthFolderId,\n    monthFolderUrl,\n    monthStatus,\n    childrenQuery: \"'\" + monthFolderId + \"' in parents and trashed = false\",\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "bba3c272-8ec4-4064-b64b-3ccd7bf43317",
+      "name": "List Existing Month Children",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        800,
+        208
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/drive/v3/files?q={{ encodeURIComponent($json.childrenQuery) }}&pageSize=100&fields=files(id,name,mimeType,webViewLink)&supportsAllDrives=true&includeItemsFromAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "1c75e890-79b7-4713-81d9-c5a2c8d8b947",
+      "name": "Plan Missing Month Items",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1024,
+        208
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "\nconst ctx = $('Resolve Month Context').first().json;\nconst existingFiles = $input.first().json?.body?.files || [];\nconst existingNames = new Set(existingFiles.map((f) => String(f.name || '').trim()));\n\nconst missing = [];\nfor (const folderName of ctx.monthSubfolders) {\n  if (!existingNames.has(folderName)) {\n    missing.push({\n      needCreate: true,\n      kind: 'folder',\n      name: folderName,\n      mimeType: 'application/vnd.google-apps.folder',\n      parentId: ctx.monthFolderId,\n    });\n  }\n}\n\nif (ctx.createMonitoringSheet && !existingNames.has(ctx.monitoringSheetName)) {\n  missing.push({\n    needCreate: true,\n    kind: 'sheet',\n    name: ctx.monitoringSheetName,\n    mimeType: 'application/vnd.google-apps.spreadsheet',\n    parentId: ctx.monthFolderId,\n  });\n}\n\nif (missing.length === 0) {\n  return [{ json: { needCreate: false } }];\n}\n\nreturn missing.map((item) => ({ json: item }));\n"
+      }
+    },
+    {
+      "id": "054e2187-1d37-41f0-9ff8-ea664fdc953d",
+      "name": "Create Month Items?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1248,
+        208
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "need-month-children",
+              "leftValue": "={{ $json.needCreate }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "21bf5fca-0cac-455f-a6a5-c0a151e319b0",
+      "name": "Create Missing Month Item",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1472,
+        128
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/drive/v3/files?fields=id,name,mimeType,webViewLink&supportsAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $json.name, mimeType: $json.mimeType, parents: [$json.parentId] }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "515677e6-13ca-4ccf-845d-1f711b4f0f5d",
+      "name": "List Month Children (Authoritative)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1696,
+        208
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/drive/v3/files?q={{ encodeURIComponent($(\"Resolve Month Context\").first().json.childrenQuery) }}&pageSize=100&fields=files(id,name,mimeType,webViewLink)&supportsAllDrives=true&includeItemsFromAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "executeOnce": true,
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "81f5b04e-e760-403f-b86a-561b01ff5816",
+      "name": "Resolve 07_Worksheet Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        208
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "\nconst ctx = $('Resolve Month Context').first().json;\nconst beforeFiles = $('List Existing Month Children').first().json?.body?.files || [];\nconst beforeNames = new Set(beforeFiles.map((f) => String(f.name || '').trim()));\nconst afterFiles = $input.first().json?.body?.files || [];\n\nconst wsFolder = afterFiles.find((f) => f.name === '07_Worksheet' && f.mimeType === 'application/vnd.google-apps.folder');\nif (!wsFolder) {\n  throw new Error('Folder 07_Worksheet tidak ditemukan setelah provisioning.');\n}\n\nconst monitoringFile = afterFiles.find((f) => f.name === ctx.monitoringSheetName && f.mimeType === 'application/vnd.google-apps.spreadsheet') || null;\nconst sheetCreatedNow = Boolean(monitoringFile && !beforeNames.has(ctx.monitoringSheetName));\n\nlet creationErrors = [];\ntry {\n  const createdOutputs = $('Create Missing Month Item').all();\n  for (const it of createdOutputs) {\n    if ((it.json?.statusCode || 200) >= 400) {\n      creationErrors.push({\n        statusCode: it.json.statusCode,\n        error: it.json.body?.error?.message || JSON.stringify(it.json.body),\n      });\n    }\n  }\n} catch {}\n\nreturn [{\n  json: {\n    ...ctx,\n    worksheetFolderId: wsFolder.id,\n    worksheetFolderUrl: wsFolder.webViewLink || ('https://drive.google.com/drive/folders/' + wsFolder.id),\n    monitoringSheetId: monitoringFile?.id || null,\n    monitoringSheetUrl: monitoringFile?.webViewLink || (monitoringFile?.id ? ('https://docs.google.com/spreadsheets/d/' + monitoringFile.id + '/edit') : null),\n    sheetCreatedNow,\n    monthChildrenAfter: afterFiles,\n    monthChildrenBeforeNames: [...beforeNames],\n    creationErrors,\n    scopesQuery: \"'\" + wsFolder.id + \"' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false\",\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "91a3ac85-38f0-45ff-8294-53863d78e16c",
+      "name": "List Existing Scope Folders",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1328,
+        208
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/drive/v3/files?q={{ encodeURIComponent($json.scopesQuery) }}&pageSize=100&fields=files(id,name,mimeType,webViewLink)&supportsAllDrives=true&includeItemsFromAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "fa427b41-7aa2-48bb-9886-be119468cb0c",
+      "name": "Plan Missing Worksheet Scopes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1552,
+        208
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "\nconst wsCtx = $('Resolve 07_Worksheet Context').first().json;\nconst existingFiles = $input.first().json?.body?.files || [];\nconst existingNames = new Set(existingFiles.map((f) => String(f.name || '').trim()));\n\nconst missing = [];\nfor (const sc of wsCtx.worksheetScopes) {\n  if (!existingNames.has(sc.folder)) {\n    missing.push({\n      needCreate: true,\n      name: sc.folder,\n      code: sc.code,\n      parentId: wsCtx.worksheetFolderId,\n    });\n  }\n}\n\nif (missing.length === 0) {\n  return [{ json: { needCreate: false } }];\n}\nreturn missing.map((item) => ({ json: item }));\n"
+      }
+    },
+    {
+      "id": "439bdf0b-383d-4464-9053-801bb31f12dd",
+      "name": "Create Scope Folders?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1776,
+        208
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "need-scopes",
+              "leftValue": "={{ $json.needCreate }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "3886aa66-8462-4192-b75a-74e3d2c7727e",
+      "name": "Create Missing Scope Folder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2000,
+        128
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/drive/v3/files?fields=id,name,mimeType,webViewLink&supportsAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $json.name, mimeType: \"application/vnd.google-apps.folder\", parents: [$json.parentId] }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "b7ad0b00-8335-43aa-8a45-2f77530379bf",
+      "name": "List Scope Folders (Authoritative)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2224,
+        208
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/drive/v3/files?q={{ encodeURIComponent($(\"Resolve 07_Worksheet Context\").first().json.scopesQuery) }}&pageSize=100&fields=files(id,name,mimeType,webViewLink)&supportsAllDrives=true&includeItemsFromAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "executeOnce": true,
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "cd3e1f81-06a3-4023-a9eb-144fb69d880e",
+      "name": "Format Monthly Drive Registry",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2448,
+        208
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "\nconst wsCtx = $('Resolve 07_Worksheet Context').first().json;\nconst scopesBeforeFiles = $('List Existing Scope Folders').first().json?.body?.files || [];\nconst scopesBeforeNames = new Set(scopesBeforeFiles.map((f) => String(f.name || '').trim()));\nconst scopesAfterFiles = $input.first().json?.body?.files || [];\n\nconst beforeMonthNames = new Set(wsCtx.monthChildrenBeforeNames || []);\nconst subfoldersMap = {};\nfor (const fname of wsCtx.monthSubfolders) {\n  const f = (wsCtx.monthChildrenAfter || []).find((x) => x.name === fname);\n  if (f) {\n    subfoldersMap[fname] = {\n      id: f.id,\n      url: f.webViewLink || ('https://drive.google.com/drive/folders/' + f.id),\n      status: beforeMonthNames.has(fname) ? 'existing' : 'created',\n    };\n  }\n}\n\nconst worksheetScopesMap = {};\nfor (const sc of wsCtx.worksheetScopes) {\n  const f = scopesAfterFiles.find((x) => x.name === sc.folder);\n  if (f) {\n    worksheetScopesMap[sc.code] = {\n      code: sc.code,\n      label: sc.label,\n      folderName: sc.folder,\n      id: f.id,\n      url: f.webViewLink || ('https://drive.google.com/drive/folders/' + f.id),\n      status: scopesBeforeNames.has(sc.folder) ? 'existing' : 'created',\n    };\n  }\n}\n\nconst createdCount =\n  (wsCtx.yearStatus === 'created' ? 1 : 0) +\n  (wsCtx.monthStatus === 'created' ? 1 : 0) +\n  Object.values(subfoldersMap).filter((x) => x.status === 'created').length +\n  Object.values(worksheetScopesMap).filter((x) => x.status === 'created').length +\n  (wsCtx.sheetCreatedNow ? 1 : 0);\n\nconst existingCount =\n  (wsCtx.yearStatus === 'existing' ? 1 : 0) +\n  (wsCtx.monthStatus === 'existing' ? 1 : 0) +\n  Object.values(subfoldersMap).filter((x) => x.status === 'existing').length +\n  Object.values(worksheetScopesMap).filter((x) => x.status === 'existing').length +\n  (wsCtx.monitoringSheetId && !wsCtx.sheetCreatedNow ? 1 : 0);\n\nreturn [{\n  json: {\n    ok: true,\n    provisionedAt: new Date().toISOString(),\n    summary: {\n      yearMonth: wsCtx.yearMonth,\n      createdCount,\n      existingCount,\n      warnings: wsCtx.creationErrors || [],\n    },\n    registryRecord: {\n      year: wsCtx.year,\n      month: wsCtx.month,\n      year_month: wsCtx.yearMonth,\n      root_folder_id: wsCtx.rootFolderId,\n      year_folder_id: wsCtx.yearFolderId,\n      year_folder_url: wsCtx.yearFolderUrl,\n      year_status: wsCtx.yearStatus,\n      month_folder_name: wsCtx.monthFolderName,\n      month_folder_id: wsCtx.monthFolderId,\n      month_folder_url: wsCtx.monthFolderUrl,\n      month_status: wsCtx.monthStatus,\n      monitoring_sheet_name: wsCtx.monitoringSheetName,\n      monitoring_sheet_id: wsCtx.monitoringSheetId,\n      monitoring_sheet_url: wsCtx.monitoringSheetUrl,\n      monitoring_sheet_status: wsCtx.monitoringSheetId ? (wsCtx.sheetCreatedNow ? 'created' : 'existing') : 'not_created',\n      subfolders: subfoldersMap,\n      worksheet_scopes: worksheetScopesMap,\n    },\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "2a435517-145b-473d-be84-4e937d8ae4f0",
+      "name": "Respond Provision JSON",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2672,
+        208
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "POST Provision Month": {
+      "main": [
+        [
+          {
+            "node": "Parse Provision Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Provision Request": {
+      "main": [
+        [
+          {
+            "node": "Find Year Folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Year Folder": {
+      "main": [
+        [
+          {
+            "node": "Check Year Folder Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Year Folder Status": {
+      "main": [
+        [
+          {
+            "node": "Create Year Folder?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Year Folder?": {
+      "main": [
+        [
+          {
+            "node": "Create Year Folder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resolve Year & Build Month Query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Year Folder": {
+      "main": [
+        [
+          {
+            "node": "Resolve Year & Build Month Query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolve Year & Build Month Query": {
+      "main": [
+        [
+          {
+            "node": "Find Month Folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Month Folder": {
+      "main": [
+        [
+          {
+            "node": "Check Month Folder Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Month Folder Status": {
+      "main": [
+        [
+          {
+            "node": "Create Month Folder?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Month Folder?": {
+      "main": [
+        [
+          {
+            "node": "Create Month Folder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resolve Month Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Month Folder": {
+      "main": [
+        [
+          {
+            "node": "Resolve Month Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolve Month Context": {
+      "main": [
+        [
+          {
+            "node": "List Existing Month Children",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List Existing Month Children": {
+      "main": [
+        [
+          {
+            "node": "Plan Missing Month Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Missing Month Items": {
+      "main": [
+        [
+          {
+            "node": "Create Month Items?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Month Items?": {
+      "main": [
+        [
+          {
+            "node": "Create Missing Month Item",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "List Month Children (Authoritative)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Missing Month Item": {
+      "main": [
+        [
+          {
+            "node": "List Month Children (Authoritative)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List Month Children (Authoritative)": {
+      "main": [
+        [
+          {
+            "node": "Resolve 07_Worksheet Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolve 07_Worksheet Context": {
+      "main": [
+        [
+          {
+            "node": "List Existing Scope Folders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List Existing Scope Folders": {
+      "main": [
+        [
+          {
+            "node": "Plan Missing Worksheet Scopes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Missing Worksheet Scopes": {
+      "main": [
+        [
+          {
+            "node": "Create Scope Folders?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Scope Folders?": {
+      "main": [
+        [
+          {
+            "node": "Create Missing Scope Folder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "List Scope Folders (Authoritative)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Missing Scope Folder": {
+      "main": [
+        [
+          {
+            "node": "List Scope Folders (Authoritative)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List Scope Folders (Authoritative)": {
+      "main": [
+        [
+          {
+            "node": "Format Monthly Drive Registry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Monthly Drive Registry": {
+      "main": [
+        [
+          {
+            "node": "Respond Provision JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Jakarta",
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  }
+}
