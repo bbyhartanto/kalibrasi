@@ -2,6 +2,7 @@ export type UserRole =
   | 'SUPER_ADMIN'
   | 'QUALITY_MANAGER'
   | 'SUPERVISOR'
+  | 'DESPATCHMENT'
   | 'ADMIN'
   | 'RECEIVING'
   | 'TECHNICIAN'
@@ -12,6 +13,7 @@ export const ALL_ROLES: UserRole[] = [
   'SUPER_ADMIN',
   'QUALITY_MANAGER',
   'SUPERVISOR',
+  'DESPATCHMENT',
   'ADMIN',
   'RECEIVING',
   'TECHNICIAN',
@@ -34,6 +36,11 @@ export const ROLE_META: Record<UserRole, { label: string; badgeClass: string; de
     label: 'Penyelia Lab',
     badgeClass: 'bg-sky-100 text-sky-800 border-sky-200',
     desc: 'Penugasan Teknisi & IK (CP3), monitoring lab, dan review Pre-Audit',
+  },
+  DESPATCHMENT: {
+    label: 'Despatchment',
+    badgeClass: 'bg-cyan-100 text-cyan-800 border-cyan-200',
+    desc: 'Pecah & assign job kalibrasi ke teknisi (CP3) serta pantau beban kerja teknisi',
   },
   ADMIN: {
     label: 'Admin Order',
@@ -104,6 +111,16 @@ export function canManageUsers(role: UserRole | null | undefined): boolean {
   return Boolean(role && USER_MGMT_ROLES.includes(role));
 }
 
+export function canAccessDespatch(profile: UserProfile | null | undefined): boolean {
+  if (!profile || !profile.is_active) return false;
+  return (
+    profile.can_despatch === true ||
+    profile.role === 'SUPER_ADMIN' ||
+    profile.role === 'QUALITY_MANAGER' ||
+    profile.role === 'DESPATCHMENT'
+  );
+}
+
 export interface UserProfile {
   id: string;
   email: string;
@@ -111,8 +128,67 @@ export interface UserProfile {
   role: UserRole;
   lingkup_codes: string[];
   is_active: boolean;
+  can_despatch: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface TechnicianProfile {
+  id: string;
+  full_name: string;
+  email: string | null;
+  role: string;
+  ik_code: string | null;
+  lingkup_code: string | null;
+  lingkup_codes: string[];
+  auth_level: string;
+  valid_until: string | null;
+  daily_capacity_hours: number;
+  title_label: string | null;
+  avatar_color: string | null;
+  is_active: boolean;
+}
+
+export interface DespatchOrderSummary {
+  no_order: string;
+  source_month: string;
+  order_date: string | null;
+  po_number: string | null;
+  po_company: string | null;
+  cert_company: string | null;
+  row_count: number;
+  work_status: string | null;
+}
+
+export interface DespatchJob {
+  id: string;
+  no_order: string;
+  source_month: string;
+  sheet_row_number: number;
+  line_no: number | null;
+  po_number: string | null;
+  po_company: string | null;
+  cert_company: string | null;
+  instrument_name: string;
+  qty: number | null;
+  unit: string | null;
+  lab: string | null;
+  sub_lab: string | null;
+  lingkup_code: string | null;
+  kan_status: string | null;
+  location: string | null;
+  ik_code: string | null;
+  cert_no: string | null;
+  lab_in_date: string | null;
+  target_date: string | null;
+  work_status: string | null;
+  ledger_stage: string;
+  assigned_technician_id: string | null;
+  assigned_technician_name: string | null;
+  assigned_at: string | null;
+  assigned_by: string | null;
+  estimated_hours: number;
+  priority: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
 }
 
 export interface MonthlyDriveRegistry {

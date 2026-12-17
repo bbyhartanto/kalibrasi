@@ -27,11 +27,12 @@ const navItems = computed<NavItem[]>(() => {
   const r = auth.role as UserRole | null;
   return [
     { to: '/orders', label: 'Monitoring Order', badge: 'CP1', visible: true },
+    { to: '/despatch', label: 'Despatch', badge: 'CP3', visible: auth.canDespatch },
     {
       to: '/receiving',
       label: 'Penerimaan & FM-TK-01',
       badge: 'CP2',
-      visible: Boolean(r && ['SUPER_ADMIN', 'QUALITY_MANAGER', 'SUPERVISOR', 'ADMIN', 'RECEIVING', 'TECHNICIAN'].includes(r)),
+      visible: Boolean(r && ['SUPER_ADMIN', 'QUALITY_MANAGER', 'SUPERVISOR', 'DESPATCHMENT', 'ADMIN', 'RECEIVING', 'TECHNICIAN'].includes(r)),
     },
     { to: '/audit', label: 'Audit Ledger ALCOA+', badge: 'KAN', visible: canAccessAudit(r) },
     { to: '/users', label: 'RBAC & Personel', badge: '§6.2', visible: canManageUsers(r) },

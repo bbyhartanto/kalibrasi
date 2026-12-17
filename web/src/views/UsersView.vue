@@ -32,7 +32,7 @@ onMounted(() => {
   void fetchUsers();
 });
 
-async function updateRole(u: UserProfile, nextRole: UserRole, nextActive: boolean) {
+async function updateRole(u: UserProfile, nextRole: UserRole, nextActive: boolean, nextCanDespatch: boolean) {
   savingId.value = u.id;
   message.value = null;
   error.value = null;
@@ -41,10 +41,14 @@ async function updateRole(u: UserProfile, nextRole: UserRole, nextActive: boolea
       p_target_user_id: u.id,
       p_new_role: nextRole,
       p_is_active: nextActive,
+      p_can_despatch: nextCanDespatch,
     });
     if (rpcErr) throw rpcErr;
-    message.value = `Role untuk ${u.email} diperbarui ke ${ROLE_META[nextRole].label} (${nextActive ? 'Aktif' : 'Nonaktif'}) dan dicatat di Audit Ledger.`;
+    message.value = `RBAC untuk ${u.email} diperbarui: ${ROLE_META[nextRole].label} · Despatchment ${nextCanDespatch ? 'Aktif' : 'Nonaktif'} (${nextActive ? 'Aktif' : 'Nonaktif'}).`;
     await fetchUsers();
+    if (u.id === auth.user?.id) {
+      await auth.fetchProfile(u.id);
+    }
   } catch (err) {
     error.value = err instanceof Error ? err.message : String(err);
   } finally {
@@ -91,6 +95,7 @@ async function updateRole(u: UserProfile, nextRole: UserRole, nextActive: boolea
             <th class="px-4 py-2.5">Nama &amp; Email</th>
             <th class="px-4 py-2.5">Role Saat Ini</th>
             <th class="px-4 py-2.5">Ubah Role</th>
+            <th class="px-4 py-2.5">Akses Despatchment</th>
             <th class="px-4 py-2.5">Status Akun</th>
             <th class="px-4 py-2.5">Deskripsi Hak Akses</th>
           </tr>
@@ -115,7 +120,7 @@ async function updateRole(u: UserProfile, nextRole: UserRole, nextActive: boolea
                 :disabled="savingId === u.id || u.id === auth.user?.id"
                 aria-label="Pilih role pengguna"
                 class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white disabled:opacity-50"
-                @change="updateRole(u, ($event.target as HTMLSelectElement).value as UserRole, u.is_active)"
+                @change="updateRole(u, ($event.target as HTMLSelectElement).value as UserRole, u.is_active, u.can_despatch)"
               >
                 <option
                   v-for="r in ALL_ROLES"
@@ -130,6 +135,21 @@ async function updateRole(u: UserProfile, nextRole: UserRole, nextActive: boolea
             <td class="px-4 py-3">
               <button
                 type="button"
+                :disabled="savingId === u.id || u.role === 'SUPER_ADMIN' || u.role === 'DESPATCHMENT'"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer disabled:opacity-60"
+                :class="
+                  u.can_despatch || u.role === 'SUPER_ADMIN' || u.role === 'DESPATCHMENT'
+                    ? 'bg-cyan-50 text-cyan-800 border-cyan-200'
+                    : 'bg-slate-100 text-slate-600 border-slate-300'
+                "
+                @click="updateRole(u, u.role, u.is_active, !u.can_despatch)"
+              >
+                {{ u.can_despatch || u.role === 'SUPER_ADMIN' || u.role === 'DESPATCHMENT' ? '✓ Enabled' : 'Disabled' }}
+              </button>
+            </td>
+            <td class="px-4 py-3">
+              <button
+                type="button"
                 :disabled="savingId === u.id || u.id === auth.user?.id"
                 class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer disabled:opacity-50"
                 :class="
@@ -137,7 +157,7 @@ async function updateRole(u: UserProfile, nextRole: UserRole, nextActive: boolea
                     ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                     : 'bg-slate-100 text-slate-600 border-slate-300'
                 "
-                @click="updateRole(u, u.role, !u.is_active)"
+                @click="updateRole(u, u.role, !u.is_active, u.can_despatch)"
               >
                 {{ u.is_active ? 'Aktif' : 'Nonaktif' }}
               </button>

@@ -2,7 +2,7 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
-import type { UserProfile, UserRole } from '@/types/kalibrasi';
+import { canAccessDespatch, type UserProfile, type UserRole } from '@/types/kalibrasi';
 
 export const useAuthStore = defineStore('auth', () => {
   const session = ref<Session | null>(null);
@@ -17,6 +17,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isAuthenticated = computed(() => Boolean(session.value && user.value && profile.value?.is_active));
   const role = computed<UserRole | null>(() => profile.value?.role ?? null);
+  const canDespatch = computed(() => canAccessDespatch(profile.value));
   const displayName = computed(
     () => profile.value?.full_name || user.value?.email?.split('@')[0] || 'User'
   );
@@ -155,6 +156,7 @@ export const useAuthStore = defineStore('auth', () => {
     authError,
     isAuthenticated,
     role,
+    canDespatch,
     displayName,
     init,
     fetchProfile,

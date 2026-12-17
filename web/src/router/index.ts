@@ -5,6 +5,7 @@ import type { UserRole } from '@/types/kalibrasi';
 declare module 'vue-router' {
   interface RouteMeta {
     requiresAuth?: boolean;
+    requiresDespatch?: boolean;
     guestOnly?: boolean;
     roles?: UserRole[];
     title?: string;
@@ -30,8 +31,18 @@ const router = createRouter({
       component: () => import('@/views/OrdersView.vue'),
       meta: {
         requiresAuth: true,
-        roles: ['SUPER_ADMIN', 'QUALITY_MANAGER', 'SUPERVISOR', 'ADMIN', 'RECEIVING', 'TECHNICIAN', 'FINANCE', 'SHIPPING'],
+        roles: ['SUPER_ADMIN', 'QUALITY_MANAGER', 'SUPERVISOR', 'DESPATCHMENT', 'ADMIN', 'RECEIVING', 'TECHNICIAN', 'FINANCE', 'SHIPPING'],
         title: 'Monitoring Order — DAS Kalibrasi',
+      },
+    },
+    {
+      path: '/despatch',
+      name: 'despatch',
+      component: () => import('@/views/DespatchView.vue'),
+      meta: {
+        requiresAuth: true,
+        requiresDespatch: true,
+        title: 'Despatch & Penugasan Teknisi — DAS Kalibrasi',
       },
     },
     {
@@ -96,6 +107,10 @@ router.beforeEach(async (to) => {
       name: 'login',
       query: { redirect: to.fullPath },
     };
+  }
+
+  if (to.meta.requiresDespatch && !auth.canDespatch) {
+    return { name: 'forbidden' };
   }
 
   if (to.meta.roles && to.meta.roles.length > 0 && !auth.hasRole(to.meta.roles)) {
