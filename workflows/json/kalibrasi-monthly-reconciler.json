@@ -1,0 +1,650 @@
+{
+  "id": "KalReconciler001",
+  "name": "Kalibrasi Monthly Reconciler (Drive -> Supabase)",
+  "active": true,
+  "nodes": [
+    {
+      "id": "rec-webhook-1",
+      "name": "POST Run Monthly Reconciler",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "kalibrasi-reconcile-run-wh1",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "kalibrasi/reconcile/run",
+        "authentication": "none",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      }
+    },
+    {
+      "id": "rec-schedule-1",
+      "name": "Schedule Every 5 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        220
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "rec-parse-opts",
+      "name": "Parse Reconcile Options",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const raw = $input.first().json || {};\nconst isWebhook = Boolean(raw.headers || raw.body !== undefined || raw.query !== undefined);\nconst body = raw.body && typeof raw.body === 'object' ? raw.body : {};\nconst query = raw.query && typeof raw.query === 'object' ? raw.query : {};\n\nconst yearMonth = String(body.yearMonth ?? query.yearMonth ?? '').trim();\nconst force = Boolean(\n  body.force === true ||\n  String(body.force || query.force || '').toLowerCase() === 'true'\n);\nconst includeHistorical = Boolean(\n  yearMonth !== '' ||\n  body.includeHistorical === true ||\n  String(body.includeHistorical || query.includeHistorical || '').toLowerCase() === 'true'\n);\n\nreturn [{\n  json: {\n    triggeredBy: isWebhook ? 'webhook' : 'schedule',\n    startedAt: new Date().toISOString(),\n    yearMonth,\n    force,\n    includeHistorical,\n  },\n}];"
+      }
+    },
+    {
+      "id": "rec-fetch-reg",
+      "name": "Fetch Active Monthly Registry",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        500,
+        100
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://dxbgvrvwjdrrhqmjwqqk.supabase.co/rest/v1/monthly_drive_registry?is_active=eq.true&order=year_month.asc",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "sb_publishable_oVc9PIPFo70SMFTehqAHvQ_DdDMKx6B"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "rec-expand-targets",
+      "name": "Expand Target Monthly Sheets",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        740,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const opts = $('Parse Reconcile Options').first().json;\nconst res = $input.first().json || {};\n\nif ((res.statusCode || 200) >= 400) {\n  throw new Error('Gagal membaca monthly_drive_registry dari Supabase: ' + JSON.stringify(res.body || res));\n}\n\nconst rows = Array.isArray(res.body) ? res.body : [];\nconst targets = rows.filter((r) => {\n  if (!r.monitoring_sheet_id) return false;\n  if (opts.yearMonth && r.year_month !== opts.yearMonth) return false;\n  if (!opts.includeHistorical && r.is_historical) return false;\n  return true;\n});\n\nif (targets.length === 0) {\n  return [{\n    json: {\n      emptyTargets: true,\n      year_month: opts.yearMonth || null,\n      monitoring_sheet_id: null,\n    },\n  }];\n}\n\nreturn targets.map((t) => ({\n  json: {\n    emptyTargets: false,\n    year_month: t.year_month,\n    label: t.label,\n    is_historical: Boolean(t.is_historical),\n    monitoring_sheet_name: t.monitoring_sheet_name,\n    monitoring_sheet_id: t.monitoring_sheet_id,\n    monitoring_sheet_gid: t.monitoring_sheet_gid || 'DATA ORDER',\n    last_modified_time: t.last_modified_time || null,\n    last_synced_at: t.last_synced_at || null,\n  },\n}));"
+      }
+    },
+    {
+      "id": "rec-if-targets",
+      "name": "Has Target Sheets?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        980,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "has-targets",
+              "leftValue": "={{ $json.emptyTargets }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "false"
+              },
+              "rightValue": false
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "rec-drive-meta",
+      "name": "Check Drive modifiedTime",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1240,
+        0
+      ],
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      },
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/drive/v3/files/{{ $json.monitoring_sheet_id }}?fields=id,name,modifiedTime,version,trashed&supportsAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "rec-eval-mod",
+      "name": "Evaluate ModifiedTime Diff",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1480,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const opts = $('Parse Reconcile Options').first().json;\nconst targets = $('Expand Target Monthly Sheets').all().map((i) => i.json);\nconst driveResponses = $input.all().map((i) => i.json);\n\nconst toSync = [];\nconst skipped = [];\nconst errors = [];\n\nfor (let idx = 0; idx < targets.length; idx++) {\n  const t = targets[idx];\n  const dRes = driveResponses[idx] || {};\n\n  if ((dRes.statusCode || 200) >= 400 || !dRes.body?.id) {\n    errors.push({\n      year_month: t.year_month,\n      spreadsheetId: t.monitoring_sheet_id,\n      status: 'error',\n      stage: 'drive_metadata',\n      message: dRes.body?.error?.message || 'Gagal cek metadata Drive',\n    });\n    continue;\n  }\n\n  if (dRes.body.trashed) {\n    skipped.push({\n      year_month: t.year_month,\n      spreadsheetId: t.monitoring_sheet_id,\n      status: 'skipped',\n      reason: 'File di Google Drive dalam status trashed',\n    });\n    continue;\n  }\n\n  const driveModifiedTime = dRes.body.modifiedTime || null;\n  const lastModifiedTime = t.last_modified_time || null;\n\n  const driveMs = driveModifiedTime ? Date.parse(driveModifiedTime) : 0;\n  const lastMs = lastModifiedTime ? Date.parse(lastModifiedTime) : 0;\n  const isChanged = !lastModifiedTime || !Number.isFinite(lastMs) || driveMs > lastMs;\n\n  if (opts.force || isChanged) {\n    toSync.push({\n      ...t,\n      driveName: dRes.body.name || t.monitoring_sheet_name,\n      driveModifiedTime,\n      driveVersion: dRes.body.version || null,\n      reason: opts.force ? 'forced' : (!lastModifiedTime ? 'first_sync' : 'modified_time_newer'),\n    });\n  } else {\n    skipped.push({\n      year_month: t.year_month,\n      spreadsheetId: t.monitoring_sheet_id,\n      driveName: dRes.body.name || t.monitoring_sheet_name,\n      driveModifiedTime,\n      lastModifiedTime,\n      status: 'skipped',\n      reason: 'unchanged_modified_time',\n    });\n  }\n}\n\nreturn [{\n  json: {\n    hasChanges: toSync.length > 0,\n    checkedCount: targets.length,\n    toSync,\n    skipped,\n    errors,\n  },\n}];"
+      }
+    },
+    {
+      "id": "rec-if-changes",
+      "name": "Any Sheet Changed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1720,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "has-changes",
+              "leftValue": "={{ $json.hasChanges }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "rec-split-changed",
+      "name": "Split Changed Months",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1960,
+        -120
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const evalData = $input.first().json || {};\nreturn (evalData.toSync || []).map((m) => ({ json: m }));"
+      }
+    },
+    {
+      "id": "rec-read-sheet",
+      "name": "Read Monthly DATA ORDER",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2200,
+        -120
+      ],
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      },
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.monitoring_sheet_id }}/values/DATA%20ORDER!A1%3ABO1000?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "rec-parse-sheet",
+      "name": "Parse & Group Monthly DATA ORDER",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2440,
+        -120
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const changedMonths = $('Split Changed Months').all().map((i) => i.json);\nconst sheetResponses = $input.all().map((i) => i.json);\n\nconst str = (v) => (v === null || v === undefined ? '' : String(v).trim());\nconst num = (v) => {\n  if (v === null || v === undefined || v === '') return null;\n  if (typeof v === 'number' && Number.isFinite(v)) return v;\n  const cleaned = String(v).replace(/[^0-9.-]/g, '');\n  if (!cleaned) return null;\n  const n = Number(cleaned);\n  return Number.isFinite(n) ? n : null;\n};\nconst formatDateVal = (v) => {\n  if (v === null || v === undefined || v === '') return '';\n  if (typeof v === 'number' && v > 30000 && v < 70000) {\n    const ms = Math.round((v - 25569) * 86400 * 1000);\n    const d = new Date(ms);\n    if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);\n  }\n  const s = String(v).trim();\n  if (!s || s === '-') return '';\n  const dmy = s.match(/^(\\d{1,2})[\\/-](\\d{1,2})[\\/-](\\d{2,4})$/);\n  if (dmy) {\n    const day = dmy[1].padStart(2, '0');\n    const mon = dmy[2].padStart(2, '0');\n    const yr = dmy[3].length === 2 ? '20' + dmy[3] : dmy[3];\n    return yr + '-' + mon + '-' + day;\n  }\n  return s;\n};\nconst uniq = (arr) => [...new Set(arr.filter((x) => x !== null && x !== undefined && String(x).trim() !== ''))];\n\nconst outputs = [];\n\nfor (let idx = 0; idx < changedMonths.length; idx++) {\n  const m = changedMonths[idx];\n  const sRes = sheetResponses[idx] || {};\n\n  if ((sRes.statusCode || 200) >= 400) {\n    outputs.push({\n      json: {\n        year_month: m.year_month,\n        spreadsheetId: m.monitoring_sheet_id,\n        readError: sRes.body?.error?.message || 'Gagal membaca tab DATA ORDER',\n        rpcBody: null,\n      },\n    });\n    continue;\n  }\n\n  const rawRows = sRes.body?.values || [];\n  const orderMap = new Map();\n\n  for (let i = 10; i < rawRows.length; i++) {\n    const r = rawRows[i] || [];\n    const rowNumber = i + 1;\n    const noOrder = str(r[13]);\n    const instrumentName = str(r[26]);\n    if (!noOrder && !instrumentName) continue;\n\n    const orderKey = noOrder || ('ROW-' + rowNumber);\n    const rawPo = str(r[25]);\n\n    const row = {\n      rowNumber,\n      helperLineCode: str(r[4]),\n      helperOrderCode: str(r[6]),\n      lineNo: num(r[9]),\n      seqNo: num(r[12]),\n      noOrder: orderKey,\n      orderDate: formatDateVal(r[14]),\n      poCompany: str(r[15]),\n      poAddress: str(r[16]),\n      statusAS: str(r[17]),\n      lagDays: str(r[18]),\n      workStatus: str(r[19]),\n      certCompany: str(r[20]),\n      certAddress: str(r[21]),\n      phone: str(r[22]),\n      email: str(r[23]),\n      pic: str(r[24]),\n      poNumber: rawPo,\n      rawPoNumber: rawPo,\n      instrumentName,\n      qty: num(r[27]),\n      unit: str(r[28]),\n      unitPrice: num(r[29]),\n      amount: num(r[30]),\n      ppn: num(r[31]),\n      pph: num(r[32]),\n      transportFee: num(r[33]),\n      subTotal: num(r[34]),\n      totalPaid: num(r[35]),\n      balanceDue: num(r[36]),\n      lab: str(r[37]),\n      subLab: str(r[38]),\n      kanStatus: str(r[39]),\n      location: str(r[40]),\n      labInDate: formatDateVal(r[41]),\n      targetDate: formatDateVal(r[42]),\n      equipmentDoneDate: formatDateVal(r[44]),\n      certDoneDate: formatDateVal(r[45]),\n      certNo: str(r[46]),\n      invoiceNo: str(r[47]),\n      receiptNo: str(r[48]),\n      billingDate: formatDateVal(r[49]),\n      dueDate: formatDateVal(r[50]),\n      paymentStatus: str(r[51]),\n      tbStatus: str(r[52]),\n      paidDate: formatDateVal(r[53]),\n      paymentMethod: str(r[54]),\n      npwpName: str(r[55]),\n      npwpAddress: str(r[56]),\n      npwpNo: str(r[57]),\n      taxInvoiceSerial: str(r[58]),\n      pickupEquipDate: formatDateVal(r[59]),\n      pickupCertDate: formatDateVal(r[60]),\n      pickupName: str(r[61]),\n      shipEquipDate: formatDateVal(r[62]),\n      shipCertDate: formatDateVal(r[63]),\n      courier: str(r[64]),\n      shippingAddress: str(r[65]),\n      cancelReason: str(r[66]),\n    };\n\n    if (!orderMap.has(orderKey)) {\n      orderMap.set(orderKey, {\n        noOrder: orderKey,\n        seqNo: row.seqNo,\n        orderDate: row.orderDate,\n        poNumber: rawPo,\n        poCompany: row.poCompany,\n        poAddress: row.poAddress,\n        certCompany: row.certCompany,\n        certAddress: row.certAddress,\n        pic: row.pic,\n        phone: row.phone,\n        email: row.email,\n        workStatus: row.workStatus,\n        statusAS: row.statusAS,\n        lagDays: row.lagDays,\n        cancelReason: row.cancelReason,\n        subTotal: row.subTotal,\n        totalPaid: row.totalPaid,\n        balanceDue: row.balanceDue,\n        invoiceNo: row.invoiceNo,\n        receiptNo: row.receiptNo,\n        billingDate: row.billingDate,\n        dueDate: row.dueDate,\n        paymentStatus: row.paymentStatus,\n        tbStatus: row.tbStatus,\n        paidDate: row.paidDate,\n        paymentMethod: row.paymentMethod,\n        npwpName: row.npwpName,\n        npwpAddress: row.npwpAddress,\n        npwpNo: row.npwpNo,\n        taxInvoiceSerial: row.taxInvoiceSerial,\n        pickupEquipDate: row.pickupEquipDate,\n        pickupCertDate: row.pickupCertDate,\n        pickupName: row.pickupName,\n        shipEquipDate: row.shipEquipDate,\n        shipCertDate: row.shipCertDate,\n        courier: row.courier,\n        shippingAddress: row.shippingAddress,\n        rows: [],\n      });\n    }\n\n    const ord = orderMap.get(orderKey);\n    const fillIfEmpty = (k) => { if (!ord[k] && row[k]) ord[k] = row[k]; };\n    const fillNumIfNull = (k) => { if (ord[k] === null && row[k] !== null) ord[k] = row[k]; };\n    ['seqNo', 'subTotal', 'totalPaid', 'balanceDue'].forEach(fillNumIfNull);\n    [\n      'orderDate', 'poNumber', 'poCompany', 'poAddress', 'certCompany', 'certAddress', 'pic', 'phone', 'email',\n      'workStatus', 'statusAS', 'lagDays', 'cancelReason', 'invoiceNo', 'receiptNo', 'billingDate',\n      'dueDate', 'paymentStatus', 'tbStatus', 'paidDate', 'paymentMethod', 'npwpName', 'npwpAddress',\n      'npwpNo', 'taxInvoiceSerial', 'pickupEquipDate', 'pickupCertDate', 'pickupName', 'shipEquipDate',\n      'shipCertDate', 'courier', 'shippingAddress',\n    ].forEach(fillIfEmpty);\n    ord.rows.push(row);\n  }\n\n  const ordersList = [...orderMap.values()].map((o) => {\n    const poNumbers = uniq(o.rows.map((r) => r.rawPoNumber));\n    const primaryPo = poNumbers[0] || '';\n    const hasPo = poNumbers.length > 0;\n    const itemsAmountSum = o.rows.reduce((acc, r) => acc + (r.amount || 0), 0);\n    const itemsQtySum = o.rows.reduce((acc, r) => acc + (r.qty || 0), 0);\n    const ppnSum = o.rows.reduce((acc, r) => acc + (r.ppn || 0), 0);\n    const pphSum = o.rows.reduce((acc, r) => acc + (r.pph || 0), 0);\n    const effectiveValue = (o.subTotal && o.subTotal > 0) ? o.subTotal : itemsAmountSum;\n\n    return {\n      ...o,\n      poNumber: primaryPo,\n      poNumbers,\n      hasPo,\n      poCompany: o.poCompany || o.certCompany || '-',\n      rowCount: o.rows.length,\n      itemsQtySum,\n      itemsAmountSum,\n      effectiveValue,\n      ppnSum,\n      pphSum,\n      workStatuses: uniq(o.rows.map((r) => r.workStatus)),\n      labs: uniq(o.rows.map((r) => r.lab)),\n      kanStatuses: uniq(o.rows.map((r) => r.kanStatus)),\n      locations: uniq(o.rows.map((r) => r.location)),\n    };\n  });\n\n  ordersList.sort((a, b) =>\n    String(a.noOrder).localeCompare(String(b.noOrder), 'en', { numeric: true, sensitivity: 'base' })\n  );\n\n  outputs.push({\n    json: {\n      year_month: m.year_month,\n      spreadsheetId: m.monitoring_sheet_id,\n      driveName: m.driveName,\n      driveModifiedTime: m.driveModifiedTime,\n      reason: m.reason,\n      readError: null,\n      rpcBody: {\n        p_payload: {\n          sourceMonth: m.year_month,\n          spreadsheetId: m.monitoring_sheet_id,\n          driveModifiedTime: m.driveModifiedTime,\n          orders: ordersList,\n        },\n      },\n    },\n  });\n}\n\nreturn outputs;"
+      }
+    },
+    {
+      "id": "rec-post-supa",
+      "name": "Upsert Batch to Supabase RPC",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2680,
+        -120
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "KalSupaSyncAuth1",
+          "name": "Kalibrasi Supabase Reconciler Auth"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "https://dxbgvrvwjdrrhqmjwqqk.supabase.co/rest/v1/rpc/rpc_reconcile_monthly_sheet",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "sb_publishable_oVc9PIPFo70SMFTehqAHvQ_DdDMKx6B"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.rpcBody) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "rec-agg-synced",
+      "name": "Aggregate Synced Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2920,
+        -120
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const opts = $('Parse Reconcile Options').first().json;\nconst evalData = $('Evaluate ModifiedTime Diff').first().json;\nconst payloads = $('Parse & Group Monthly DATA ORDER').all().map((i) => i.json);\nconst rpcResponses = $input.all().map((i) => i.json);\n\nconst synced = [];\nconst errors = [...(evalData.errors || [])];\n\nfor (let idx = 0; idx < payloads.length; idx++) {\n  const p = payloads[idx];\n  const r = rpcResponses[idx] || {};\n\n  if (p.readError) {\n    errors.push({ year_month: p.year_month, spreadsheetId: p.spreadsheetId, status: 'error', stage: 'sheets_read', message: p.readError });\n    continue;\n  }\n\n  if ((r.statusCode || 200) >= 400) {\n    errors.push({\n      year_month: p.year_month,\n      spreadsheetId: p.spreadsheetId,\n      status: 'error',\n      stage: 'supabase_rpc',\n      statusCode: r.statusCode,\n      message: r.body?.message || r.body?.hint || JSON.stringify(r.body || r),\n    });\n    continue;\n  }\n\n  synced.push({\n    year_month: p.year_month,\n    spreadsheetId: p.spreadsheetId,\n    driveName: p.driveName,\n    reason: p.reason,\n    status: 'synced',\n    summary: r.body || {},\n  });\n}\n\nreturn [{\n  json: {\n    ok: errors.length === 0,\n    triggeredBy: opts.triggeredBy,\n    reconciledAt: new Date().toISOString(),\n    checkedCount: evalData.checkedCount || 0,\n    syncedCount: synced.length,\n    skippedCount: (evalData.skipped || []).length,\n    errorCount: errors.length,\n    synced,\n    skipped: evalData.skipped || [],\n    errors,\n  },\n}];"
+      }
+    },
+    {
+      "id": "rec-no-change",
+      "name": "Build No-Change Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1960,
+        120
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const opts = $('Parse Reconcile Options').first().json;\nconst evalData = $input.first().json || {};\nconst skipped = evalData.skipped || [];\nconst errors = evalData.errors || [];\n\nreturn [{\n  json: {\n    ok: errors.length === 0,\n    triggeredBy: opts.triggeredBy,\n    reconciledAt: new Date().toISOString(),\n    checkedCount: evalData.checkedCount || 0,\n    syncedCount: 0,\n    skippedCount: skipped.length,\n    errorCount: errors.length,\n    synced: [],\n    skipped,\n    errors,\n  },\n}];"
+      }
+    },
+    {
+      "id": "rec-empty-targets",
+      "name": "Build Empty Targets Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1240,
+        260
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const opts = $('Parse Reconcile Options').first().json;\nreturn [{\n  json: {\n    ok: true,\n    triggeredBy: opts.triggeredBy,\n    reconciledAt: new Date().toISOString(),\n    checkedCount: 0,\n    syncedCount: 0,\n    skippedCount: 0,\n    errorCount: 0,\n    message: opts.yearMonth\n      ? ('Tidak ada entry aktif di monthly_drive_registry untuk yearMonth=' + opts.yearMonth)\n      : 'Tidak ada Monitoring Sheet aktif di monthly_drive_registry.',\n    synced: [],\n    skipped: [],\n    errors: [],\n  },\n}];"
+      }
+    },
+    {
+      "id": "rec-if-webhook",
+      "name": "Triggered via Webhook?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        3180,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "is-webhook",
+              "leftValue": "={{ $json.triggeredBy }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "webhook"
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "rec-respond",
+      "name": "Respond Reconcile JSON",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        3440,
+        60
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": "={{ $json.ok ? 200 : 207 }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "POST Run Monthly Reconciler": {
+      "main": [
+        [
+          {
+            "node": "Parse Reconcile Options",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Every 5 Minutes": {
+      "main": [
+        [
+          {
+            "node": "Parse Reconcile Options",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Reconcile Options": {
+      "main": [
+        [
+          {
+            "node": "Fetch Active Monthly Registry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Active Monthly Registry": {
+      "main": [
+        [
+          {
+            "node": "Expand Target Monthly Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expand Target Monthly Sheets": {
+      "main": [
+        [
+          {
+            "node": "Has Target Sheets?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Target Sheets?": {
+      "main": [
+        [
+          {
+            "node": "Check Drive modifiedTime",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Empty Targets Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Drive modifiedTime": {
+      "main": [
+        [
+          {
+            "node": "Evaluate ModifiedTime Diff",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate ModifiedTime Diff": {
+      "main": [
+        [
+          {
+            "node": "Any Sheet Changed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Sheet Changed?": {
+      "main": [
+        [
+          {
+            "node": "Split Changed Months",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build No-Change Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Changed Months": {
+      "main": [
+        [
+          {
+            "node": "Read Monthly DATA ORDER",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Monthly DATA ORDER": {
+      "main": [
+        [
+          {
+            "node": "Parse & Group Monthly DATA ORDER",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse & Group Monthly DATA ORDER": {
+      "main": [
+        [
+          {
+            "node": "Upsert Batch to Supabase RPC",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Batch to Supabase RPC": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Synced Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Synced Report": {
+      "main": [
+        [
+          {
+            "node": "Triggered via Webhook?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build No-Change Report": {
+      "main": [
+        [
+          {
+            "node": "Triggered via Webhook?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Empty Targets Report": {
+      "main": [
+        [
+          {
+            "node": "Triggered via Webhook?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Triggered via Webhook?": {
+      "main": [
+        [
+          {
+            "node": "Respond Reconcile JSON",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Jakarta",
+    "executionOrder": "v1"
+  }
+}
