@@ -535,7 +535,7 @@
       ],
       "parameters": {
         "method": "PATCH",
-        "url": "=https://www.googleapis.com/drive/v3/files/{{ $(\"Parse Populate Request\").first().json.targetSpreadsheetId }}?fields=id,name,webViewLink&supportsAllDrives=true",
+        "url": "=https://www.googleapis.com/drive/v3/files/{{ $(\"Parse Populate Request\").first().json.targetSpreadsheetId }}?fields=id,name,parents,webViewLink&supportsAllDrives=true&addParents={{ encodeURIComponent($(\"Parse Populate Request\").first().json.monthFolderId) }}&removeParents=1eg0sQ88ZaPKejhIbJ6c-It8EjlASyzTm",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "googleApi",
         "sendBody": true,
@@ -604,6 +604,81 @@
             ]
           }
         }
+      }
+    },
+    {
+      "id": "b9bce5fa-a9e8-422d-a4ff-0a795f29d30e",
+      "name": "GET List Drive Folder",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        700
+      ],
+      "parameters": {
+        "authentication": "none",
+        "httpMethod": "GET",
+        "options": {
+          "allowedOrigins": "*"
+        },
+        "path": "kalibrasi/drive/list",
+        "responseMode": "responseNode"
+      },
+      "webhookId": "ae234b20-0869-44d4-b79b-3b574b07af93"
+    },
+    {
+      "id": "03ee3412-1236-4832-9f04-4c8ee8daaf2d",
+      "name": "Fetch Drive Folder Children",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        240,
+        700
+      ],
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "method": "GET",
+        "nodeCredentialType": "googleApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "url": "=https://www.googleapis.com/drive/v3/files?q={{ encodeURIComponent(\"'\" + ($json.query?.folderId || \"1A5HYVOn_fxpWDYThGO5X3Xllf_Bf5Tml\") + \"' in parents and trashed = false\") }}&pageSize=100&fields=files(id,name,mimeType,modifiedTime,webViewLink)&orderBy=modifiedTime%20desc&supportsAllDrives=true&includeItemsFromAllDrives=true"
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "18f7cbd1-870a-4bcf-9e31-604664d3d98d",
+      "name": "Respond Folder List JSON",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        480,
+        700
+      ],
+      "parameters": {
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        },
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.body ?? $json) }}"
       }
     }
   ],
@@ -840,6 +915,28 @@
         [
           {
             "node": "Respond Populate JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET List Drive Folder": {
+      "main": [
+        [
+          {
+            "node": "Fetch Drive Folder Children",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Drive Folder Children": {
+      "main": [
+        [
+          {
+            "node": "Respond Folder List JSON",
             "type": "main",
             "index": 0
           }

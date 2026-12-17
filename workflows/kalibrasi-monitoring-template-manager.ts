@@ -553,7 +553,7 @@ const renameTargetFile = node({
     credentials: googleCred,
     parameters: {
       method: 'PATCH',
-      url: expr('https://www.googleapis.com/drive/v3/files/{{ $("Parse Populate Request").first().json.targetSpreadsheetId }}?fields=id,name,webViewLink&supportsAllDrives=true'),
+      url: expr(`https://www.googleapis.com/drive/v3/files/{{ $("Parse Populate Request").first().json.targetSpreadsheetId }}?fields=id,name,parents,webViewLink&supportsAllDrives=true&addParents={{ encodeURIComponent($("Parse Populate Request").first().json.monthFolderId) }}&removeParents=${ROOT_FOLDER_ID}`),
       authentication: 'predefinedCredentialType',
       nodeCredentialType: 'googleApi',
       sendBody: true,
@@ -610,6 +610,63 @@ const respondPopulate = node({
   output: [{ ok: true }],
 });
 
+// ============================================================================
+// ROUTE 3: GET /kalibrasi/drive/list?folderId=...
+// Lists files and subfolders inside any Drive folder ID
+// ============================================================================
+
+const webhookListFolder = trigger({
+  type: 'n8n-nodes-base.webhook',
+  version: 2.3,
+  config: {
+    name: 'GET List Drive Folder',
+    parameters: {
+      httpMethod: 'GET',
+      path: 'kalibrasi/drive/list',
+      authentication: 'none',
+      responseMode: 'responseNode',
+      options: { allowedOrigins: '*' },
+    },
+  },
+  output: [{ query: { folderId: '1A5HYVOn_fxpWDYThGO5X3Xllf_Bf5Tml' } }],
+});
+
+const fetchFolderChildren = node({
+  type: 'n8n-nodes-base.httpRequest',
+  version: 4.5,
+  config: {
+    name: 'Fetch Drive Folder Children',
+    credentials: googleCred,
+    parameters: {
+      method: 'GET',
+      url: expr(`https://www.googleapis.com/drive/v3/files?q={{ encodeURIComponent("'" + ($json.query?.folderId || "1A5HYVOn_fxpWDYThGO5X3Xllf_Bf5Tml") + "' in parents and trashed = false") }}&pageSize=100&fields=files(id,name,mimeType,modifiedTime,webViewLink)&orderBy=modifiedTime%20desc&supportsAllDrives=true&includeItemsFromAllDrives=true`),
+      authentication: 'predefinedCredentialType',
+      nodeCredentialType: 'googleApi',
+      options: { response: { response: { fullResponse: true, neverError: true } } },
+    },
+  },
+  output: [{ statusCode: 200, body: { files: [] } }],
+});
+
+const respondFolderList = node({
+  type: 'n8n-nodes-base.respondToWebhook',
+  version: 1.5,
+  config: {
+    name: 'Respond Folder List JSON',
+    parameters: {
+      respondWith: 'json',
+      responseBody: expr('{{ JSON.stringify($json.body ?? $json) }}'),
+      options: {
+        responseCode: 200,
+        responseHeaders: {
+          entries: [{ name: 'Access-Control-Allow-Origin', value: '*' }],
+        },
+      },
+    },
+  },
+  output: [{ files: [] }],
+});
+
 export default workflow('kalibrasi-monitoring-template-manager', 'Kalibrasi Monitoring Template Manager', {
   settings: {
     timezone: 'Asia/Jakarta',
@@ -642,6 +699,9 @@ export default workflow('kalibrasi-monitoring-template-manager', 'Kalibrasi Moni
   .to(renameTargetFile)
   .to(formatPopulateResponse)
   .to(respondPopulate)
+  .add(webhookListFolder)
+  .to(fetchFolderChildren)
+  .to(respondFolderList)
   .group(
     'Route 1 - Setup Master Template in 00_MASTER_REFERENCE',
     [findMasterRefFolder, checkMasterFolderStatus, ifNeedMasterFolder, createMasterFolder, resolveMasterFolder, getSourceFileParents, prepareMoveMaster, moveRenameMasterSheet, clearMasterInputCells, updateMasterSubtitle, formatSetupMasterResponse, respondSetupMaster],
@@ -650,5 +710,10 @@ export default workflow('kalibrasi-monitoring-template-manager', 'Kalibrasi Moni
   .group(
     'Route 2 - Populate Monthly Monitoring Sheet via copyTo',
     [parsePopulateReq, inspectTargetBeforePop, copyDataOrderTab, buildFinalizeBatch, applyFinalizeBatch, writeMonthTitleBanner, renameTargetFile, formatPopulateResponse, respondPopulate],
-    { description: 'Copies clean DATA ORDER tab from Master_Template_Monitoring_Order into any monthly target sheet (zero Service Account storage quota)' }
+    { description: 'Copies clean DATA ORDER tab from Master_Template_Monitoring_Order into any monthly target sheet and moves it into monthFolderId' }
+  )
+  .group(
+    'Route 3 - List Drive Folder Children',
+    [fetchFolderChildren, respondFolderList],
+    { description: 'Lists files and subfolders inside any Drive folder ID (defaults to 2026/01_January)' }
   );
