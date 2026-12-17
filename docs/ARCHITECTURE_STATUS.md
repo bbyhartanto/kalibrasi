@@ -33,32 +33,36 @@ Membangun **Spreadsheet-Native Calibration Automation & ISO/IEC 17025 (KAN) Audi
 ## 3. Target Architecture Plan: Checkpoint 1–3 & Audit Ledger
 
 ### 3.1 Koreksi Desain Utama & Validasi Global Workflow (PO → Finance)
-1. **Hierarki 3-Level (`PO/Order` → `Order Item` → `Kartu Alat`):** 1 PO klien mendapatkan 1 Nomor Order (`ORD-2026-xxxx`, memudahkan 1 Invoice Finance & 1 Kaji Ulang §7.1), lalu dipecah menjadi N `calibration_order_items` (`1 Item = 1 QR = 1 Tiket Kerja = 1 Google Sheet = 1 Sertifikat`) yang terhubung ke **`customer_instruments` (Kartu Alat permanen)** agar histori & drift alat pelanggan terlacak lintas-tahun.
-2. **Hapus Double-Entry Google Form di Teknisi:** Saat Penyelia menugaskan IK & Teknisi (§6.2), n8n auto-create Google Sheet + pre-fill header lalu kirim **Email Tiket Kerja** berisi link Sheet. Teknisi langsung mengisi `worksheet data`, menjalankan Pre-Audit + Generate, lalu klik **Submit ke Manager Mutu** langsung dari Extension.
-3. **Verifikasi Manager Mutu → Trigger Paralel Shipping & Finance:** Saat Manager Mutu klik Approve di Extension/Dashboard (`approver_id ≠ technician_id`), n8n mengunci Sheet (*Read-Only*), mengekspor PDF final (`SHA-256`) ke `04_SERTIFIKAT_FINAL_PDF/`, lalu otomatis memicu notifikasi **Shipping** (cetak/kirim + BAST/resi) dan **Finance** (buku laporan + penerbitan invoice).
-4. **Strategi Shipping Multi-Lab & Isolasi ISO 17025 (§4.2 & §7.11):** Untuk 1–10 lab pertama memakai **Managed Single-Tenant** (1 kontainer Docker n8n + 1 DB + **1 Google Service Account terpisah per lab** + 1 folder root `KALIBRASI_<LAB>` di Drive klien sendiri) dan distribusi Extension via **Chrome Web Store Unlisted** + `X-Lab-API-Key` (tanpa Google OAuth di browser teknisi). Detail lengkap lihat `docs/SHIPPING_AND_E2E_TRACEABILITY_STRATEGY.md`.
+1. **Hierarki 3-Level (`1 No Order = 1 PO` Ideal → `Order Item` → `Kartu Alat`):** `No Order` (`DAS26,xxxx`) adalah Primary Key internal lab (ideal `1 No Order = 1 PO`, namun `po_number` tetap *nullable* untuk order tanpa PO awal). Admin input PO/Order → langsung dapat cetak **`FM-ADM-02` (Job Order)** dalam **2 Mode** (**Full Pre-Filled** untuk batch lengkap atau **Blanko Header Tulis Tangan** untuk penerimaan parsial/penjemputan), lalu dipecah menjadi N `calibration_order_items` (`1 Item = 1 S/N = 1 QR = 1 Google Sheet = 1 Sertifikat`) dan `FM-TK-01` (Kartu Alat versi *Blind* & *Full*).
+2. **Struktur Folder Google Drive Bulanan (`YYYY/MM_Month/`) & Reconcile 12 Bulan → Supabase:**
+   - Setiap bulan memiliki 1 folder mandiri berisi **1 Google Sheet `Monitoring_Order_YYYY_MM`** (ringan, tanpa duplikasi lintas bulan — 1 `No Order` menetap di bulan `Tanggal Masuk`), subfolder **PDF-only** (`00_PO_Masuk/`, `01_Job_Order/`, `02_Invoice/`, `03_Kwitansi/`, `04_Faktur_Pajak/`, `05_Tanda_Terima_&_Kartu_Alat/`, `06_Sertifikat_Final/`), serta **`07_Worksheet/`** dengan **8 subfolder lingkup kalibrasi resmi DAS** (`01_Dimensi`, `02_Gaya`, `03_Kelistrikan`, `04_Massa`, `05_Suhu`, `06_Tekanan`, `07_Volumetrik`, `08_Waktu_Frekuensi`).
+   - **n8n** menjalankan *smart reconciliation* berbasis `modifiedTime` ke seluruh `Monitoring_Order_YYYY_MM` yang berubah lalu *upsert* (`ON CONFLICT (no_order)`) ke **Supabase** (termasuk auto-provisioning folder bulan baru tiap tanggal 1).
+3. **Hapus Double-Entry Google Form di Teknisi:** Saat Penyelia menugaskan IK & Teknisi (§6.2), n8n auto-create Google Sheet langsung di subfolder lingkup yang sesuai (`YYYY/MM_Month/07_Worksheet/<Lingkup>/`) + pre-fill header lalu kirim **Email Tiket Kerja**. Teknisi langsung mengisi `worksheet data`, menjalankan Pre-Audit + Generate, lalu klik **Submit ke Manager Mutu** dari Extension.
+4. **Verifikasi Manager Mutu → Trigger Paralel Shipping & Finance:** Saat Manager Mutu klik Approve (`approver_id ≠ technician_id`), n8n mengunci Sheet (*Read-Only*), mengekspor PDF final (`SHA-256`) ke `06_Sertifikat_Final/`, lalu otomatis memicu **Shipping** (cetak/kirim + BAST/resi) dan **Finance** (buku laporan + PDF `02_Invoice/`, `03_Kwitansi/`, `04_Faktur_Pajak/`).
+5. **Strategi Shipping Multi-Lab & Isolasi ISO 17025 (§4.2 & §7.11):** Untuk 1–10 lab pertama memakai **Managed Single-Tenant** (1 kontainer Docker n8n + 1 DB + **1 Google Service Account terpisah per lab** + 1 folder root `KALIBRASI_<LAB>` di Drive klien sendiri) dan distribusi Extension via **Chrome Web Store Unlisted** + `X-Lab-API-Key`. Detail lengkap lihat `docs/SHIPPING_AND_E2E_TRACEABILITY_STRATEGY.md`.
 
-### 3.2 Suggested Tech Stack (Opsi 2 — Sweet Spot Produksi)
-- **Thin Web App (4 Halaman, Desktop + Mobile Camera/QR):** Next.js (App Router) + TypeScript + Tailwind CSS + shadcn/ui (deploy di Vercel / Docker VPS).
-  1. `/orders` — CP1: Order & Kaji Ulang Permintaan (`ISO 17025 §7.1`)
-  2. `/receiving` — CP2: Inspeksi Fisik, Foto Kamera HP (`<input capture="environment">`), Print Label QR (`§7.4`)
-  3. `/assignments` — CP3: Board Penugasan + Guardrail Matriks Kompetensi Teknisi (`§6.2`)
-  4. `/audit` — CP6–7: Approval Penyelia (*Segregation of Duties*), Lock Sheet, KAN Audit Register & Vertical Audit Pack (`§7.8`)
-- **Database, Auth & Storage:** **Supabase** (PostgreSQL + Auth RBAC 4 role + Private Evidence Storage).
-- **Orkestrator:** **n8n (`n8n.tempa.dev`)** — tetap menjadi jembatan Google Drive/Sheets API, PDF export, Lock Sheet, notifikasi WA/Email, & cron reminder *expiry*.
-- **Workbench Teknisi (CP4–5):** **Google Sheets + Chrome Side Panel Extension** (`v0.3.0` → `v0.4.0` dengan badge status Ledger & tombol *Submit for Approval*).
+### 3.2 Suggested Tech Stack (Sweet Spot Produksi — Confirmed)
+- **Web App (SPA Ringan, Desktop + Mobile Camera/QR):** **Vue 3 (`<script setup>`) + Vite + TypeScript + Pinia + Tailwind CSS + `@supabase/supabase-js`** (deploy statis di Cloudflare Pages / Vercel / Nginx VPS).
+  1. `/orders` — CP1: Monitoring Lintas Bulan (reconciled dari 12 GSheet), PO/Order Intake, & Cetak 2-Mode **`FM-ADM-02`** (`ISO 17025 §7.1`)
+  2. `/receiving` — CP2: *Acceptance Test* Fisik/Fungsi, Foto Kamera HP, Print Label QR & **`FM-TK-01`** (*Blind* & *Full*) (`§7.4`)
+  3. `/assignments` — CP3: Board Penugasan + Guardrail Matriks Kompetensi Teknisi (§6.2) → auto-create GSheet di `07_Worksheet/<Lingkup>/`
+  4. `/audit` — CP6–7: Approval Manager Mutu (*Segregation of Duties*), Lock Sheet, KAN Audit Register & Vertical Audit Pack (`§7.8`)
+- **Database, Auth & Storage:** **Supabase** (PostgreSQL + Auth RBAC 4 role + Realtime WebSocket + Private Evidence Storage).
+- **Orkestrator:** **n8n (`n8n.tempa.dev` / lokal `localhost:5678`)** — jembatan Google Drive/Sheets API, *reconciler* 12 Sheet bulanan → Supabase, auto-provisioning folder bulanan, PDF export ke subfolder bulan, Lock Sheet, & notifikasi WA/Email.
+- **Workbench Teknisi (CP4–5):** **Google Sheets + Chrome Side Panel Extension** (`v0.3.1` → `v0.4.0` dengan badge status Ledger & tombol *Submit for Approval*).
 
-### 3.3 Skema Database Inti (10 Tabel PostgreSQL — Hulu ke Hilir)
-1. `calibration_orders` — Header PO & Nomor Order klien, hasil kaji ulang §7.1, SLA target, total item.
-2. `customer_instruments` — **Kartu Alat permanen** (`Pemilik + Merk + Tipe + Serial Number`) untuk histori & tren kalibrasi lintas-tahun.
-3. `calibration_order_items` — 1 baris = 1 unit alat, QR ID, `spreadsheet_id`, `no_sertifikat`, `ik_code`, state machine 10 status: `ORDER_CREATED → RECEIVED → ASSIGNED → IN_PROGRESS → PRE_AUDIT_PASSED → SUBMITTED_FOR_QA → CERT_APPROVED → SHIPPED → DELIVERED` (+ `REVISION_REQUIRED`).
-4. `receiving_inspections` — Log kondisi penerimaan fisik, aksesori, segel, & foto bukti penerimaan (§7.4).
-5. `calibration_results_summary` — Copy data terstruktur hasil kalibrasi (standar, suhu/RH, 10 titik reading error + U95%, repeatability, eccentricity, LoP) untuk aggregator & KAN Register.
-6. `personnel_authorizations` — Matriks kompetensi teknisi, penyelia, Manager Mutu, shipping & finance (§6.2: `ik_code`, `auth_level`, `valid_until`, `sk_file_id`).
-7. `item_evidences` — Indeks lampiran Google Drive (PO, foto terima, GSheet, PDF final, BAST, Invoice) + `drive_file_id` + `sha256_hash`.
-8. `shipments` — Pencatatan cetak/pengiriman sertifikat & alat, kurir/ekspedisi, nomor resi, dan BAST serah terima.
-9. `finance_invoices` — Rekap buku laporan & status penagihan (`READY_TO_BILL → INVOICED → PAID`) berbasis PO/Order.
-10. `audit_ledger_events` *(APPEND-ONLY / IMMUTABLE)* — Dilindungi trigger PostgreSQL `BEFORE UPDATE OR DELETE → RAISE EXCEPTION` (ALCOA+).
+### 3.3 Skema Database Inti (11 Tabel PostgreSQL — Hulu ke Hilir)
+1. `monthly_drive_registry` — Peta otomatis `year`, `month`, `month_folder_id`, `monitoring_sheet_id`, ID subfolder PDF & 8 subfolder lingkup `07_Worksheet`, `last_modified_time`, & `last_synced_at` untuk *smart reconciliation* n8n.
+2. `calibration_orders` — Header `No Order` (PK) & `No PO` (`1 No Order = 1 PO` ideal, *nullable*), `source_month` (`YYYY-MM`), hasil kaji ulang §7.1, SLA target, total item.
+3. `customer_instruments` — **Kartu Alat permanen** (`Pemilik + Merk + Tipe + Serial Number`) untuk histori & tren kalibrasi lintas-tahun.
+4. `calibration_order_items` — 1 baris = 1 unit alat, QR ID, `spreadsheet_id`, `lingkup_code`, `no_sertifikat`, `ik_code`, state machine 10 status: `ORDER_CREATED → RECEIVED → ASSIGNED → IN_PROGRESS → PRE_AUDIT_PASSED → SUBMITTED_FOR_QA → CERT_APPROVED → SHIPPED → DELIVERED` (+ `REVISION_REQUIRED`).
+5. `receiving_inspections` — Log kondisi penerimaan fisik, aksesori, segel, & foto bukti penerimaan (§7.4).
+6. `calibration_results_summary` — Copy data terstruktur hasil kalibrasi (standar, suhu/RH, 10 titik reading error + U95%, repeatability, eccentricity, LoP) untuk aggregator & KAN Register.
+7. `personnel_authorizations` — Matriks kompetensi teknisi, penyelia, Manager Mutu, shipping & finance (§6.2: `ik_code`, `auth_level`, `valid_until`, `sk_file_id`).
+8. `item_evidences` — Indeks lampiran PDF & file Google Drive (`00_PO_Masuk`, `01_Job_Order`, `02_Invoice`, `03_Kwitansi`, `04_Faktur_Pajak`, `05_Tanda_Terima_&_Kartu_Alat`, `06_Sertifikat_Final`, `07_Worksheet`) + `drive_file_id` + `sha256_hash`.
+9. `shipments` — Pencatatan cetak/pengiriman sertifikat & alat, kurir/ekspedisi, nomor resi, dan BAST serah terima.
+10. `finance_invoices` — Rekap buku laporan & status penagihan (`READY_TO_BILL → INVOICED → PAID`) berbasis `No Order` (`1:1` default, siap `1:N` untuk termin).
+11. `audit_ledger_events` *(APPEND-ONLY / IMMUTABLE)* — Dilindungi trigger PostgreSQL `BEFORE UPDATE OR DELETE → RAISE EXCEPTION` (ALCOA+).
 
 ### 3.4 Rencana Eksekusi Bertahap
 - **Fase 0 (1–2 hari):** Observasi lapangan memakai 5 pertanyaan discovery di `docs/blueprint-checkpoint-1-3-audit-ledger.html`.
@@ -137,6 +141,7 @@ flowchart LR
 
 | Tanggal | Ringkasan Perubahan |
 |---|---|
+| 2026-12-17 | Mengunci pembaruan **Target Architecture Plan** di `docs/ARCHITECTURE_STATUS.md`: frontend ditetapkan ke **Vue 3 + Vite + Supabase**, struktur folder Google Drive bulanan **`YYYY/MM_Month/`** (1 `Monitoring_Order_YYYY_MM` + 7 subfolder arsip PDF-only + **`07_Worksheet/`** terbagi menjadi **8 subfolder lingkup kalibrasi resmi DAS**: Dimensi, Gaya, Kelistrikan, Massa, Suhu, Tekanan, Volumetrik, Waktu & Frekuensi), serta penambahan tabel **`monthly_drive_registry`** untuk *smart reconciliation* 12 bulan ke Supabase. |
 | 2026-12-17 | Menambahkan generator & preview cetak **`FM-ADM-02` (Bukti Pesan / Job Order)** langsung di dalam setiap Order ID overview pada **`monitoring-po-orders.html`** (sesuai layout resmi `JOB ORDER` PT. Digital Akurasi Sistem lengkap dengan logo `assets/das-logo.jpg`, tabel 9 kolom + 4 sub-kolom *Acceptance Test* `Fisik/Fungsi/SDM/STD`, **Terbilang otomatis**, 10 pasal `PERJANJIAN KERJA` dengan auto-check `Inlab/Onsite`, dan 2 blok tanda tangan), mendukung **2 Mode** (**Full Pre-Filled** & **Blanko Header Tulis Tangan**), toggle tampilkan harga, baris kosong cadangan, buka di tab baru, dan cetak PDF A4. |
 | 2026-12-17 | Mengubah pengelompokan & pengurutan utama **`monitoring-po-orders.html`** dan workflow n8n **`Kalibrasi Monitoring PO Orders API`** (`LM7TqApUli29OnVC`, `workflows/kalibrasi-monitoring-po-api.ts` & `json`) dari Master PO menjadi **Master & Sort per `No Order`** (`DAS21,0001`–`DAS21,0036`, selaras dengan konfirmasi aturan ideal `1 No Order = 1 PO`) lengkap dengan dropdown urutan (`No Order A→Z`, `Z→A`, `Nilai Tertinggi`, `Sisa Bayar Tertinggi`) dan chip `No PO` langsung di baris master. |
 | 2026-12-17 | Menambahkan simulator & analisis biaya interaktif **`docs/gas-realtime-update-cost-simulation.html`** (*Google Apps Script Real-Time Update Simulation & Cost*): kalkulator kuota `UrlFetch`/runtime/concurrency GAS, perbandingan biaya bulanan 4 arsitektur real-time (GAS `onEdit`, `Drive modifiedTime` Auto-Sync, `Drive files.watch` + Supabase Realtime, dan Web UI First), analisis risiko operasional & ISO 17025, serta snippet `Code.gs` ber-debounce siap salin. |
