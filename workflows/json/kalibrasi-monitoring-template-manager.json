@@ -243,7 +243,7 @@
         "sendBody": true,
         "contentType": "json",
         "specifyBody": "json",
-        "jsonBody": "{\"ranges\":[\"DATA ORDER!M11:Q320\",\"DATA ORDER!T11:AD320\",\"DATA ORDER!AG11:AH320\",\"DATA ORDER!AL11:AZ320\",\"DATA ORDER!BB11:BO320\"]}",
+        "jsonBody": "{\"ranges\":[\"DATA ORDER!M11:Q320\",\"DATA ORDER!T11:AD320\",\"DATA ORDER!AG11:AJ320\",\"DATA ORDER!AL11:AZ320\",\"DATA ORDER!BB11:BO320\",\"DATA ORDER!AK126\"]}",
         "options": {
           "response": {
             "response": {
@@ -270,14 +270,14 @@
         208
       ],
       "parameters": {
-        "method": "PUT",
-        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $(\"Resolve Master Folder Context\").first().json.sourceSheetId }}/values/DATA%20ORDER!M5?valueInputOption=USER_ENTERED",
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $(\"Resolve Master Folder Context\").first().json.sourceSheetId }}/values:batchUpdate",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "googleApi",
         "sendBody": true,
         "contentType": "json",
         "specifyBody": "json",
-        "jsonBody": "{\"range\":\"DATA ORDER!M5\",\"majorDimension\":\"ROWS\",\"values\":[[\"MASTER TEMPLATE MONITORING ORDER\"]]}",
+        "jsonBody": "{\"valueInputOption\":\"USER_ENTERED\",\"data\":[{\"range\":\"DATA ORDER!M5\",\"majorDimension\":\"ROWS\",\"values\":[[\"MASTER TEMPLATE MONITORING ORDER\"]]},{\"range\":\"DATA ORDER!AK126\",\"majorDimension\":\"ROWS\",\"values\":[[\"=AI126-AJ126\"]]}]}",
         "options": {
           "response": {
             "response": {
