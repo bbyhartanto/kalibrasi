@@ -141,12 +141,22 @@ export interface TechnicianProfile {
   ik_code: string | null;
   lingkup_code: string | null;
   lingkup_codes: string[];
+  authorized_ik_codes: string[];
   auth_level: string;
   valid_until: string | null;
   daily_capacity_hours: number;
   title_label: string | null;
   avatar_color: string | null;
   is_active: boolean;
+}
+
+export interface CalibrationMethod {
+  ik_code: string;
+  title: string;
+  lingkup_code: string;
+  kan_accredited: boolean;
+  default_hours: number;
+  template_spreadsheet_id: string | null;
 }
 
 export interface DespatchOrderSummary {
