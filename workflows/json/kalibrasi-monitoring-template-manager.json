@@ -1,0 +1,859 @@
+{
+  "name": "Kalibrasi Monitoring Template Manager",
+  "nodes": [
+    {
+      "id": "f101a23c-06a5-4681-9230-bbe04808e9ac",
+      "name": "POST Setup Master Template",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "kalibrasi/drive/setup-master",
+        "authentication": "none",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "webhookId": "92969150-a8de-4933-bbc2-6824d3e7f518"
+    },
+    {
+      "id": "b79d9fa1-b447-42f9-941a-d6f33f07266b",
+      "name": "Find 00_MASTER_REFERENCE",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        272,
+        208
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/drive/v3/files?q={{ encodeURIComponent(\"name = '00_MASTER_REFERENCE' and '1eg0sQ88ZaPKejhIbJ6c-It8EjlASyzTm' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false\") }}&fields=files(id,name,webViewLink)&supportsAllDrives=true&includeItemsFromAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "9e5cbe16-a1b5-458b-bca5-6f1cba402580",
+      "name": "Check Master Folder Status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        496,
+        208
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "\nconst req = $('POST Setup Master Template').first().json?.body || {};\nconst sourceSheetId = String(req.sourceSheetId || '1m1Qda7w6Oj7H9w6poQSnoLoOt3NPk69PJsMysDMFgck').trim();\nconst clearHistoricalData = req.clearHistoricalData !== false;\nconst existing = ($input.first().json?.body?.files || [])[0] || null;\nreturn [{\n  json: {\n    rootFolderId: '1eg0sQ88ZaPKejhIbJ6c-It8EjlASyzTm',\n    sourceSheetId,\n    clearHistoricalData,\n    needCreateFolder: !existing,\n    masterFolderId: existing?.id || null,\n    masterFolderUrl: existing?.webViewLink || null,\n    folderStatus: existing ? 'existing' : 'creating',\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "bfa556bf-48f5-42bb-9547-b9c4e4ce7306",
+      "name": "Create 00_MASTER_REFERENCE?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        720,
+        208
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "need-master-folder",
+              "leftValue": "={{ $json.needCreateFolder }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "31ceb519-b073-4b8c-94de-4c0f5a139f1f",
+      "name": "Create 00_MASTER_REFERENCE",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        944,
+        128
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/drive/v3/files?fields=id,name,webViewLink&supportsAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: \"00_MASTER_REFERENCE\", mimeType: \"application/vnd.google-apps.folder\", parents: [\"1eg0sQ88ZaPKejhIbJ6c-It8EjlASyzTm\"] }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "6e1f5028-45be-497c-b617-a6ec01edb498",
+      "name": "Resolve Master Folder Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1168,
+        208
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "\nconst prev = $('Check Master Folder Status').first().json;\nconst inc = $input.first().json || {};\nlet masterFolderId = prev.masterFolderId;\nlet masterFolderUrl = prev.masterFolderUrl;\nlet folderStatus = prev.folderStatus;\n\nif (prev.needCreateFolder) {\n  if ((inc.statusCode || 200) >= 400 || !inc.body?.id) {\n    throw new Error('Gagal membuat folder 00_MASTER_REFERENCE: ' + JSON.stringify(inc.body || inc));\n  }\n  masterFolderId = inc.body.id;\n  masterFolderUrl = inc.body.webViewLink || ('https://drive.google.com/drive/folders/' + masterFolderId);\n  folderStatus = 'created';\n}\n\nreturn [{ json: { ...prev, masterFolderId, masterFolderUrl, folderStatus } }];\n"
+      }
+    },
+    {
+      "id": "a5dcd300-13b3-40b4-ae95-40d28aabf0af",
+      "name": "Get Source Sheet Parents",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1392,
+        208
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/drive/v3/files/{{ $json.sourceSheetId }}?fields=id,name,parents,webViewLink&supportsAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "9ba9f900-7e93-4f43-b7f5-830eed65f183",
+      "name": "Prepare Move & Rename Master",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1616,
+        208
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "\nconst ctx = $('Resolve Master Folder Context').first().json;\nconst fileRes = $input.first().json?.body || {};\nconst currentParents = fileRes.parents || [];\nconst alreadyInTarget = currentParents.includes(ctx.masterFolderId);\nconst removeParents = currentParents.filter((p) => p !== ctx.masterFolderId).join(',');\n\nlet qs = 'fields=id,name,parents,webViewLink&supportsAllDrives=true';\nif (!alreadyInTarget) {\n  qs += '&addParents=' + encodeURIComponent(ctx.masterFolderId);\n}\nif (removeParents) {\n  qs += '&removeParents=' + encodeURIComponent(removeParents);\n}\n\nreturn [{\n  json: {\n    ...ctx,\n    patchUrl: 'https://www.googleapis.com/drive/v3/files/' + ctx.sourceSheetId + '?' + qs,\n    targetName: 'Master_Template_Monitoring_Order',\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "25bd6573-a6f8-4310-8215-1c2f7863da3c",
+      "name": "Move & Rename Master Template",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1840,
+        208
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $json.patchUrl }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $json.targetName }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "92e165dd-38b2-45d9-a537-804e454ab894",
+      "name": "Clear 2021 Input Cells (Keep Formulas)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2064,
+        208
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $(\"Resolve Master Folder Context\").first().json.sourceSheetId }}/values:batchClear",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "{\"ranges\":[\"DATA ORDER!M11:Q320\",\"DATA ORDER!T11:AD320\",\"DATA ORDER!AG11:AH320\",\"DATA ORDER!AL11:AZ320\",\"DATA ORDER!BB11:BO320\"]}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "acc72b74-a852-45f1-b9e3-316ab1e5f038",
+      "name": "Update Master Template Title Cell",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2288,
+        208
+      ],
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $(\"Resolve Master Folder Context\").first().json.sourceSheetId }}/values/DATA%20ORDER!M5?valueInputOption=USER_ENTERED",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "{\"range\":\"DATA ORDER!M5\",\"majorDimension\":\"ROWS\",\"values\":[[\"MASTER TEMPLATE MONITORING ORDER\"]]}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "63f1028d-5bd5-4d95-8cf2-65fc736045fc",
+      "name": "Format Setup Master Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2512,
+        208
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "\nconst ctx = $('Resolve Master Folder Context').first().json;\nconst moved = $('Move & Rename Master Template').first().json || {};\nconst cleared = $('Clear 2021 Input Cells (Keep Formulas)').first().json || {};\nconst subtitle = $input.first().json || {};\n\nreturn [{\n  json: {\n    ok: (moved.statusCode || 200) < 400 && (cleared.statusCode || 200) < 400,\n    masterFolder: {\n      id: ctx.masterFolderId,\n      name: '00_MASTER_REFERENCE',\n      url: ctx.masterFolderUrl,\n      status: ctx.folderStatus,\n    },\n    masterTemplate: {\n      id: ctx.sourceSheetId,\n      name: moved.body?.name || 'Master_Template_Monitoring_Order',\n      url: moved.body?.webViewLink || ('https://docs.google.com/spreadsheets/d/' + ctx.sourceSheetId + '/edit'),\n      dataOrderSheetId: 626804793,\n      clearedRanges: cleared.body?.clearedRanges || [],\n      preservedFormulaCols: ['E', 'G', 'J', 'R', 'S', 'AE', 'AF', 'AI', 'AJ', 'AK', 'BA'],\n      subtitleUpdated: (subtitle.statusCode || 200) < 400,\n    },\n    errors: [moved, cleared, subtitle]\n      .filter((r) => (r.statusCode || 200) >= 400)\n      .map((r) => ({ statusCode: r.statusCode, message: r.body?.error?.message || r.body })),\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "a7b931c6-0850-4f76-ae68-6ae79eaaf0aa",
+      "name": "Respond Setup Master JSON",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2736,
+        208
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "2e3caa1c-f0e3-470b-a500-42917425ecef",
+      "name": "POST Populate Monitoring Sheet",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        224
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "kalibrasi/drive/populate-monitoring",
+        "authentication": "none",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "webhookId": "743a6047-7a5c-47bf-8cc9-0058f97b3219"
+    },
+    {
+      "id": "26e28cd4-c030-433d-906f-9b20e92fc19b",
+      "name": "Parse Populate Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        352
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "\nconst raw = $input.first().json || {};\nconst body = raw.body && typeof raw.body === 'object' ? raw.body : raw;\nconst year = Number(body.year ?? 2026);\nconst month = Number(body.month ?? 1);\nconst mm = String(month).padStart(2, '0');\nconst monthNamesId = [\n  'JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI',\n  'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER',\n];\nconst targetSpreadsheetId = String(body.targetSpreadsheetId || '').trim();\nconst monthFolderId = String(body.monthFolderId || '1A5HYVOn_fxpWDYThGO5X3Xllf_Bf5Tml').trim();\nconst targetFileName = String(body.targetFileName || ('Monitoring_Order_' + year + '_' + mm)).trim();\nconst titleBanner = 'TAHUN ' + year + ' \u2014 ' + (monthNamesId[month - 1] || mm);\n\nif (!targetSpreadsheetId) {\n  throw new Error('Parameter targetSpreadsheetId wajib diisi (ID Google Sheet kosong tujuan).');\n}\n\nreturn [{\n  json: {\n    year,\n    month,\n    mm,\n    targetSpreadsheetId,\n    monthFolderId,\n    targetFileName,\n    titleBanner,\n    masterSheetId: '1m1Qda7w6Oj7H9w6poQSnoLoOt3NPk69PJsMysDMFgck',\n    masterDataOrderGid: 626804793,\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "9f7896b6-4fec-4675-9dbe-4e85d5de0405",
+      "name": "Inspect Target Sheet (Populate)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        496,
+        352
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.targetSpreadsheetId }}?fields=properties.title,sheets.properties(sheetId,title)",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "403c2f3f-50a0-404e-88c3-cc172b36378a",
+      "name": "Copy DATA ORDER Tab from Master",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        720,
+        352
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/1m1Qda7w6Oj7H9w6poQSnoLoOt3NPk69PJsMysDMFgck/sheets/626804793:copyTo",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ destinationSpreadsheetId: $(\"Parse Populate Request\").first().json.targetSpreadsheetId }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "3cd21807-f39f-4c33-85d0-f9ddb79c6137",
+      "name": "Build Finalize Sheet Batch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        944,
+        352
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "\nconst req = $('Parse Populate Request').first().json;\nconst meta = $('Inspect Target Sheet (Populate)').first().json?.body || {};\nconst copied = $input.first().json || {};\n\nif ((copied.statusCode || 200) >= 400 || copied.body?.sheetId === undefined) {\n  throw new Error('Gagal menyalin tab DATA ORDER dari Master Template: ' + JSON.stringify(copied.body || copied));\n}\n\nconst newSheetId = copied.body.sheetId;\nconst existingSheets = (meta.sheets || []).map((s) => s.properties || {});\nconst requests = [];\n\nfor (const s of existingSheets) {\n  const t = String(s.title || '').trim();\n  if (t === 'DATA ORDER' || t === 'Sheet1' || t === 'Lembar1') {\n    requests.push({ deleteSheet: { sheetId: s.sheetId } });\n  }\n}\n\nrequests.push({\n  updateSheetProperties: {\n    properties: { sheetId: newSheetId, title: 'DATA ORDER', index: 0 },\n    fields: 'title,index',\n  },\n});\n\nreturn [{\n  json: {\n    ...req,\n    newSheetId,\n    batchBody: { requests },\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "1a31431c-fc57-4de2-b622-6a4372afd2e9",
+      "name": "Rename Tab to DATA ORDER",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1168,
+        352
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.targetSpreadsheetId }}:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.batchBody) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "b7d20a11-d38b-47dc-a4be-8704fd7e85bb",
+      "name": "Write Month Title Banner (M5)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1392,
+        352
+      ],
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $(\"Parse Populate Request\").first().json.targetSpreadsheetId }}/values/DATA%20ORDER!M5?valueInputOption=USER_ENTERED",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ range: \"DATA ORDER!M5\", majorDimension: \"ROWS\", values: [[$(\"Parse Populate Request\").first().json.titleBanner]] }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "71f6ead5-30df-474a-969b-371c4bd506b7",
+      "name": "Rename Target Monthly File",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1616,
+        352
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://www.googleapis.com/drive/v3/files/{{ $(\"Parse Populate Request\").first().json.targetSpreadsheetId }}?fields=id,name,webViewLink&supportsAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $(\"Parse Populate Request\").first().json.targetFileName }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "id": "d26eb9cc-88db-48ce-86b1-ea8dcb43c68e",
+      "name": "Format Populate Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1840,
+        352
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "\nconst req = $('Parse Populate Request').first().json;\nconst fin = $('Build Finalize Sheet Batch').first().json;\nconst renamed = $input.first().json || {};\n\nreturn [{\n  json: {\n    ok: true,\n    spreadsheetId: req.targetSpreadsheetId,\n    name: renamed.body?.name || req.targetFileName,\n    sheetName: 'DATA ORDER',\n    sheetId: fin.newSheetId,\n    titleBanner: req.titleBanner,\n    url: 'https://docs.google.com/spreadsheets/d/' + req.targetSpreadsheetId + '/edit#gid=' + fin.newSheetId,\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "7b4be198-4bb9-4202-b472-ac7909638d56",
+      "name": "Respond Populate JSON",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2064,
+        352
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "POST Setup Master Template": {
+      "main": [
+        [
+          {
+            "node": "Find 00_MASTER_REFERENCE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find 00_MASTER_REFERENCE": {
+      "main": [
+        [
+          {
+            "node": "Check Master Folder Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Master Folder Status": {
+      "main": [
+        [
+          {
+            "node": "Create 00_MASTER_REFERENCE?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create 00_MASTER_REFERENCE?": {
+      "main": [
+        [
+          {
+            "node": "Create 00_MASTER_REFERENCE",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resolve Master Folder Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create 00_MASTER_REFERENCE": {
+      "main": [
+        [
+          {
+            "node": "Resolve Master Folder Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolve Master Folder Context": {
+      "main": [
+        [
+          {
+            "node": "Get Source Sheet Parents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Source Sheet Parents": {
+      "main": [
+        [
+          {
+            "node": "Prepare Move & Rename Master",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Move & Rename Master": {
+      "main": [
+        [
+          {
+            "node": "Move & Rename Master Template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Move & Rename Master Template": {
+      "main": [
+        [
+          {
+            "node": "Clear 2021 Input Cells (Keep Formulas)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 2021 Input Cells (Keep Formulas)": {
+      "main": [
+        [
+          {
+            "node": "Update Master Template Title Cell",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Master Template Title Cell": {
+      "main": [
+        [
+          {
+            "node": "Format Setup Master Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Setup Master Response": {
+      "main": [
+        [
+          {
+            "node": "Respond Setup Master JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST Populate Monitoring Sheet": {
+      "main": [
+        [
+          {
+            "node": "Parse Populate Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Populate Request": {
+      "main": [
+        [
+          {
+            "node": "Inspect Target Sheet (Populate)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inspect Target Sheet (Populate)": {
+      "main": [
+        [
+          {
+            "node": "Copy DATA ORDER Tab from Master",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copy DATA ORDER Tab from Master": {
+      "main": [
+        [
+          {
+            "node": "Build Finalize Sheet Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Finalize Sheet Batch": {
+      "main": [
+        [
+          {
+            "node": "Rename Tab to DATA ORDER",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rename Tab to DATA ORDER": {
+      "main": [
+        [
+          {
+            "node": "Write Month Title Banner (M5)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Month Title Banner (M5)": {
+      "main": [
+        [
+          {
+            "node": "Rename Target Monthly File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rename Target Monthly File": {
+      "main": [
+        [
+          {
+            "node": "Format Populate Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Populate Response": {
+      "main": [
+        [
+          {
+            "node": "Respond Populate JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Jakarta",
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  }
+}
