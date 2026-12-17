@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Monitoring Order per PO — PT. Digital Akurasi Sistem</title>
+  <title>Monitoring Order Kalibrasi — Master per No Order</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -252,14 +252,14 @@
     }
 
     .field-grow {
-      flex: 1 1 280px;
+      flex: 1 1 260px;
       display: flex;
       flex-direction: column;
       gap: 4px;
     }
 
     .field-compact {
-      flex: 0 1 185px;
+      flex: 0 1 175px;
       display: flex;
       flex-direction: column;
       gap: 4px;
@@ -331,18 +331,12 @@
       color: #7f1d1d;
     }
 
-    .banner.info {
-      background: var(--blue-soft);
-      border-color: #bfdbfe;
-      color: #1e3a8a;
-    }
-
     .banner[hidden] {
       display: none;
     }
 
-    /* Master PO Accordion */
-    .po-section {
+    /* Master Order Accordion */
+    .order-section {
       display: flex;
       flex-direction: column;
       gap: 10px;
@@ -359,13 +353,13 @@
       gap: 10px;
     }
 
-    .po-accordion {
+    .order-accordion {
       display: flex;
       flex-direction: column;
       gap: 10px;
     }
 
-    .po-item {
+    .order-item {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
@@ -374,38 +368,38 @@
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
 
-    .po-item[open] {
+    .order-item[open] {
       border-color: #93c5fd;
       box-shadow: 0 4px 16px rgba(29, 78, 216, 0.08);
     }
 
-    .po-summary {
+    .order-summary {
       list-style: none;
       cursor: pointer;
       padding: 13px 16px;
       display: grid;
-      grid-template-columns: auto minmax(190px, 1.35fr) minmax(200px, 1.5fr) minmax(130px, 1fr) minmax(145px, 0.9fr) auto;
+      grid-template-columns: auto minmax(150px, 0.95fr) minmax(210px, 1.45fr) minmax(175px, 1.15fr) minmax(145px, 0.9fr) auto;
       align-items: center;
       gap: 12px;
       background: var(--surface);
       transition: background-color 0.15s ease;
     }
 
-    .po-summary::-webkit-details-marker {
+    .order-summary::-webkit-details-marker {
       display: none;
     }
 
-    .po-summary:hover {
+    .order-summary:hover {
       background: var(--surface-subtle);
     }
 
-    .po-item[open] > .po-summary {
+    .order-item[open] > .order-summary {
       background: #f8fbff;
       border-bottom: 1px solid var(--border);
     }
 
-    /* Custom accessible chevron marker next to PO label */
-    .po-summary::before {
+    /* Custom accessible chevron marker next to No Order label */
+    .order-summary::before {
       content: "";
       inline-size: 16px;
       block-size: 16px;
@@ -416,26 +410,26 @@
       rotate: -90deg;
     }
 
-    .po-item[open] > .po-summary::before {
+    .order-item[open] > .order-summary::before {
       rotate: 0deg;
     }
 
     @media (prefers-reduced-motion: no-preference) {
-      .po-summary::before {
+      .order-summary::before {
         transition: rotate 0.2s ease;
       }
-      .po-item::details-content {
+      .order-item::details-content {
         transition: block-size 0.28s ease-in-out, content-visibility 0.28s allow-discrete;
       }
     }
 
-    .po-item::details-content {
+    .order-item::details-content {
       interpolate-size: allow-keywords;
       overflow: clip;
       contain: layout;
     }
 
-    .po-item:not([open])::details-content {
+    .order-item:not([open])::details-content {
       block-size: 0;
     }
 
@@ -446,15 +440,15 @@
       gap: 2px;
     }
 
-    .po-code {
+    .order-code {
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.9rem;
-      font-weight: 700;
+      font-size: 0.94rem;
+      font-weight: 800;
       color: var(--navy);
-      word-break: break-word;
+      white-space: nowrap;
     }
 
-    .po-company {
+    .order-company {
       font-weight: 650;
       color: var(--text);
       white-space: nowrap;
@@ -477,15 +471,19 @@
       align-items: center;
     }
 
-    .order-chip {
+    .po-chip {
       display: inline-block;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.74rem;
+      font-size: 0.75rem;
       font-weight: 650;
       background: #eef2ff;
       color: #3730a3;
       padding: 2px 7px;
       border-radius: 6px;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .money-col {
@@ -522,45 +520,11 @@
     .badge-neutral { background: var(--neutral-bg); color: var(--neutral-text); }
     .badge-blue { background: var(--blue-soft); color: var(--blue); }
 
-    /* Expanded PO Body */
-    .po-body {
-      padding: 16px;
-      background: #f8fafc;
+    /* Expanded Order Body */
+    .order-body {
+      background: #fcfdff;
       display: flex;
       flex-direction: column;
-      gap: 16px;
-    }
-
-    .order-block {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      overflow: hidden;
-    }
-
-    .order-block-head {
-      padding: 12px 16px;
-      background: linear-gradient(90deg, #f1f5f9 0%, #f8fafc 100%);
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .order-title-group {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .order-title-group h3 {
-      margin: 0;
-      font-size: 0.96rem;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      color: var(--navy);
     }
 
     .order-meta-grid {
@@ -569,7 +533,7 @@
       gap: 10px;
       padding: 14px 16px;
       border-bottom: 1px solid var(--border);
-      background: #fcfdff;
+      background: #f8fafc;
     }
 
     .meta-panel {
@@ -579,7 +543,7 @@
       padding: 10px 12px;
     }
 
-    .meta-panel h4 {
+    .meta-panel h3 {
       margin: 0 0 8px;
       font-size: 0.72rem;
       font-weight: 800;
@@ -783,12 +747,12 @@
     }
 
     /* Responsive Summary Grid */
-    @media (max-width: 1020px) {
-      .po-summary {
+    @media (max-width: 1040px) {
+      .order-summary {
         grid-template-columns: auto 1fr auto;
       }
-      .po-summary .sum-orders,
-      .po-summary .sum-money {
+      .order-summary .sum-po,
+      .order-summary .sum-money {
         grid-column: 2 / -1;
       }
       .money-col {
@@ -803,10 +767,10 @@
       main {
         padding-inline: 12px;
       }
-      .po-summary {
+      .order-summary {
         grid-template-columns: auto 1fr;
       }
-      .po-summary .sum-badges {
+      .order-summary .sum-badges {
         grid-column: 2 / -1;
       }
     }
@@ -816,7 +780,7 @@
   <header class="site-header">
     <div class="header-inner">
       <div class="brand">
-        <h1>Monitoring Order Kalibrasi — Master per Nomor PO</h1>
+        <h1>Monitoring Order Kalibrasi — Master per No Order</h1>
         <p class="brand-sub">
           <span id="connDot" class="status-dot loading" aria-hidden="true"></span>
           <span id="connStatusText">Menghubungkan ke n8n lokal...</span>
@@ -850,14 +814,14 @@
 
     <section class="kpi-grid" aria-label="Ringkasan Monitoring Order">
       <div class="kpi-card">
-        <div class="kpi-label">Total Master PO</div>
-        <div id="kpiPo" class="kpi-val">-</div>
-        <div id="kpiPoSub" class="kpi-sub">Memuat data...</div>
+        <div class="kpi-label">Total No Order</div>
+        <div id="kpiOrders" class="kpi-val">-</div>
+        <div id="kpiOrdersSub" class="kpi-sub">Memuat data...</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Order ID &amp; Baris Item</div>
-        <div id="kpiOrders" class="kpi-val">-</div>
-        <div id="kpiOrdersSub" class="kpi-sub">-</div>
+        <div class="kpi-label">Total Baris &amp; Unit Alat</div>
+        <div id="kpiItems" class="kpi-val">-</div>
+        <div id="kpiItemsSub" class="kpi-sub">-</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Total Nilai Order</div>
@@ -876,12 +840,21 @@
       </div>
     </section>
 
-    <section class="toolbar-card" aria-label="Pencarian dan Filter">
+    <section class="toolbar-card" aria-label="Pencarian, Urutan, dan Filter">
       <search>
         <div class="search-row">
           <div class="field-grow">
-            <label for="searchInput" class="field-label">Cari PO / Order / Perusahaan / Alat / Sertifikat / Invoice</label>
-            <input id="searchInput" class="input" type="search" placeholder="Contoh: 21/PO-GAP, DAS21,0001, Timbangan, Wika, 0001/INV...">
+            <label for="searchInput" class="field-label">Cari No Order / No PO / Perusahaan / Alat / Sertifikat / Invoice</label>
+            <input id="searchInput" class="input" type="search" placeholder="Contoh: DAS21,0001, 21/PO-GAP, Timbangan, Wika, 0001/INV...">
+          </div>
+          <div class="field-compact">
+            <label for="sortOrder" class="field-label">Urutkan</label>
+            <select id="sortOrder" class="select">
+              <option value="ORDER_ASC" selected>No Order (A &rarr; Z)</option>
+              <option value="ORDER_DESC">No Order (Z &rarr; A)</option>
+              <option value="VALUE_DESC">Nilai Tertinggi</option>
+              <option value="DUE_DESC">Sisa Bayar Tertinggi</option>
+            </select>
           </div>
           <div class="field-compact">
             <label for="filterWork" class="field-label">Status Pengerjaan</label>
@@ -905,8 +878,8 @@
           <div class="field-compact">
             <label for="filterPo" class="field-label">Kelengkapan PO</label>
             <select id="filterPo" class="select">
-              <option value="ALL">Semua (Termasuk Tanpa PO)</option>
-              <option value="WITH_PO">Hanya yang Punya No PO</option>
+              <option value="ALL">Semua Order</option>
+              <option value="WITH_PO">Punya No PO</option>
               <option value="WITHOUT_PO">Tanpa No PO</option>
             </select>
           </div>
@@ -914,24 +887,24 @@
       </search>
 
       <div class="toolbar-footer">
-        <div id="resultMeta" class="result-meta">Memuat daftar Master PO...</div>
+        <div id="resultMeta" class="result-meta">Memuat daftar No Order...</div>
         <div class="toolbar-controls">
           <button id="btnToggleCols" type="button" class="btn btn-secondary btn-sm" aria-pressed="false">
             Mode Tabel: Ringkas (Klik untuk Semua Kolom Sheet)
           </button>
-          <button id="btnToggleAll" type="button" class="btn btn-secondary btn-sm" commandfor="po-accordion" command="--toggle-all" aria-expanded="false">
-            <span class="label-expand">Buka Semua PO</span>
-            <span class="label-collapse">Tutup Semua PO</span>
+          <button id="btnToggleAll" type="button" class="btn btn-secondary btn-sm" commandfor="order-accordion" command="--toggle-all" aria-expanded="false">
+            <span class="label-expand">Buka Semua Order</span>
+            <span class="label-collapse">Tutup Semua Order</span>
           </button>
         </div>
       </div>
     </section>
 
-    <section class="po-section" aria-labelledby="po-list-heading">
+    <section class="order-section" aria-labelledby="order-list-heading">
       <div class="section-heading">
-        <h2 id="po-list-heading" style="margin:0;font-size:1rem;">Daftar Master PO (Klik baris PO untuk melihat seluruh Order ID &amp; detail baris)</h2>
+        <h2 id="order-list-heading" style="margin:0;font-size:1rem;">Daftar Master No Order (1 No Order = 1 PO ideal &middot; Klik baris untuk melihat detail lengkap)</h2>
       </div>
-      <div id="po-accordion" class="po-accordion">
+      <div id="order-accordion" class="order-accordion">
         <div class="empty-state">Mengambil data live dari Google Sheet via n8n lokal...</div>
       </div>
     </section>
@@ -982,7 +955,7 @@
 
     let config = loadConfig();
     let payloadData = null;
-    let filteredPoList = [];
+    let filteredOrders = [];
     let showAllColumns = false;
 
     const el = {
@@ -992,10 +965,10 @@
       errorBanner: document.getElementById('errorBanner'),
       errorTitle: document.getElementById('errorTitle'),
       errorDetail: document.getElementById('errorDetail'),
-      kpiPo: document.getElementById('kpiPo'),
-      kpiPoSub: document.getElementById('kpiPoSub'),
       kpiOrders: document.getElementById('kpiOrders'),
       kpiOrdersSub: document.getElementById('kpiOrdersSub'),
+      kpiItems: document.getElementById('kpiItems'),
+      kpiItemsSub: document.getElementById('kpiItemsSub'),
       kpiValue: document.getElementById('kpiValue'),
       kpiValueSub: document.getElementById('kpiValueSub'),
       kpiPaid: document.getElementById('kpiPaid'),
@@ -1003,11 +976,12 @@
       kpiDue: document.getElementById('kpiDue'),
       kpiDueSub: document.getElementById('kpiDueSub'),
       searchInput: document.getElementById('searchInput'),
+      sortOrder: document.getElementById('sortOrder'),
       filterWork: document.getElementById('filterWork'),
       filterPay: document.getElementById('filterPay'),
       filterPo: document.getElementById('filterPo'),
       resultMeta: document.getElementById('resultMeta'),
-      accordion: document.getElementById('po-accordion'),
+      accordion: document.getElementById('order-accordion'),
       btnRefresh: document.getElementById('btnRefresh'),
       btnRetry: document.getElementById('btnRetry'),
       btnExportCsv: document.getElementById('btnExportCsv'),
@@ -1015,7 +989,6 @@
       btnToggleCols: document.getElementById('btnToggleCols'),
       btnSettings: document.getElementById('btnSettings'),
       settingsDialog: document.getElementById('settingsDialog'),
-      settingsForm: document.getElementById('settingsForm'),
       cfgApiUrl: document.getElementById('cfgApiUrl'),
       cfgSheetId: document.getElementById('cfgSheetId'),
       btnResetCfg: document.getElementById('btnResetCfg'),
@@ -1055,8 +1028,7 @@
 
     function fmtRp(n) {
       if (n === null || n === undefined || n === '' || Number.isNaN(Number(n))) return '-';
-      const num = Number(n);
-      return 'Rp ' + Math.round(num).toLocaleString('id-ID');
+      return 'Rp ' + Math.round(Number(n)).toLocaleString('id-ID');
     }
 
     function fmtNum(n) {
@@ -1133,14 +1105,14 @@
 
     function renderKpis(s) {
       if (!s) return;
-      el.kpiPo.textContent = fmtNum(s.totalPoGroups);
-      el.kpiPoSub.textContent = fmtNum(s.totalWithPo) + ' punya No PO · ' + fmtNum(s.totalWithoutPo) + ' tanpa PO';
+      el.kpiOrders.textContent = fmtNum(s.totalOrders) + ' Order';
+      el.kpiOrdersSub.textContent = fmtNum(s.totalWithPo) + ' punya No PO · ' + fmtNum(s.totalWithoutPo) + ' tanpa PO';
 
-      el.kpiOrders.textContent = fmtNum(s.totalUniqueOrders) + ' Order';
-      el.kpiOrdersSub.textContent = fmtNum(s.totalRows) + ' baris item · ' + fmtNum(s.totalUnitsQty) + ' unit alat';
+      el.kpiItems.textContent = fmtNum(s.totalRows) + ' Baris';
+      el.kpiItemsSub.textContent = fmtNum(s.totalUnitsQty) + ' total unit alat · DONE: ' + fmtNum(s.doneRows);
 
       el.kpiValue.textContent = fmtRp(s.totalValue);
-      el.kpiValueSub.textContent = 'DONE: ' + fmtNum(s.doneRows) + ' · Proses: ' + fmtNum(s.inProgressRows) + ' · BTL: ' + fmtNum(s.cancelRows);
+      el.kpiValueSub.textContent = 'Proses: ' + fmtNum(s.inProgressRows) + ' baris · BTL: ' + fmtNum(s.cancelRows) + ' baris';
 
       el.kpiPaid.textContent = fmtRp(s.totalPaid);
       const pct = s.totalValue > 0 ? Math.round((s.totalPaid / s.totalValue) * 100) : 0;
@@ -1150,26 +1122,28 @@
       el.kpiDueSub.textContent = s.totalBalanceDue > 0 ? 'Masih menunggu pelunasan' : 'Seluruh tagihan tercatat lunas';
     }
 
-    function matchesSearch(po, q) {
+    function matchesSearch(ord, q) {
       if (!q) return true;
       const hay = [
-        po.poNumber,
-        po.poKey,
-        po.poCompany,
-        po.poAddress,
-        po.certCompany,
-        po.pic,
-        po.phone,
-        po.email,
-        ...(po.orderIds || []),
-        ...(po.invoiceNos || []),
-        ...(po.labs || []),
+        ord.noOrder,
+        ord.poNumber,
+        ...(ord.poNumbers || []),
+        ord.poCompany,
+        ord.poAddress,
+        ord.certCompany,
+        ord.pic,
+        ord.phone,
+        ord.email,
+        ord.invoiceNo,
+        ord.receiptNo,
+        ord.npwpName,
+        ord.npwpNo,
+        ord.taxInvoiceSerial,
+        ord.courier,
+        ...(ord.labs || []),
       ];
-      for (const ord of po.orders || []) {
-        hay.push(ord.noOrder, ord.invoiceNo, ord.receiptNo, ord.npwpName, ord.npwpNo, ord.taxInvoiceSerial, ord.courier);
-        for (const r of ord.rows || []) {
-          hay.push(r.instrumentName, r.certNo, r.lab, r.subLab, r.location, r.kanStatus, r.workStatus, r.cancelReason);
-        }
+      for (const r of ord.rows || []) {
+        hay.push(r.instrumentName, r.certNo, r.lab, r.subLab, r.location, r.kanStatus, r.workStatus, r.cancelReason);
       }
       return hay.join(' ').toLowerCase().includes(q);
     }
@@ -1177,38 +1151,49 @@
     function applyFiltersAndRender() {
       if (!payloadData) return;
       const q = el.searchInput.value.trim().toLowerCase();
+      const sortMode = el.sortOrder.value;
       const workF = el.filterWork.value;
       const payF = el.filterPay.value;
       const poF = el.filterPo.value;
 
-      filteredPoList = (payloadData.poList || []).filter((po) => {
-        if (!matchesSearch(po, q)) return false;
+      filteredOrders = (payloadData.ordersList || []).filter((ord) => {
+        if (!matchesSearch(ord, q)) return false;
 
-        if (poF === 'WITH_PO' && !po.hasPo) return false;
-        if (poF === 'WITHOUT_PO' && po.hasPo) return false;
+        if (poF === 'WITH_PO' && !ord.hasPo) return false;
+        if (poF === 'WITHOUT_PO' && ord.hasPo) return false;
 
         if (workF !== 'ALL') {
-          const allStatuses = (po.orders || []).flatMap((o) => (o.rows || []).map((r) => String(r.workStatus || '').toUpperCase()));
-          if (workF === 'DONE' && !allStatuses.includes('DONE')) return false;
-          if (workF === 'BTL' && !allStatuses.includes('BTL')) return false;
-          if (workF === 'PROGRESS' && !allStatuses.some((s) => s !== 'DONE' && s !== 'BTL')) return false;
+          const statuses = (ord.rows || []).map((r) => String(r.workStatus || '').toUpperCase());
+          if (workF === 'DONE' && !statuses.includes('DONE')) return false;
+          if (workF === 'BTL' && !statuses.includes('BTL')) return false;
+          if (workF === 'PROGRESS' && !statuses.some((s) => s !== 'DONE' && s !== 'BTL')) return false;
         }
 
         if (payF !== 'ALL') {
-          const pays = (po.paymentStatuses || []).map((x) => x.toUpperCase());
-          if (payF === 'UNBILLED' && pays.length > 0) return false;
-          if (payF !== 'UNBILLED' && !pays.includes(payF)) return false;
+          const pay = String(ord.paymentStatus || '').trim().toUpperCase();
+          if (payF === 'UNBILLED' && pay !== '') return false;
+          if (payF !== 'UNBILLED' && pay !== payF) return false;
         }
 
         return true;
       });
 
-      const totalOrderShown = filteredPoList.reduce((acc, p) => acc + p.orderCount, 0);
-      const totalRowsShown = filteredPoList.reduce((acc, p) => acc + p.rowCount, 0);
-      el.resultMeta.textContent =
-        'Menampilkan ' + filteredPoList.length + ' Master PO (' + totalOrderShown + ' Order ID · ' + totalRowsShown + ' baris item)';
+      const cmpOrder = (a, b) =>
+        String(a.noOrder).localeCompare(String(b.noOrder), 'en', { numeric: true, sensitivity: 'base' });
 
-      renderAccordion(filteredPoList);
+      filteredOrders.sort((a, b) => {
+        if (sortMode === 'ORDER_DESC') return cmpOrder(b, a);
+        if (sortMode === 'VALUE_DESC') return (b.effectiveValue || 0) - (a.effectiveValue || 0) || cmpOrder(a, b);
+        if (sortMode === 'DUE_DESC') return (b.balanceDue || 0) - (a.balanceDue || 0) || cmpOrder(a, b);
+        return cmpOrder(a, b);
+      });
+
+      const totalRowsShown = filteredOrders.reduce((acc, o) => acc + o.rowCount, 0);
+      const totalUnitsShown = filteredOrders.reduce((acc, o) => acc + (o.itemsQtySum || 0), 0);
+      el.resultMeta.textContent =
+        'Menampilkan ' + filteredOrders.length + ' No Order (' + totalRowsShown + ' baris item · ' + fmtNum(totalUnitsShown) + ' unit alat)';
+
+      renderAccordion(filteredOrders);
       syncToggleAllButton();
     }
 
@@ -1221,7 +1206,6 @@
               <thead>
                 <tr>
                   <th>Baris</th>
-                  <th>No Order</th>
                   <th>Nama Alat / Barang</th>
                   <th class="num">Qty</th>
                   <th class="num">Harga Satuan</th>
@@ -1239,8 +1223,10 @@
                 ${rows.map((r) => `
                   <tr>
                     <th class="mono">#${esc(r.rowNumber)} ${r.lineNo != null ? '(L' + esc(r.lineNo) + ')' : ''}</th>
-                    <td class="mono cell-nowrap">${esc(r.noOrder)}</td>
-                    <td class="cell-wrap"><strong>${esc(r.instrumentName || '-')}</strong></td>
+                    <td class="cell-wrap">
+                      <strong>${esc(r.instrumentName || '-')}</strong>
+                      ${r.rawPoNumber && r.rawPoNumber !== ord.poNumber ? '<div class="sub-text mono">PO Baris: ' + esc(r.rawPoNumber) + '</div>' : ''}
+                    </td>
                     <td class="num">${r.qty != null ? esc(r.qty) + ' ' + esc(r.unit || '') : '-'}</td>
                     <td class="num">${fmtRp(r.unitPrice)}</td>
                     <td class="num"><strong>${fmtRp(r.amount)}</strong></td>
@@ -1275,7 +1261,6 @@
         `;
       }
 
-      // Full Sheet Columns Mode (every mapped field from E..BO)
       return `
         <div class="table-wrapper" tabindex="0" role="region" aria-label="Semua kolom sheet untuk Order ${esc(ord.noOrder)}">
           <table class="data-table">
@@ -1325,7 +1310,7 @@
                   <td class="num">${r.seqNo ?? '-'}</td>
                   <td class="mono cell-nowrap">${esc(r.noOrder)}</td>
                   <td class="cell-nowrap">${esc(r.orderDate || '-')}</td>
-                  <td class="mono cell-nowrap">${esc(r.rawPoNumber || '(inherit: ' + (r.poNumber || '-') + ')')}</td>
+                  <td class="mono cell-nowrap">${esc(r.rawPoNumber || '-')}</td>
                   <td class="cell-wrap">${esc(r.poCompany || '-')}</td>
                   <td class="cell-wrap">${esc(r.poAddress || '-')}</td>
                   <td class="cell-nowrap">${badgeForWork(r.workStatus)} ${esc([r.statusAS, r.lagDays].filter(Boolean).join(' · '))}</td>
@@ -1364,134 +1349,113 @@
       `;
     }
 
-    function renderOrderBlock(ord) {
-      return `
-        <article class="order-block">
-          <div class="order-block-head">
-            <div class="order-title-group">
-              <h3>${esc(ord.noOrder)}</h3>
-              ${ord.seqNo != null ? '<span class="badge badge-neutral">No Urut #' + esc(ord.seqNo) + '</span>' : ''}
-              ${ord.orderDate ? '<span class="badge badge-blue">Masuk: ' + esc(ord.orderDate) + '</span>' : ''}
-              ${badgeForWork(ord.workStatus)}
-              ${badgeForPay(ord.paymentStatus)}
-              ${(ord.labs || []).map((l) => '<span class="badge badge-neutral">Lab: ' + esc(l) + '</span>').join('')}
-            </div>
-            <div class="sub-text">
-              <strong>${ord.rowCount}</strong> baris item · <strong>${fmtNum(ord.itemsQtySum)}</strong> unit · Jumlah item: <strong>${fmtRp(ord.itemsAmountSum)}</strong>
-            </div>
-          </div>
-
-          <div class="order-meta-grid">
-            <div class="meta-panel">
-              <h4>1. Identitas Pemilik &amp; Sertifikat</h4>
-              <dl class="kv-list">
-                <dt>Pemilik PO</dt><dd><strong>${esc(ord.poCompany || '-')}</strong></dd>
-                <dt>Alamat PO</dt><dd>${esc(ord.poAddress || '-')}</dd>
-                <dt>AN. Sertifikat</dt><dd>${esc(ord.certCompany || '-')}</dd>
-                <dt>Alamat Sert.</dt><dd>${esc(ord.certAddress || '-')}</dd>
-                <dt>PIC / Kontak</dt><dd>${esc([ord.pic, ord.phone, ord.email].filter(Boolean).join(' · ') || '-')}</dd>
-              </dl>
-            </div>
-
-            <div class="meta-panel">
-              <h4>2. Keuangan &amp; Penagihan</h4>
-              <dl class="kv-list">
-                <dt>Sub Total</dt><dd><strong>${fmtRp(ord.subTotal ?? ord.itemsAmountSum)}</strong></dd>
-                <dt>Total Bayar</dt><dd>${fmtRp(ord.totalPaid)}</dd>
-                <dt>Sisa Bayar</dt><dd><strong>${fmtRp(ord.balanceDue)}</strong></dd>
-                <dt>No Invoice</dt><dd class="mono">${esc(ord.invoiceNo || '-')}</dd>
-                <dt>No Kwitansi</dt><dd class="mono">${esc(ord.receiptNo || '-')}</dd>
-                <dt>Tagih / Tempo</dt><dd>${esc(ord.billingDate || '-')} → ${esc(ord.dueDate || '-')}</dd>
-                <dt>Lunas / Metode</dt><dd>${esc([ord.paidDate, ord.paymentMethod, ord.tbStatus].filter(Boolean).join(' · ') || '-')}</dd>
-              </dl>
-            </div>
-
-            <div class="meta-panel">
-              <h4>3. Identitas NPWP &amp; Pajak</h4>
-              <dl class="kv-list">
-                <dt>Nama NPWP</dt><dd>${esc(ord.npwpName || '-')}</dd>
-                <dt>No NPWP</dt><dd class="mono">${esc(ord.npwpNo || '-')}</dd>
-                <dt>Seri Faktur</dt><dd class="mono">${esc(ord.taxInvoiceSerial || '-')}</dd>
-                <dt>Alamat Pajak</dt><dd>${esc(ord.npwpAddress || '-')}</dd>
-              </dl>
-            </div>
-
-            <div class="meta-panel">
-              <h4>4. Penyerahan &amp; Ekspedisi</h4>
-              <dl class="kv-list">
-                <dt>Ambil Alat</dt><dd>${esc(ord.pickupEquipDate || '-')}</dd>
-                <dt>Ambil Sert.</dt><dd>${esc(ord.pickupCertDate || '-')}${ord.pickupName ? ' (' + esc(ord.pickupName) + ')' : ''}</dd>
-                <dt>Kirim Ekspedisi</dt><dd>${esc([ord.courier, ord.shipEquipDate && ('Alat: ' + ord.shipEquipDate), ord.shipCertDate && ('Sert: ' + ord.shipCertDate)].filter(Boolean).join(' · ') || '-')}</dd>
-                <dt>Alamat Kirim</dt><dd>${esc(ord.shippingAddress || '-')}</dd>
-                ${ord.cancelReason ? '<dt>Ket. Batal</dt><dd style="color:var(--err-text);font-weight:600;">' + esc(ord.cancelReason) + '</dd>' : ''}
-              </dl>
-            </div>
-          </div>
-
-          <div class="table-bar">
-            <span class="table-bar-title">Rincian Baris Order ${esc(ord.noOrder)} (${ord.rowCount} baris · ${showAllColumns ? 'Semua Kolom Sheet E–BO' : 'Tampilan Ringkas'})</span>
-            <span class="sub-text">Geser tabel ke kanan untuk melihat seluruh kolom</span>
-          </div>
-
-          ${renderRowsTable(ord)}
-        </article>
-      `;
-    }
-
     function renderAccordion(list) {
       if (!list.length) {
-        el.accordion.innerHTML = '<div class="empty-state">Tidak ada Master PO yang cocok dengan filter atau kata kunci pencarian.</div>';
+        el.accordion.innerHTML = '<div class="empty-state">Tidak ada No Order yang cocok dengan filter atau kata kunci pencarian.</div>';
         return;
       }
 
-      // Preserve currently open PO keys across re-renders (e.g. toggling column mode)
       const openKeys = new Set(
-        Array.from(el.accordion.querySelectorAll('details.po-item[open]')).map((d) => d.dataset.poKey)
+        Array.from(el.accordion.querySelectorAll('details.order-item[open]')).map((d) => d.dataset.orderKey)
       );
 
-      el.accordion.innerHTML = list.map((po) => {
-        const displayValue = po.subTotal > 0 ? po.subTotal : po.itemsAmountSum;
-        const primaryWork = po.workStatuses.includes('BTL')
+      el.accordion.innerHTML = list.map((ord) => {
+        const displayValue = ord.effectiveValue ?? ord.subTotal ?? ord.itemsAmountSum;
+        const primaryWork = (ord.workStatuses || []).includes('BTL')
           ? 'BTL'
-          : (po.workStatuses.length === 1 && po.workStatuses[0] === 'DONE' ? 'DONE' : (po.workStatuses[0] || ''));
-        const primaryPay = po.paymentStatuses[0] || '';
-        const isOpen = openKeys.has(po.poKey);
+          : ((ord.workStatuses || []).length === 1 && ord.workStatuses[0] === 'DONE' ? 'DONE' : (ord.workStatus || ''));
+        const isOpen = openKeys.has(ord.noOrder);
+        const poChips = (ord.poNumbers && ord.poNumbers.length)
+          ? ord.poNumbers.map((po) => '<span class="po-chip">' + esc(po) + '</span>').join('')
+          : '<span class="badge badge-neutral">Tanpa No PO</span>';
 
         return `
-          <details class="po-item" data-po-key="${esc(po.poKey)}"${isOpen ? ' open' : ''}>
-            <summary class="po-summary">
+          <details class="order-item" data-order-key="${esc(ord.noOrder)}"${isOpen ? ' open' : ''}>
+            <summary class="order-summary">
               <div class="sum-col">
-                <span class="po-code">${esc(po.poNumber)}</span>
-                <span class="sub-text">${po.earliestOrderDate ? 'Tgl Masuk: ' + esc(po.earliestOrderDate) : 'Tanggal belum diisi'}${!po.hasPo ? ' · Tanpa No PO' : ''}</span>
+                <span class="order-code">${esc(ord.noOrder)}</span>
+                <span class="sub-text">${ord.seqNo != null ? '#' + esc(ord.seqNo) + ' · ' : ''}${ord.orderDate ? esc(ord.orderDate) : 'Tgl belum diisi'}</span>
               </div>
 
               <div class="sum-col">
-                <span class="po-company">${esc(po.poCompany)}</span>
-                <span class="sub-text">${esc([po.pic, po.phone].filter(Boolean).join(' · ') || po.poAddress || '-')}</span>
+                <span class="order-company">${esc(ord.poCompany)}</span>
+                <span class="sub-text">${esc([ord.pic, ord.phone].filter(Boolean).join(' · ') || ord.poAddress || '-')}</span>
               </div>
 
-              <div class="sum-col sum-orders">
-                <div class="chip-row">
-                  ${(po.orderIds || []).map((id) => '<span class="order-chip">' + esc(id) + '</span>').join('')}
-                </div>
-                <span class="sub-text">${po.orderCount} Order · ${po.rowCount} baris · ${fmtNum(po.totalQty)} unit</span>
+              <div class="sum-col sum-po">
+                <div class="chip-row">${poChips}</div>
+                <span class="sub-text">${ord.rowCount} baris · ${fmtNum(ord.itemsQtySum)} unit${ord.invoiceNo ? ' · ' + esc(ord.invoiceNo) : ''}</span>
               </div>
 
               <div class="sum-col money-col sum-money">
                 <span class="money-main">${fmtRp(displayValue)}</span>
-                ${po.balanceDue > 0
-                  ? '<span class="money-due">Sisa: ' + fmtRp(po.balanceDue) + '</span>'
-                  : '<span class="sub-text">Terbayar: ' + fmtRp(po.totalPaid) + '</span>'}
+                ${ord.balanceDue > 0
+                  ? '<span class="money-due">Sisa: ' + fmtRp(ord.balanceDue) + '</span>'
+                  : '<span class="sub-text">Terbayar: ' + fmtRp(ord.totalPaid) + '</span>'}
               </div>
 
               <div class="chip-row sum-badges">
                 ${badgeForWork(primaryWork)}
-                ${badgeForPay(primaryPay)}
+                ${badgeForPay(ord.paymentStatus)}
               </div>
             </summary>
 
-            <div class="po-body">
-              ${(po.orders || []).map(renderOrderBlock).join('')}
+            <div class="order-body">
+              <div class="order-meta-grid">
+                <div class="meta-panel">
+                  <h3>1. Identitas Pemilik &amp; Sertifikat</h3>
+                  <dl class="kv-list">
+                    <dt>No Order</dt><dd class="mono"><strong>${esc(ord.noOrder)}</strong> ${ord.seqNo != null ? '(#' + esc(ord.seqNo) + ')' : ''}</dd>
+                    <dt>No PO</dt><dd class="mono">${esc((ord.poNumbers || []).join(', ') || 'Tanpa No PO')}</dd>
+                    <dt>Pemilik PO</dt><dd><strong>${esc(ord.poCompany || '-')}</strong></dd>
+                    <dt>Alamat PO</dt><dd>${esc(ord.poAddress || '-')}</dd>
+                    <dt>AN. Sertifikat</dt><dd>${esc(ord.certCompany || '-')}</dd>
+                    <dt>Alamat Sert.</dt><dd>${esc(ord.certAddress || '-')}</dd>
+                    <dt>PIC / Kontak</dt><dd>${esc([ord.pic, ord.phone, ord.email].filter(Boolean).join(' · ') || '-')}</dd>
+                  </dl>
+                </div>
+
+                <div class="meta-panel">
+                  <h3>2. Keuangan &amp; Penagihan</h3>
+                  <dl class="kv-list">
+                    <dt>Sub Total</dt><dd><strong>${fmtRp(ord.subTotal ?? ord.itemsAmountSum)}</strong></dd>
+                    <dt>Total Bayar</dt><dd>${fmtRp(ord.totalPaid)}</dd>
+                    <dt>Sisa Bayar</dt><dd><strong>${fmtRp(ord.balanceDue)}</strong></dd>
+                    <dt>No Invoice</dt><dd class="mono">${esc(ord.invoiceNo || '-')}</dd>
+                    <dt>No Kwitansi</dt><dd class="mono">${esc(ord.receiptNo || '-')}</dd>
+                    <dt>Tagih / Tempo</dt><dd>${esc(ord.billingDate || '-')} &rarr; ${esc(ord.dueDate || '-')}</dd>
+                    <dt>Lunas / Metode</dt><dd>${esc([ord.paidDate, ord.paymentMethod, ord.tbStatus].filter(Boolean).join(' · ') || '-')}</dd>
+                  </dl>
+                </div>
+
+                <div class="meta-panel">
+                  <h3>3. Identitas NPWP &amp; Pajak</h3>
+                  <dl class="kv-list">
+                    <dt>Nama NPWP</dt><dd>${esc(ord.npwpName || '-')}</dd>
+                    <dt>No NPWP</dt><dd class="mono">${esc(ord.npwpNo || '-')}</dd>
+                    <dt>Seri Faktur</dt><dd class="mono">${esc(ord.taxInvoiceSerial || '-')}</dd>
+                    <dt>Alamat Pajak</dt><dd>${esc(ord.npwpAddress || '-')}</dd>
+                  </dl>
+                </div>
+
+                <div class="meta-panel">
+                  <h3>4. Penyerahan &amp; Ekspedisi</h3>
+                  <dl class="kv-list">
+                    <dt>Ambil Alat</dt><dd>${esc(ord.pickupEquipDate || '-')}</dd>
+                    <dt>Ambil Sert.</dt><dd>${esc(ord.pickupCertDate || '-')}${ord.pickupName ? ' (' + esc(ord.pickupName) + ')' : ''}</dd>
+                    <dt>Kirim Ekspedisi</dt><dd>${esc([ord.courier, ord.shipEquipDate && ('Alat: ' + ord.shipEquipDate), ord.shipCertDate && ('Sert: ' + ord.shipCertDate)].filter(Boolean).join(' · ') || '-')}</dd>
+                    <dt>Alamat Kirim</dt><dd>${esc(ord.shippingAddress || '-')}</dd>
+                    ${ord.cancelReason ? '<dt>Ket. Batal</dt><dd style="color:var(--err-text);font-weight:600;">' + esc(ord.cancelReason) + '</dd>' : ''}
+                  </dl>
+                </div>
+              </div>
+
+              <div class="table-bar">
+                <span class="table-bar-title">Rincian Baris Order ${esc(ord.noOrder)} (${ord.rowCount} baris · ${fmtNum(ord.itemsQtySum)} unit · ${showAllColumns ? 'Semua Kolom Sheet E–BO' : 'Tampilan Ringkas'})</span>
+                <span class="sub-text">Geser tabel ke kanan untuk melihat seluruh kolom</span>
+              </div>
+
+              ${renderRowsTable(ord)}
             </div>
           </details>
         `;
@@ -1499,19 +1463,18 @@
     }
 
     function syncToggleAllButton() {
-      const items = el.accordion.querySelectorAll(':scope > details.po-item');
+      const items = el.accordion.querySelectorAll(':scope > details.order-item');
       const allOpen = items.length > 0 && Array.prototype.every.call(items, (d) => d.open);
       el.btnToggleAll.setAttribute('aria-expanded', String(allOpen));
     }
 
     function setAllAccordionItems(expand) {
-      for (const details of el.accordion.querySelectorAll(':scope > details.po-item')) {
+      for (const details of el.accordion.querySelectorAll(':scope > details.order-item')) {
         details.open = expand;
       }
       syncToggleAllButton();
     }
 
-    // Modern Invoker Commands API + fallback for browsers without commandForElement
     document.addEventListener('command', (event) => {
       if (event.command !== '--toggle-all') return;
       const expand = event.source.getAttribute('aria-expanded') !== 'true';
@@ -1525,38 +1488,34 @@
       });
     }
 
-    // Sync Expand/Collapse All button whenever any <details> toggles individually
     document.addEventListener('toggle', (event) => {
-      if (!event.target.matches('#po-accordion > details.po-item')) return;
+      if (!event.target.matches('#order-accordion > details.order-item')) return;
       syncToggleAllButton();
     }, { capture: true });
 
-    // Column mode toggle
     el.btnToggleCols.addEventListener('click', () => {
       showAllColumns = !showAllColumns;
       el.btnToggleCols.setAttribute('aria-pressed', String(showAllColumns));
       el.btnToggleCols.textContent = showAllColumns
         ? 'Mode Tabel: Semua Kolom Sheet (Klik untuk Ringkas)'
         : 'Mode Tabel: Ringkas (Klik untuk Semua Kolom Sheet)';
-      renderAccordion(filteredPoList);
+      renderAccordion(filteredOrders);
       syncToggleAllButton();
     });
 
-    // Search & filter listeners
     el.searchInput.addEventListener('input', applyFiltersAndRender);
+    el.sortOrder.addEventListener('change', applyFiltersAndRender);
     el.filterWork.addEventListener('change', applyFiltersAndRender);
     el.filterPay.addEventListener('change', applyFiltersAndRender);
     el.filterPo.addEventListener('change', applyFiltersAndRender);
 
-    // Refresh & retry
     el.btnRefresh.addEventListener('click', fetchData);
     el.btnRetry.addEventListener('click', fetchData);
 
-    // Export filtered rows to CSV
     el.btnExportCsv.addEventListener('click', () => {
-      if (!filteredPoList.length) return;
+      if (!filteredOrders.length) return;
       const headers = [
-        'PO Master', 'No Order', 'Row Sheet', 'Tgl Masuk', 'Perusahaan PO', 'Perusahaan Sertifikat',
+        'No Order', 'No PO', 'Row Sheet', 'Tgl Masuk', 'Perusahaan PO', 'Perusahaan Sertifikat',
         'PIC', 'Telp', 'Nama Alat', 'Qty', 'Satuan', 'Harga Satuan', 'Jumlah', 'PPN', 'PPH',
         'Sub Total Order', 'Total Bayar', 'Sisa Bayar', 'Lab', 'KAN/Non-KAN', 'Inlab/Onsite',
         'Tgl Masuk Lab', 'Target Selesai', 'Selesai Alat', 'Selesai Sertifikat', 'No Sertifikat',
@@ -1565,17 +1524,15 @@
       const lines = [headers.join(',')];
       const csvCell = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
 
-      for (const po of filteredPoList) {
-        for (const ord of po.orders || []) {
-          for (const r of ord.rows || []) {
-            lines.push([
-              po.poNumber, ord.noOrder, r.rowNumber, r.orderDate, r.poCompany, r.certCompany,
-              r.pic, r.phone, r.instrumentName, r.qty, r.unit, r.unitPrice, r.amount, r.ppn, r.pph,
-              ord.subTotal, ord.totalPaid, ord.balanceDue, r.lab, r.kanStatus, r.location,
-              r.labInDate, r.targetDate, r.equipmentDoneDate, r.certDoneDate, r.certNo,
-              r.workStatus, ord.invoiceNo, ord.receiptNo, ord.paymentStatus, ord.courier
-            ].map(csvCell).join(','));
-          }
+      for (const ord of filteredOrders) {
+        for (const r of ord.rows || []) {
+          lines.push([
+            ord.noOrder, r.rawPoNumber || ord.poNumber, r.rowNumber, r.orderDate, r.poCompany, r.certCompany,
+            r.pic, r.phone, r.instrumentName, r.qty, r.unit, r.unitPrice, r.amount, r.ppn, r.pph,
+            ord.subTotal, ord.totalPaid, ord.balanceDue, r.lab, r.kanStatus, r.location,
+            r.labInDate, r.targetDate, r.equipmentDoneDate, r.certDoneDate, r.certNo,
+            r.workStatus, ord.invoiceNo, ord.receiptNo, ord.paymentStatus, ord.courier
+          ].map(csvCell).join(','));
         }
       }
 
@@ -1583,19 +1540,17 @@
       const blobUrl = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = blobUrl;
-      link.download = 'monitoring-order-per-po-' + new Date().toISOString().slice(0, 10) + '.csv';
+      link.download = 'monitoring-order-' + new Date().toISOString().slice(0, 10) + '.csv';
       link.click();
       URL.revokeObjectURL(blobUrl);
     });
 
-    // Settings native <dialog>
     el.btnSettings.addEventListener('click', () => {
       el.cfgApiUrl.value = config.apiUrl;
       el.cfgSheetId.value = config.spreadsheetId;
       el.settingsDialog.showModal();
     });
 
-    // Light-dismiss fallback for browsers without closedby="any"
     el.settingsDialog.addEventListener('click', (event) => {
       if (event.target === el.settingsDialog) {
         el.settingsDialog.close('cancel');
@@ -1624,7 +1579,6 @@
       });
     });
 
-    // Initial load
     fetchData();
   </script>
 </body>
