@@ -67,9 +67,17 @@
         500,
         100
       ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "KalSupaSyncAuth1",
+          "name": "Kalibrasi Supabase Reconciler Auth"
+        }
+      },
       "parameters": {
-        "method": "GET",
-        "url": "https://dxbgvrvwjdrrhqmjwqqk.supabase.co/rest/v1/monthly_drive_registry?is_active=eq.true&order=year_month.asc",
+        "method": "POST",
+        "url": "https://dxbgvrvwjdrrhqmjwqqk.supabase.co/rest/v1/rpc/rpc_list_active_registries",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -78,11 +86,19 @@
               "value": "sb_publishable_oVc9PIPFo70SMFTehqAHvQ_DdDMKx6B"
             },
             {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
               "name": "Accept",
               "value": "application/json"
             }
           ]
         },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "{}",
         "options": {
           "response": {
             "response": {

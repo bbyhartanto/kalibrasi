@@ -102,16 +102,24 @@ const fetchRegistry = node({
   version: 4.5,
   config: {
     name: 'Fetch Active Monthly Registry',
+    credentials: supabaseSyncCred,
     parameters: {
-      method: 'GET',
-      url: `${SUPABASE_URL}/rest/v1/monthly_drive_registry?is_active=eq.true&order=year_month.asc`,
+      method: 'POST',
+      url: `${SUPABASE_URL}/rest/v1/rpc/rpc_list_active_registries`,
+      authentication: 'genericCredentialType',
+      genericAuthType: 'httpHeaderAuth',
       sendHeaders: true,
       headerParameters: {
         parameters: [
           { name: 'apikey', value: SUPABASE_PUBLISHABLE_KEY },
+          { name: 'Content-Type', value: 'application/json' },
           { name: 'Accept', value: 'application/json' },
         ],
       },
+      sendBody: true,
+      contentType: 'json',
+      specifyBody: 'json',
+      jsonBody: '{}',
       options: {
         response: { response: { fullResponse: true, neverError: true } },
         timeout: 15000,

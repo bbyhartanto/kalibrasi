@@ -1,0 +1,315 @@
+import type { CalibrationOrder, CalibrationOrderItem } from '@/types/kalibrasi';
+
+export function escapeHtml(str: unknown): string {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function formatRupiah(val: number | null | undefined): string {
+  if (val === null || val === undefined || !Number.isFinite(Number(val))) return '-';
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0,
+  }).format(Number(val));
+}
+
+export function formatDateId(iso: string | null | undefined): string {
+  if (!iso) return '-';
+  const d = new Date(iso.length === 10 ? iso + 'T00:00:00' : iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+export function terbilangRupiah(n: number): string {
+  const num = Math.round(Number(n) || 0);
+  if (num <= 0) return 'Nol Rupiah';
+  const words = ['', 'Satu', 'Dua', 'Tiga', 'Empat', 'Lima', 'Enam', 'Tujuh', 'Delapan', 'Sembilan', 'Sepuluh', 'Sebelas'];
+  const convert = (x: number): string => {
+    if (x < 12) return words[x];
+    if (x < 20) return convert(x - 10) + ' Belas';
+    if (x < 100) return convert(Math.floor(x / 10)) + ' Puluh' + (x % 10 ? ' ' + convert(x % 10) : '');
+    if (x < 200) return 'Seratus' + (x - 100 ? ' ' + convert(x - 100) : '');
+    if (x < 1000) return convert(Math.floor(x / 100)) + ' Ratus' + (x % 100 ? ' ' + convert(x % 100) : '');
+    if (x < 2000) return 'Seribu' + (x - 1000 ? ' ' + convert(x - 1000) : '');
+    if (x < 1000000) return convert(Math.floor(x / 1000)) + ' Ribu' + (x % 1000 ? ' ' + convert(x % 1000) : '');
+    if (x < 1000000000) return convert(Math.floor(x / 1000000)) + ' Juta' + (x % 1000000 ? ' ' + convert(x % 1000000) : '');
+    return convert(Math.floor(x / 1000000000)) + ' Miliar' + (x % 1000000000 ? ' ' + convert(x % 1000000000) : '');
+  };
+  return convert(num).replace(/\s+/g, ' ').trim() + ' Rupiah';
+}
+
+export interface FmAdm02Options {
+  mode: 'full' | 'blanko';
+  showPrice: boolean;
+  blankRows: number;
+  logoUrl?: string;
+}
+
+export function buildFmAdm02Html(
+  order: CalibrationOrder,
+  items: CalibrationOrderItem[],
+  opts: FmAdm02Options
+): string {
+  const logoUrl = opts.logoUrl || `${window.location.origin}/das-logo.jpg`;
+  const isFull = opts.mode === 'full';
+  const showPrice = opts.showPrice;
+  const rows = isFull ? items : [];
+  const totalLines = Math.max(rows.length, opts.blankRows || 10);
+
+  const locs = (order.locations || []).map((x) => x.toUpperCase());
+  const isInlab = locs.some((x) => x.includes('INLAB') || x.includes('IN-LAB') || x.includes('LAB'));
+  const isOnsite = locs.some((x) => x.includes('ONSITE') || x.includes('ON-SITE') || x.includes('SITE'));
+
+  const subTotal = isFull ? Number(order.items_amount_sum || 0) : 0;
+  const ppnTotal = isFull ? Number(order.ppn_sum || 0) : 0;
+  const grandTotal = isFull
+    ? Number(order.effective_value || subTotal + ppnTotal)
+    : 0;
+
+  let rowsHtml = '';
+  for (let i = 0; i < totalLines; i++) {
+    const it = rows[i];
+    if (it) {
+      rowsHtml += `
+        <tr>
+          <td class="c">${i + 1}</td>
+          <td>${escapeHtml(it.instrument_name)}</td>
+          <td class="c">${it.qty ?? 1}</td>
+          <td class="c">${escapeHtml(it.unit || 'Unit')}</td>
+          <td class="c">☐</td>
+          <td class="c">☐</td>
+          <td class="c">☐</td>
+          <td class="c">☐</td>
+          <td class="r">${showPrice ? escapeHtml(formatRupiah(it.unit_price)) : '-'}</td>
+          <td class="r">${showPrice ? escapeHtml(formatRupiah(it.amount)) : '-'}</td>
+        </tr>`;
+    } else {
+      rowsHtml += `
+        <tr class="blank-row">
+          <td class="c">${i + 1}</td>
+          <td>&nbsp;</td>
+          <td class="c">&nbsp;</td>
+          <td class="c">&nbsp;</td>
+          <td class="c">☐</td>
+          <td class="c">☐</td>
+          <td class="c">☐</td>
+          <td class="c">☐</td>
+          <td class="r">&nbsp;</td>
+          <td class="r">&nbsp;</td>
+        </tr>`;
+    }
+  }
+
+  return `<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<title>FM-ADM-02 Job Order — ${escapeHtml(order.no_order)}</title>
+<style>
+  @page { size: A4 portrait; margin: 10mm; }
+  * { box-sizing: border-box; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 9.5pt; color: #111; margin: 0; padding: 12px; background: #fff; }
+  .sheet { max-width: 190mm; margin: 0 auto; }
+  .header { display: grid; grid-template-columns: 78px 1fr 165px; gap: 10px; align-items: center; border-bottom: 2px solid #0f294a; padding-bottom: 8px; margin-bottom: 8px; }
+  .header img { width: 74px; height: auto; object-fit: contain; }
+  .company h1 { margin: 0; font-size: 13pt; color: #0f294a; letter-spacing: .3px; }
+  .company p { margin: 2px 0 0; font-size: 8pt; color: #334155; line-height: 1.35; }
+  .doc-box { border: 1px solid #0f294a; font-size: 8pt; }
+  .doc-box div { padding: 3px 6px; border-bottom: 1px solid #cbd5e1; display: flex; justify-content: space-between; }
+  .doc-box div:last-child { border-bottom: none; }
+  .title { text-align: center; font-size: 12pt; font-weight: 700; letter-spacing: .5px; background: #0f294a; color: #fff; padding: 5px; margin-bottom: 8px; }
+  .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; font-size: 8.5pt; }
+  .meta-card { border: 1px solid #94a3b8; padding: 6px 8px; }
+  .meta-row { display: grid; grid-template-columns: 112px 8px 1fr; margin-bottom: 3px; }
+  .meta-row:last-child { margin-bottom: 0; }
+  .meta-row b { color: #0f294a; }
+  table { width: 100%; border-collapse: collapse; font-size: 8.2pt; margin-bottom: 8px; }
+  th, td { border: 1px solid #334155; padding: 4px 5px; vertical-align: middle; }
+  th { background: #e2e8f0; color: #0f172a; font-weight: 700; text-align: center; }
+  .blank-row td { height: 22px; }
+  .c { text-align: center; }
+  .r { text-align: right; white-space: nowrap; }
+  .terbilang { border: 1px solid #94a3b8; background: #f8fafc; padding: 5px 8px; font-size: 8.5pt; margin-bottom: 8px; }
+  .clauses { border: 1px solid #94a3b8; padding: 6px 8px; font-size: 7.4pt; line-height: 1.35; margin-bottom: 10px; }
+  .clauses h3 { margin: 0 0 4px; font-size: 8pt; color: #0f294a; text-transform: uppercase; }
+  .clauses ol { margin: 0; padding-left: 16px; }
+  .clauses li { margin-bottom: 2px; }
+  .signs { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; text-align: center; font-size: 8.5pt; margin-top: 8px; }
+  .sign-box { border: 1px solid #94a3b8; padding: 8px; }
+  .sign-space { height: 52px; }
+  .mode-tag { font-size: 7.5pt; font-weight: 600; color: #475569; text-align: right; margin-top: 4px; }
+  @media print { body { padding: 0; } .no-print { display: none !important; } }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="header">
+    <img src="${escapeHtml(logoUrl)}" alt="Logo DAS" />
+    <div class="company">
+      <h1>PT. DIGITAL AKURASI SISTEM</h1>
+      <p>Laboratorium Kalibrasi Terakreditasi KAN (ISO/IEC 17025:2017)<br/>Bukti Pesan &amp; Kaji Ulang Permintaan Kalibrasi (§7.1 &amp; §7.4)</p>
+    </div>
+    <div class="doc-box">
+      <div><span>No. Form</span><b>FM-ADM-02</b></div>
+      <div><span>No. Order</span><b>${escapeHtml(order.no_order)}</b></div>
+      <div><span>Tanggal</span><b>${escapeHtml(formatDateId(order.order_date))}</b></div>
+      <div><span>No. PO</span><b>${escapeHtml(order.po_number || '-')}</b></div>
+    </div>
+  </div>
+
+  <div class="title">JOB ORDER / BUKTI PESAN KALIBRASI (${isFull ? 'FULL PRE-FILLED' : 'BLANKO HEADER'})</div>
+
+  <div class="meta-grid">
+    <div class="meta-card">
+      <div class="meta-row"><b>Pemesan (PO)</b><span>:</span><span>${escapeHtml(order.po_company || '-')}</span></div>
+      <div class="meta-row"><b>Alamat PO</b><span>:</span><span>${escapeHtml(order.po_address || '-')}</span></div>
+      <div class="meta-row"><b>PIC / Kontak</b><span>:</span><span>${escapeHtml(order.pic || '-')} ${order.phone ? `(${escapeHtml(order.phone)})` : ''}</span></div>
+      <div class="meta-row"><b>Email</b><span>:</span><span>${escapeHtml(order.email || '-')}</span></div>
+    </div>
+    <div class="meta-card">
+      <div class="meta-row"><b>Nama Sertifikat</b><span>:</span><span>${escapeHtml(order.cert_company || order.po_company || '-')}</span></div>
+      <div class="meta-row"><b>Alamat Sertifikat</b><span>:</span><span>${escapeHtml(order.cert_address || order.po_address || '-')}</span></div>
+      <div class="meta-row"><b>Lokasi Kalibrasi</b><span>:</span><span>${isInlab ? '☑' : '☐'} In-Lab &nbsp;&nbsp; ${isOnsite ? '☑' : '☐'} On-Site</span></div>
+      <div class="meta-row"><b>Lingkup / KAN</b><span>:</span><span>${escapeHtml((order.labs || []).join(', ') || '-')} (${escapeHtml((order.kan_statuses || []).join('/') || '-')})</span></div>
+    </div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th rowspan="2" style="width:28px;">No</th>
+        <th rowspan="2">Nama Alat / Spesifikasi / S/N</th>
+        <th rowspan="2" style="width:34px;">Qty</th>
+        <th rowspan="2" style="width:42px;">Sat</th>
+        <th colspan="4">Acceptance Test (§7.1 / §7.4)</th>
+        <th rowspan="2" style="width:82px;">Harga Satuan</th>
+        <th rowspan="2" style="width:88px;">Jumlah</th>
+      </tr>
+      <tr>
+        <th style="width:36px;">Fisik</th>
+        <th style="width:38px;">Fungsi</th>
+        <th style="width:34px;">SDM</th>
+        <th style="width:34px;">STD</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${rowsHtml}
+      ${
+        showPrice && isFull
+          ? `
+      <tr>
+        <td colspan="9" class="r"><b>Sub Total</b></td>
+        <td class="r"><b>${escapeHtml(formatRupiah(subTotal))}</b></td>
+      </tr>
+      <tr>
+        <td colspan="9" class="r"><b>PPN</b></td>
+        <td class="r">${escapeHtml(formatRupiah(ppnTotal))}</td>
+      </tr>
+      <tr>
+        <td colspan="9" class="r"><b>TOTAL BIAYA</b></td>
+        <td class="r"><b>${escapeHtml(formatRupiah(grandTotal))}</b></td>
+      </tr>`
+          : ''
+      }
+    </tbody>
+  </table>
+
+  ${
+    showPrice && isFull
+      ? `<div class="terbilang"><b>Terbilang:</b> <i># ${escapeHtml(terbilangRupiah(grandTotal))} #</i></div>`
+      : ''
+  }
+
+  <div class="clauses">
+    <h3>Perjanjian Kerja &amp; Kaji Ulang Permintaan (ISO/IEC 17025)</h3>
+    <ol>
+      <li>Lokasi pelaksanaan kalibrasi: ${isInlab ? '<b>[X] In-Lab</b>' : '[ ] In-Lab'} / ${isOnsite ? '<b>[X] On-Site</b>' : '[ ] On-Site'} sesuai kesepakatan PO.</li>
+      <li>Alat yang diterima diperiksa kelengkapan fisik, fungsi dasar, kesiapan SDM &amp; standar acuan (Acceptance Test di atas).</li>
+      <li>Apabila alat dalam kondisi rusak/tidak laik kalibrasi saat pemeriksaan awal, laboratorium akan menginformasikan ke pelanggan sebelum tindakan lanjut.</li>
+      <li>Metode kalibrasi menggunakan Instruksi Kerja (IK) tervalidasi PT. Digital Akurasi Sistem yang tertelusur ke SI / KAN.</li>
+      <li>Sertifikat kalibrasi diterbitkan atas nama dan alamat pemilik sesuai kolom "Nama Sertifikat" di atas; koreksi pasca-terbit memerlukan permohonan tertulis.</li>
+      <li>Pernyataan kesesuaian (Decision Rule) hanya dicantumkan apabila diminta secara tertulis oleh pelanggan sebelum pelaksanaan kalibrasi.</li>
+      <li>Seluruh informasi dan data pengukuran dijaga kerahasiaannya sesuai klausul §4.2 ISO/IEC 17025:2017.</li>
+      <li>Estimasi waktu penyelesaian mengikuti SLA yang disepakati sejak alat diterima lengkap di laboratorium.</li>
+      <li>Pengambilan/pengiriman alat dan sertifikat wajib melampirkan Bukti Pesan / BAST serah terima resmi.</li>
+      <li>Pembatalan sepihak setelah proses kalibrasi berjalan dapat dikenakan biaya administrasi/inspeksi sesuai ketentuan yang berlaku.</li>
+    </ol>
+  </div>
+
+  <div class="signs">
+    <div class="sign-box">
+      <div><b>Pelanggan / Pemesan</b></div>
+      <div class="sign-space"></div>
+      <div>( ${escapeHtml(order.pic || '........................................')} )</div>
+    </div>
+    <div class="sign-box">
+      <div><b>Diterima &amp; Dikaji Oleh (PT. DAS)</b></div>
+      <div class="sign-space"></div>
+      <div>( Admin / Penerimaan Lab )</div>
+    </div>
+  </div>
+  <div class="mode-tag">Generated via DAS Kalibrasi Ledger · ${escapeHtml(order.source_month)} · Mode: ${isFull ? 'Full Pre-Filled' : 'Blanko Header'}</div>
+</div>
+</body>
+</html>`;
+}
+
+export function buildFmTk01Html(
+  order: CalibrationOrder,
+  items: CalibrationOrderItem[],
+  blindMode: boolean
+): string {
+  const logoUrl = `${window.location.origin}/das-logo.jpg`;
+  const ownerDisplay = blindMode ? '[RAHASIA — BLIND MODE ISO 17025 §4.2]' : order.cert_company || order.po_company || '-';
+  const cardsHtml = items
+    .map(
+      (it, idx) => `
+    <div class="card">
+      <div class="card-head">
+        <img src="${escapeHtml(logoUrl)}" alt="DAS" />
+        <div>
+          <div class="doc-title">FM-TK-01 · KARTU IDENTITAS ALAT (${blindMode ? 'COPY 1 — BLIND TEKNISI' : 'COPY 2 — FULL ADMIN'})</div>
+          <div class="sub">PT. Digital Akurasi Sistem · ISO/IEC 17025 §7.4 Penanganan Barang Kalibrasi</div>
+        </div>
+        <div class="order-badge">${escapeHtml(order.no_order)} #${idx + 1}</div>
+      </div>
+      <table class="info">
+        <tr><th>Pemilik / Klien</th><td colspan="3"><b>${escapeHtml(ownerDisplay)}</b></td></tr>
+        <tr><th>Nama Alat</th><td colspan="3"><b>${escapeHtml(it.instrument_name)}</b></td></tr>
+        <tr><th>No. Order / Baris</th><td>${escapeHtml(order.no_order)} (Row ${it.sheet_row_number})</td><th>Qty / Satuan</th><td>${it.qty ?? 1} ${escapeHtml(it.unit || 'Unit')}</td></tr>
+        <tr><th>Lingkup / Lab</th><td>${escapeHtml(it.lingkup_code || '-')} / ${escapeHtml(it.lab || '-')}</td><th>Lokasi / KAN</th><td>${escapeHtml(it.location || '-')} / ${escapeHtml(it.kan_status || '-')}</td></tr>
+        <tr><th>Tgl Masuk Lab</th><td>${escapeHtml(formatDateId(it.lab_in_date || order.order_date))}</td><th>Target Selesai</th><td>${escapeHtml(formatDateId(it.target_date))}</td></tr>
+        <tr><th>No. Sertifikat</th><td>${escapeHtml(it.cert_no || '(Belum Terbit)')}</td><th>Tahap Ledger</th><td>${escapeHtml(it.ledger_stage)}</td></tr>
+        <tr><th>Cek Penerimaan</th><td colspan="3">☐ Fisik Baik &nbsp; ☐ Fungsi Normal &nbsp; ☐ Kelengkapan / Aksesori: ______________________</td></tr>
+      </table>
+    </div>`
+    )
+    .join('');
+
+  return `<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<title>FM-TK-01 Kartu Alat — ${escapeHtml(order.no_order)}</title>
+<style>
+  @page { size: A4 portrait; margin: 10mm; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 9pt; color: #111; margin: 0; padding: 12px; }
+  .card { border: 1.5px solid #0f294a; padding: 10px; margin-bottom: 12px; page-break-inside: avoid; }
+  .card-head { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; align-items: center; border-bottom: 1.5px solid #0f294a; padding-bottom: 6px; margin-bottom: 8px; }
+  .card-head img { width: 48px; height: auto; }
+  .doc-title { font-weight: 700; font-size: 10pt; color: #0f294a; }
+  .sub { font-size: 7.5pt; color: #475569; }
+  .order-badge { background: #0f294a; color: #fff; font-weight: 700; padding: 4px 8px; font-size: 8.5pt; border-radius: 3px; }
+  table.info { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+  table.info th, table.info td { border: 1px solid #94a3b8; padding: 4px 6px; text-align: left; }
+  table.info th { background: #f1f5f9; width: 115px; color: #334155; }
+</style>
+</head>
+<body>${cardsHtml || '<p>Belum ada item alat pada order ini.</p>'}</body>
+</html>`;
+}
