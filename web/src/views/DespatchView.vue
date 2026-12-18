@@ -29,15 +29,13 @@ const toast = ref<string | null>(null);
 const draggingJobId = ref<string | null>(null);
 const dropTargetId = ref<string | 'BACKLOG' | null>(null);
 
-// Flow A Drop-Confirmation Modal state (ISO/IEC 17025 §7.2 Method + §6.2 Competency)
+// Job Overview & Despatch Modal state (ISO/IEC 17025 §7.2 Method + §6.2 Competency)
 const modalRef = ref<HTMLDialogElement | null>(null);
 const pendingJob = ref<DespatchJob | null>(null);
 const pendingTechId = ref<string>('');
 const formLingkup = ref<string>('');
 const formIkCode = ref<string>('');
 const formKanStatus = ref<'KAN' | 'NON KAN'>('KAN');
-const formEstimatedHours = ref<number>(2.0);
-const formPriority = ref<'LOW' | 'NORMAL' | 'HIGH' | 'URGENT'>('NORMAL');
 
 let channel: RealtimeChannel | null = null;
 let toastTimer: number | null = null;
@@ -63,6 +61,76 @@ function showToast(msg: string) {
   toastTimer = window.setTimeout(() => {
     toast.value = null;
   }, 4500);
+}
+
+// Compute real day countdown relative to today (local date)
+function daysUntilTarget(targetDate: string | null | undefined): number | null {
+  if (!targetDate) return null;
+  const iso = targetDate.slice(0, 10);
+  const target = new Date(iso + 'T00:00:00');
+  if (Number.isNaN(target.getTime())) return null;
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((target.getTime() - today.getTime()) / 86400000);
+}
+
+function targetCountdownMeta(targetDate: string | null | undefined): {
+  label: string;
+  days: number | null;
+  badgeClass: string;
+} {
+  const days = daysUntilTarget(targetDate);
+  if (days === null) {
+    return {
+      label: 'Tanpa target',
+      days: null,
+      badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
+    };
+  }
+  if (days < 0) {
+    return {
+      label: `Terlambat ${Math.abs(days)} hari`,
+      days,
+      badgeClass: 'bg-rose-100 text-rose-800 border-rose-200',
+    };
+  }
+  if (days === 0) {
+    return {
+      label: 'Target hari ini',
+      days,
+      badgeClass: 'bg-rose-100 text-rose-800 border-rose-200',
+    };
+  }
+  if (days <= 2) {
+    return {
+      label: `${days} hari lagi`,
+      days,
+      badgeClass: 'bg-amber-100 text-amber-900 border-amber-200',
+    };
+  }
+  if (days <= 7) {
+    return {
+      label: `${days} hari lagi`,
+      days,
+      badgeClass: 'bg-sky-50 text-sky-800 border-sky-200',
+    };
+  }
+  return {
+    label: `${days} hari lagi`,
+    days,
+    badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  };
+}
+
+function sortByTargetDate(list: DespatchJob[]): DespatchJob[] {
+  return [...list].sort((a, b) => {
+    const da = daysUntilTarget(a.target_date);
+    const db = daysUntilTarget(b.target_date);
+    const va = da === null ? 999999 : da;
+    const vb = db === null ? 999999 : db;
+    if (va !== vb) return va - vb;
+    return a.sheet_row_number - b.sheet_row_number;
+  });
 }
 
 async function fetchBoard(silent = false) {
@@ -137,22 +205,19 @@ const selectedMethod = computed(() =>
   methods.value.find((m) => m.ik_code === formIkCode.value) || null
 );
 
-// Auto-update IK & defaults when Lingkup changes in modal
+// Auto-update IK & KAN default when Lingkup changes in modal
 watch(formLingkup, (nextScope) => {
   if (!nextScope) return;
   const matching = methods.value.filter((m) => m.lingkup_code === nextScope);
   if (matching.length > 0 && !matching.some((m) => m.ik_code === formIkCode.value)) {
     formIkCode.value = matching[0].ik_code;
-    formEstimatedHours.value = Number(matching[0].default_hours || 2.0);
     formKanStatus.value = matching[0].kan_accredited ? 'KAN' : 'NON KAN';
   }
 });
 
-// Auto-update default hours & KAN status when IK changes in modal
 watch(formIkCode, (nextIk) => {
   const m = methods.value.find((x) => x.ik_code === nextIk);
   if (m) {
-    formEstimatedHours.value = Number(m.default_hours || 2.0);
     formKanStatus.value = m.kan_accredited ? 'KAN' : 'NON KAN';
   }
 });
@@ -166,21 +231,6 @@ const modalCompetencyMatched = computed(() => {
     return pendingTech.value.lingkup_codes.includes(formLingkup.value);
   }
   return true;
-});
-
-const modalProjectedLoad = computed(() => {
-  if (!pendingTech.value || !pendingJob.value) return null;
-  const current = techLoad(pendingTech.value);
-  const alreadyHere = pendingJob.value.assigned_technician_id === pendingTech.value.id;
-  const prevHours = alreadyHere ? Number(pendingJob.value.estimated_hours || 0) : 0;
-  const nextHours = Number((current.hours - prevHours + Number(formEstimatedHours.value || 0)).toFixed(1));
-  const nextPct = current.capacity > 0 ? Math.round((nextHours / current.capacity) * 100) : 0;
-  return {
-    currentHours: current.hours,
-    nextHours,
-    capacity: current.capacity,
-    nextPct,
-  };
 });
 
 const availableScopes = computed(() => {
@@ -201,10 +251,14 @@ const unclassifiedCount = computed(() =>
 
 const unassignedJobs = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
-  return jobs.value.filter((j) => {
+  const filtered = jobs.value.filter((j) => {
     if (j.assigned_technician_id) return false;
     if (scopeFilter.value === 'UNCLASSIFIED' && j.lingkup_code && j.ik_code) return false;
-    if (scopeFilter.value !== 'ALL' && scopeFilter.value !== 'UNCLASSIFIED' && j.lingkup_code !== scopeFilter.value) {
+    if (
+      scopeFilter.value !== 'ALL' &&
+      scopeFilter.value !== 'UNCLASSIFIED' &&
+      j.lingkup_code !== scopeFilter.value
+    ) {
       return false;
     }
     if (!q) return true;
@@ -214,29 +268,36 @@ const unassignedJobs = computed(() => {
       .toLowerCase()
       .includes(q);
   });
+  return sortByTargetDate(filtered);
 });
 
 function jobsForTech(techId: string): DespatchJob[] {
-  return jobs.value.filter((j) => j.assigned_technician_id === techId);
+  return sortByTargetDate(jobs.value.filter((j) => j.assigned_technician_id === techId));
 }
 
-function techLoad(tech: TechnicianProfile) {
+function techSummary(tech: TechnicianProfile) {
   const list = jobsForTech(tech.id);
-  const hours = list.reduce((acc, j) => acc + Number(j.estimated_hours || 0), 0);
-  const cap = Number(tech.daily_capacity_hours || 8);
-  const pct = cap > 0 ? Math.round((hours / cap) * 100) : 0;
+  const count = list.length;
+  const nearest = list.find((j) => daysUntilTarget(j.target_date) !== null) || null;
+  const nearestMeta = nearest ? targetCountdownMeta(nearest.target_date) : null;
+  const onsiteCount = list.filter((j) => (j.location || '').toUpperCase() === 'ONSITE').length;
+  const inlabCount = count - onsiteCount;
+
+  const badgeClass =
+    count >= 5
+      ? 'bg-rose-100 text-rose-800 border-rose-200'
+      : count >= 3
+        ? 'bg-amber-100 text-amber-900 border-amber-200'
+        : count > 0
+          ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+          : 'bg-slate-100 text-slate-600 border-slate-200';
+
   return {
-    count: list.length,
-    hours: Number(hours.toFixed(1)),
-    capacity: cap,
-    pct,
-    barClass: pct > 85 ? 'bg-rose-500' : pct >= 60 ? 'bg-amber-500' : 'bg-emerald-500',
-    badgeClass:
-      pct > 85
-        ? 'bg-rose-100 text-rose-800 border-rose-200'
-        : pct >= 60
-          ? 'bg-amber-100 text-amber-800 border-amber-200'
-          : 'bg-emerald-100 text-emerald-800 border-emerald-200',
+    count,
+    inlabCount,
+    onsiteCount,
+    nearestMeta,
+    badgeClass,
   };
 }
 
@@ -254,13 +315,11 @@ const boardStats = computed(() => {
   const total = jobs.value.length;
   const assigned = jobs.value.filter((j) => Boolean(j.assigned_technician_id)).length;
   const unassigned = total - assigned;
-  const totalHours = jobs.value.reduce((acc, j) => acc + Number(j.estimated_hours || 0), 0);
-  return {
-    total,
-    assigned,
-    unassigned,
-    totalHours: Number(totalHours.toFixed(1)),
-  };
+  const dueSoon = jobs.value.filter((j) => {
+    const d = daysUntilTarget(j.target_date);
+    return d !== null && d <= 2;
+  }).length;
+  return { total, assigned, unassigned, dueSoon };
 });
 
 function initials(name: string): string {
@@ -272,43 +331,42 @@ function initials(name: string): string {
     .join('');
 }
 
-function priorityClass(p: string): string {
-  if (p === 'URGENT') return 'bg-rose-100 text-rose-800 border-rose-200';
-  if (p === 'HIGH') return 'bg-amber-100 text-amber-800 border-amber-200';
-  if (p === 'LOW') return 'bg-slate-100 text-slate-600 border-slate-200';
-  return 'bg-sky-50 text-sky-800 border-sky-200';
-}
-
-// Open Flow A Modal (pre-fills technician + smart default scope/IK)
-function openDespatchModal(job: DespatchJob, tech: TechnicianProfile) {
+// Open Job Overview & Despatch Modal (works both from Card Click AND Drag-and-Drop!)
+function openJobModal(job: DespatchJob, preselectedTech?: TechnicianProfile | null) {
   pendingJob.value = job;
-  pendingTechId.value = tech.id;
+
+  const chosenTech =
+    preselectedTech ||
+    (job.assigned_technician_id
+      ? technicians.value.find((t) => t.id === job.assigned_technician_id) || null
+      : null);
+
+  pendingTechId.value = chosenTech?.id || '';
 
   const defaultScope =
     job.lingkup_code ||
-    (tech.lingkup_codes && tech.lingkup_codes[0]) ||
-    tech.lingkup_code ||
-    'MS';
+    (chosenTech?.lingkup_codes && chosenTech.lingkup_codes[0]) ||
+    chosenTech?.lingkup_code ||
+    '';
 
   formLingkup.value = defaultScope;
 
-  const scopeMethods = methods.value.filter((m) => m.lingkup_code === defaultScope);
+  const scopeMethods = defaultScope
+    ? methods.value.filter((m) => m.lingkup_code === defaultScope)
+    : [];
   const existingIkValid = job.ik_code && methods.value.some((m) => m.ik_code === job.ik_code);
 
   formIkCode.value = existingIkValid
     ? (job.ik_code as string)
-    : scopeMethods[0]?.ik_code || methods.value[0]?.ik_code || '';
+    : scopeMethods[0]?.ik_code || '';
 
-  const chosen = methods.value.find((m) => m.ik_code === formIkCode.value);
+  const chosenMethod = methods.value.find((m) => m.ik_code === formIkCode.value);
   formKanStatus.value =
     (job.kan_status || '').toUpperCase() === 'NON KAN'
       ? 'NON KAN'
-      : chosen && !chosen.kan_accredited
+      : chosenMethod && !chosenMethod.kan_accredited
         ? 'NON KAN'
         : 'KAN';
-
-  formEstimatedHours.value = Number(job.estimated_hours || chosen?.default_hours || 2.0);
-  formPriority.value = job.priority || 'NORMAL';
 
   modalRef.value?.showModal();
 }
@@ -335,8 +393,6 @@ async function confirmDespatchModal() {
       p_lingkup_code: formLingkup.value,
       p_ik_code: formIkCode.value,
       p_kan_status: formKanStatus.value,
-      p_estimated_hours: Number(formEstimatedHours.value || 2.0),
-      p_priority: formPriority.value,
     });
     if (rpcErr) throw rpcErr;
 
@@ -345,8 +401,6 @@ async function confirmDespatchModal() {
       lab?: string;
       ik_code?: string;
       kan_status?: string;
-      estimated_hours?: number;
-      priority?: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
       ledger_stage?: string;
       competency_matched?: boolean;
       audit_event_id?: number;
@@ -360,8 +414,6 @@ async function confirmDespatchModal() {
         lab: res.lab || SCOPE_LABELS[formLingkup.value] || null,
         ik_code: res.ik_code || formIkCode.value,
         kan_status: res.kan_status || formKanStatus.value,
-        estimated_hours: Number(res.estimated_hours ?? formEstimatedHours.value),
-        priority: res.priority || formPriority.value,
         assigned_technician_id: tech.id,
         assigned_technician_name: tech.full_name,
         ledger_stage: res.ledger_stage || 'ASSIGNED',
@@ -403,6 +455,9 @@ async function unassignJob(job: DespatchJob) {
     if (rpcErr) throw rpcErr;
     const res = data as { audit_event_id?: number };
     showToast(`↩ "${job.instrument_name}" dikembalikan ke Antrian Backlog · Audit #${res.audit_event_id ?? '-'}`);
+    if (pendingJob.value?.id === job.id) {
+      closeModal();
+    }
   } catch (err) {
     jobs.value[idx] = prev;
     error.value = err instanceof Error ? err.message : String(err);
@@ -446,8 +501,7 @@ function onDropToTech(event: DragEvent, tech: TechnicianProfile) {
   dropTargetId.value = null;
   const job = jobs.value.find((j) => j.id === itemId);
   if (!job) return;
-  // Flow A: always open quick confirmation modal so Technical Manager sets/verifies Scope + IK (§7.2)
-  openDespatchModal(job, tech);
+  openJobModal(job, tech);
 }
 
 async function onDropToBacklog(event: DragEvent) {
@@ -458,12 +512,6 @@ async function onDropToBacklog(event: DragEvent) {
   const job = jobs.value.find((j) => j.id === itemId);
   if (!job || !job.assigned_technician_id) return;
   await unassignJob(job);
-}
-
-function handleQuickAssign(job: DespatchJob, techId: string) {
-  const tech = technicians.value.find((t) => t.id === techId);
-  if (!tech) return;
-  openDespatchModal(job, tech);
 }
 
 async function resetAllInOrder() {
@@ -488,7 +536,7 @@ async function resetAllInOrder() {
           </span>
         </div>
         <p class="text-xs text-slate-500 mt-0.5">
-          Tarik (<b>Drag &amp; Drop</b>) pekerjaan dari antrian kiri ke teknisi di kanan → Manager Teknik menetapkan <b>Lingkup &amp; Metode IK</b> langsung di jendela konfirmasi, lengkap dengan validasi SK &amp; beban kerja teknisi.
+          <b>Klik kartu</b> untuk membuka Overview &amp; menetapkan Lingkup/IK/Teknisi, atau <b>Drag &amp; Drop</b> langsung ke container teknisi di kanan. Urutan otomatis berdasarkan <b>target selesai terdekat</b>.
         </p>
       </div>
 
@@ -524,12 +572,12 @@ async function resetAllInOrder() {
       </div>
     </div>
 
-    <!-- Compact KPI Bar -->
+    <!-- Compact KPI Bar (Time & Job Count Based — No Estimated Hours) -->
     <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
       <div class="bg-white rounded-xl border border-slate-200 p-3">
         <div class="text-[11px] font-semibold text-slate-500 uppercase">Total Calibration Jobs</div>
         <div class="text-2xl font-bold text-slate-900 mt-0.5">{{ boardStats.total }}</div>
-        <div class="text-[11px] text-slate-500">Estimasi total {{ boardStats.totalHours }} jam</div>
+        <div class="text-[11px] text-slate-500">{{ boardStats.dueSoon }} job target ≤ 2 hari</div>
       </div>
       <div class="bg-white rounded-xl border border-slate-200 p-3">
         <div class="text-[11px] font-semibold text-amber-600 uppercase">Antrian (Unassigned)</div>
@@ -584,7 +632,7 @@ async function resetAllInOrder() {
           <div class="flex items-center justify-between gap-2">
             <div>
               <h2 class="text-sm font-bold text-slate-900">Antrian Calibration Job</h2>
-              <p class="text-[11px] text-slate-500">Drag ke teknisi → pilih Lingkup &amp; IK</p>
+              <p class="text-[11px] text-slate-500">Klik untuk overview atau drag ke teknisi →</p>
             </div>
             <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
               {{ unassignedJobs.length }} job
@@ -639,11 +687,15 @@ async function resetAllInOrder() {
             v-for="job in unassignedJobs"
             :key="job.id"
             draggable="true"
-            class="group rounded-xl border border-slate-200 bg-white hover:border-slate-400 hover:shadow-sm p-3 transition-all cursor-grab active:cursor-grabbing"
+            role="button"
+            tabindex="0"
+            class="group rounded-xl border border-slate-200 bg-white hover:border-slate-400 hover:shadow-sm p-3 transition-all cursor-pointer active:cursor-grabbing"
             :class="{
               'opacity-45 ring-2 ring-cyan-400': draggingJobId === job.id,
               'pointer-events-none opacity-60': busyItemId === job.id,
             }"
+            @click="openJobModal(job)"
+            @keydown.enter.prevent="openJobModal(job)"
             @dragstart="onDragStart($event, job)"
             @dragend="onDragEnd"
           >
@@ -663,24 +715,23 @@ async function resetAllInOrder() {
                   Belum Diklasifikasi
                 </span>
                 <span
-                  class="px-1.5 py-0.5 rounded border text-[10px] font-bold"
-                  :class="priorityClass(job.priority)"
-                >
-                  {{ job.priority }}
-                </span>
-                <span
                   v-if="job.location"
                   class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-medium"
                 >
                   {{ job.location }}
                 </span>
               </div>
-              <span class="text-[11px] font-mono font-bold text-slate-700 shrink-0">
-                {{ job.estimated_hours }}j
+
+              <!-- Time-based Target Days Countdown -->
+              <span
+                class="px-2 py-0.5 rounded-full border text-[10px] font-bold shrink-0"
+                :class="targetCountdownMeta(job.target_date).badgeClass"
+              >
+                {{ targetCountdownMeta(job.target_date).label }}
               </span>
             </div>
 
-            <div class="font-semibold text-slate-900 text-xs mt-1.5 leading-snug">
+            <div class="font-semibold text-slate-900 text-xs mt-1.5 leading-snug group-hover:text-cyan-900">
               {{ job.instrument_name }}
             </div>
 
@@ -688,26 +739,15 @@ async function resetAllInOrder() {
               <span class="font-mono text-slate-700">{{ job.no_order }}</span>
               <span v-if="job.po_number">· {{ job.po_number }}</span>
               <span v-if="job.ik_code" class="text-cyan-800 font-medium">· {{ job.ik_code }}</span>
-              <span v-else class="italic text-slate-400">· IK dipilih saat drop</span>
             </div>
 
-            <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
-              <span class="text-[10px] text-slate-500">
-                Target: <b>{{ formatDateId(job.target_date) }}</b>
+            <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-[10px]">
+              <span class="text-slate-500">
+                Target: <b class="text-slate-700">{{ formatDateId(job.target_date) }}</b>
               </span>
-
-              <!-- Accessible / touch fallback dropdown -->
-              <select
-                aria-label="Pilih teknisi untuk penugasan cepat"
-                class="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
-                value=""
-                @change="handleQuickAssign(job, ($event.target as HTMLSelectElement).value); ($event.target as HTMLSelectElement).value = ''"
-              >
-                <option value="" disabled>Tentukan IK &amp; Assign…</option>
-                <option v-for="t in technicians" :key="t.id" :value="t.id">
-                  {{ t.full_name }} ({{ (t.lingkup_codes || []).join('/') }})
-                </option>
-              </select>
+              <span class="font-semibold text-cyan-700 group-hover:underline">
+                Overview &amp; Assign →
+              </span>
             </div>
           </div>
         </div>
@@ -729,8 +769,8 @@ async function resetAllInOrder() {
             @dragleave="onDragLeave(tech.id)"
             @drop="onDropToTech($event, tech)"
           >
-            <!-- Technician Header + Load Meter -->
-            <div class="p-4 border-b border-slate-100 space-y-3">
+            <!-- Technician Header + Job Count & Nearest Target -->
+            <div class="p-4 border-b border-slate-100 space-y-2.5">
               <div class="flex items-start justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0">
                   <div
@@ -748,10 +788,10 @@ async function resetAllInOrder() {
                 </div>
 
                 <span
-                  class="px-2 py-0.5 rounded-full text-[11px] font-bold border shrink-0"
-                  :class="techLoad(tech).badgeClass"
+                  class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border shrink-0"
+                  :class="techSummary(tech).badgeClass"
                 >
-                  {{ techLoad(tech).count }} job
+                  {{ techSummary(tech).count }} job
                 </span>
               </div>
 
@@ -767,21 +807,23 @@ async function resetAllInOrder() {
                 </span>
               </div>
 
-              <!-- Workload Progress Bar -->
-              <div class="space-y-1">
-                <div class="flex items-center justify-between text-[11px]">
-                  <span class="text-slate-600 font-medium">Beban Kerja Harian</span>
-                  <span class="font-mono font-bold text-slate-800">
-                    {{ techLoad(tech).hours }} / {{ techLoad(tech).capacity }} jam ({{ techLoad(tech).pct }}%)
+              <!-- Compact Load & Nearest Deadline Strip -->
+              <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] pt-1 text-slate-600">
+                <span>
+                  <span v-if="techSummary(tech).count > 0">
+                    In-Lab: <b>{{ techSummary(tech).inlabCount }}</b>
+                    <span v-if="techSummary(tech).onsiteCount > 0"> · On-Site: <b>{{ techSummary(tech).onsiteCount }}</b></span>
                   </span>
-                </div>
-                <div class="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
-                  <div
-                    class="h-full rounded-full transition-all duration-300"
-                    :class="techLoad(tech).barClass"
-                    :style="{ width: `${Math.min(techLoad(tech).pct, 100)}%` }"
-                  />
-                </div>
+                  <span v-else class="text-slate-400">Belum ada beban aktif</span>
+                </span>
+
+                <span
+                  v-if="techSummary(tech).nearestMeta"
+                  class="px-2 py-0.5 rounded-full border text-[10px] font-bold"
+                  :class="techSummary(tech).nearestMeta?.badgeClass"
+                >
+                  Terdekat: {{ techSummary(tech).nearestMeta?.label }}
+                </span>
               </div>
             </div>
 
@@ -807,11 +849,15 @@ async function resetAllInOrder() {
                 v-for="job in jobsForTech(tech.id)"
                 :key="job.id"
                 draggable="true"
-                class="rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:border-slate-300 p-2.5 transition-all cursor-grab active:cursor-grabbing"
+                role="button"
+                tabindex="0"
+                class="rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:border-slate-300 p-2.5 transition-all cursor-pointer active:cursor-grabbing"
                 :class="{
                   'opacity-45 ring-2 ring-cyan-400': draggingJobId === job.id,
                   'pointer-events-none opacity-60': busyItemId === job.id,
                 }"
+                @click="openJobModal(job, tech)"
+                @keydown.enter.prevent="openJobModal(job, tech)"
                 @dragstart="onDragStart($event, job)"
                 @dragend="onDragEnd"
               >
@@ -831,12 +877,6 @@ async function resetAllInOrder() {
                       {{ job.ik_code }}
                     </span>
                     <span
-                      class="px-1.5 py-0.5 rounded border text-[10px] font-bold"
-                      :class="priorityClass(job.priority)"
-                    >
-                      {{ job.priority }}
-                    </span>
-                    <span
                       class="px-1.5 py-0.5 rounded text-[10px] font-semibold"
                       :class="
                         isJobCompetentForTech(job, tech)
@@ -849,27 +889,24 @@ async function resetAllInOrder() {
                   </div>
 
                   <div class="flex items-center gap-1 shrink-0">
-                    <span class="text-[11px] font-mono font-bold text-slate-700">{{ job.estimated_hours }}j</span>
-                    <button
-                      type="button"
-                      title="Ubah Lingkup / IK"
-                      class="h-5 px-1 rounded hover:bg-slate-200 text-slate-500 hover:text-slate-900 text-[10px] font-semibold cursor-pointer"
-                      @click="openDespatchModal(job, tech)"
+                    <span
+                      class="px-2 py-0.5 rounded-full border text-[10px] font-bold"
+                      :class="targetCountdownMeta(job.target_date).badgeClass"
                     >
-                      ✎
-                    </button>
+                      {{ targetCountdownMeta(job.target_date).label }}
+                    </span>
                     <button
                       type="button"
                       title="Kembalikan ke backlog"
                       class="h-5 w-5 rounded hover:bg-rose-100 text-slate-400 hover:text-rose-700 flex items-center justify-center text-xs font-bold cursor-pointer"
-                      @click="unassignJob(job)"
+                      @click.stop="unassignJob(job)"
                     >
                       ✕
                     </button>
                   </div>
                 </div>
 
-                <div class="font-semibold text-slate-900 text-xs mt-1 leading-snug">
+                <div class="font-semibold text-slate-900 text-xs mt-1.5 leading-snug">
                   {{ job.instrument_name }}
                 </div>
 
@@ -884,24 +921,32 @@ async function resetAllInOrder() {
       </section>
     </div>
 
-    <!-- FLOW A MODAL: Technical Manager Confirms Scope + IK (§7.2) + Competency (§6.2) on Drop -->
+    <!-- JOB OVERVIEW & DESPATCH MODAL (ISO/IEC 17025 §7.2 Method + §6.2 Technician Assignment) -->
     <dialog
       ref="modalRef"
-      class="w-[95vw] max-w-lg rounded-2xl border border-slate-200 p-0 shadow-2xl m-auto"
+      class="w-[95vw] max-w-xl rounded-2xl border border-slate-200 p-0 shadow-2xl m-auto"
     >
       <form v-if="pendingJob" class="bg-white" @submit.prevent="confirmDespatchModal">
         <div class="px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-3">
-          <div>
-            <div class="text-[11px] font-bold uppercase tracking-wide text-cyan-700">
-              Konfirmasi Manager Teknik · ISO/IEC 17025 §7.2 &amp; §6.2
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-[11px] font-bold uppercase tracking-wide text-cyan-700">
+                Overview Calibration Job · ISO/IEC 17025 §7.2 &amp; §6.2
+              </span>
+              <span
+                class="px-2 py-0.5 rounded-full border text-[10px] font-bold"
+                :class="targetCountdownMeta(pendingJob.target_date).badgeClass"
+              >
+                {{ targetCountdownMeta(pendingJob.target_date).label }}
+              </span>
             </div>
-            <h2 class="text-base font-bold text-slate-900 mt-0.5">
-              Tetapkan Lingkup, Metode IK &amp; Penugasan
+            <h2 class="text-base font-bold text-slate-900 mt-1 leading-snug">
+              {{ pendingJob.instrument_name }}
             </h2>
           </div>
           <button
             type="button"
-            class="text-slate-400 hover:text-slate-700 font-bold text-sm cursor-pointer"
+            class="text-slate-400 hover:text-slate-700 font-bold text-sm cursor-pointer shrink-0"
             @click="closeModal"
           >
             ✕
@@ -909,153 +954,168 @@ async function resetAllInOrder() {
         </div>
 
         <div class="p-5 space-y-4 text-xs">
-          <!-- Selected Job Summary -->
-          <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-1">
-            <div class="text-[11px] text-slate-500 font-mono">
-              {{ pendingJob.no_order }} · {{ pendingJob.po_number || 'Tanpa PO' }} · {{ pendingJob.location || 'INLAB' }}
-            </div>
-            <div class="text-sm font-bold text-slate-900">{{ pendingJob.instrument_name }}</div>
-            <div class="text-[11px] text-slate-500">
-              Pelanggan: {{ pendingJob.po_company || pendingJob.cert_company || '-' }} · Target: <b>{{ formatDateId(pendingJob.target_date) }}</b>
-            </div>
-          </div>
-
-          <!-- Target Technician Selector + Projected Load -->
-          <div>
-            <label for="m-tech" class="block font-bold text-slate-700 mb-1">Teknisi Pelaksana</label>
-            <select
-              id="m-tech"
-              v-model="pendingTechId"
-              required
-              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900"
-            >
-              <option v-for="t in technicians" :key="t.id" :value="t.id">
-                {{ t.full_name }} — SK: {{ (t.lingkup_codes || []).join(', ') }} ({{ techLoad(t).hours }}/{{ techLoad(t).capacity }}j)
-              </option>
-            </select>
-            <div v-if="modalProjectedLoad" class="text-[11px] text-slate-500 mt-1 flex items-center justify-between">
-              <span>Proyeksi beban kerja harian:</span>
-              <span
-                class="font-mono font-bold"
-                :class="modalProjectedLoad.nextPct > 85 ? 'text-rose-700' : 'text-slate-800'"
-              >
-                {{ modalProjectedLoad.currentHours }}j → {{ modalProjectedLoad.nextHours }} / {{ modalProjectedLoad.capacity }} jam ({{ modalProjectedLoad.nextPct }}%)
-              </span>
-            </div>
-          </div>
-
-          <!-- 1. Lingkup Kalibrasi -->
-          <div>
-            <label for="m-lingkup" class="block font-bold text-slate-700 mb-1">
-              1. Lingkup Kalibrasi <span class="text-rose-600">*</span>
-            </label>
-            <select
-              id="m-lingkup"
-              v-model="formLingkup"
-              required
-              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900"
-            >
-              <option v-for="sc in ALL_SCOPES" :key="sc.code" :value="sc.code">
-                {{ sc.code }} — {{ sc.label }}
-              </option>
-            </select>
-          </div>
-
-          <!-- 2. Metode / IK (Filtered by Scope from Master IK) -->
-          <div>
-            <label for="m-ik" class="block font-bold text-slate-700 mb-1">
-              2. Instruksi Kerja / Metode Kalibrasi (IK) <span class="text-rose-600">*</span>
-            </label>
-            <select
-              id="m-ik"
-              v-model="formIkCode"
-              required
-              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900"
-            >
-              <option v-for="m in methodsForSelectedScope" :key="m.ik_code" :value="m.ik_code">
-                {{ m.ik_code }} — {{ m.title }} ({{ m.default_hours }}j)
-              </option>
-            </select>
-            <div v-if="selectedMethod?.template_spreadsheet_id" class="mt-1 text-[11px] text-emerald-700 font-semibold">
-              ✓ Template Google Sheet aktif tersedia untuk {{ selectedMethod.ik_code }} (siap auto-generate)
-            </div>
-          </div>
-
-          <!-- Live §6.2 Competency Guardrail Banner -->
-          <div
-            class="rounded-xl border px-3 py-2.5 text-xs font-medium"
-            :class="
-              modalCompetencyMatched
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                : 'bg-amber-50 border-amber-300 text-amber-900'
-            "
-          >
-            <span v-if="modalCompetencyMatched">
-              <b>✓ Kompetensi SK §6.2 Cocok:</b> {{ pendingTech?.full_name }} memiliki otorisasi aktif untuk <b>{{ formIkCode }}</b>.
-            </span>
-            <span v-else>
-              <b>⚠ Peringatan Kompetensi §6.2:</b> <b>{{ formIkCode }}</b> berada di luar daftar SK utama {{ pendingTech?.full_name }}
-              (<code>{{ (pendingTech?.authorized_ik_codes || []).join(', ') }}</code>). Penugasan tetap dapat dilanjutkan namun akan ditandai di Audit Ledger.
-            </span>
-          </div>
-
-          <!-- 3. KAN Status, Priority, & Estimated Hours -->
-          <div class="grid grid-cols-3 gap-2.5">
+          <!-- Full Calibration Job Overview Grid -->
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 grid grid-cols-2 gap-x-4 gap-y-2">
             <div>
-              <label for="m-kan" class="block font-bold text-slate-700 mb-1">Akreditasi</label>
+              <div class="text-[10px] uppercase font-semibold text-slate-400">No Order / Baris</div>
+              <div class="font-mono font-bold text-slate-900">
+                {{ pendingJob.no_order }} <span class="text-slate-500 font-normal">(Row #{{ pendingJob.sheet_row_number }})</span>
+              </div>
+            </div>
+            <div>
+              <div class="text-[10px] uppercase font-semibold text-slate-400">No PO</div>
+              <div class="font-mono font-semibold text-slate-800">{{ pendingJob.po_number || 'Tanpa PO' }}</div>
+            </div>
+            <div class="col-span-2">
+              <div class="text-[10px] uppercase font-semibold text-slate-400">Pemesan / Nama Sertifikat</div>
+              <div class="font-semibold text-slate-900">
+                {{ pendingJob.po_company || '-' }}
+                <span v-if="pendingJob.cert_company && pendingJob.cert_company !== pendingJob.po_company" class="text-slate-500 font-normal">
+                  (Sertifikat: {{ pendingJob.cert_company }})
+                </span>
+              </div>
+            </div>
+            <div>
+              <div class="text-[10px] uppercase font-semibold text-slate-400">Masuk Lab → Target Selesai</div>
+              <div class="font-semibold text-slate-800">
+                {{ formatDateId(pendingJob.lab_in_date) }} → <b>{{ formatDateId(pendingJob.target_date) }}</b>
+              </div>
+            </div>
+            <div>
+              <div class="text-[10px] uppercase font-semibold text-slate-400">Qty / Lokasi / Tahap</div>
+              <div class="font-semibold text-slate-800">
+                {{ pendingJob.qty ?? 1 }} {{ pendingJob.unit || 'Unit' }} · {{ pendingJob.location || 'INLAB' }} ·
+                <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">{{ pendingJob.ledger_stage }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Technical Manager Decisions (§7.2 Scope & IK + §6.2 Technician) -->
+          <div class="space-y-3 pt-1">
+            <div class="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+              Keputusan Manager Teknik (Klasifikasi &amp; Penugasan)
+            </div>
+
+            <!-- 1. Lingkup Kalibrasi -->
+            <div>
+              <label for="m-lingkup" class="block font-bold text-slate-700 mb-1">
+                1. Lingkup Kalibrasi <span class="text-rose-600">*</span>
+              </label>
               <select
-                id="m-kan"
-                v-model="formKanStatus"
-                class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold"
-              >
-                <option value="KAN">KAN</option>
-                <option value="NON KAN">NON KAN</option>
-              </select>
-            </div>
-            <div>
-              <label for="m-prio" class="block font-bold text-slate-700 mb-1">Prioritas</label>
-              <select
-                id="m-prio"
-                v-model="formPriority"
-                class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold"
-              >
-                <option value="URGENT">URGENT</option>
-                <option value="HIGH">HIGH</option>
-                <option value="NORMAL">NORMAL</option>
-                <option value="LOW">LOW</option>
-              </select>
-            </div>
-            <div>
-              <label for="m-hours" class="block font-bold text-slate-700 mb-1">Estimasi (Jam)</label>
-              <input
-                id="m-hours"
-                v-model.number="formEstimatedHours"
-                type="number"
-                min="0.5"
-                max="24"
-                step="0.5"
+                id="m-lingkup"
+                v-model="formLingkup"
                 required
-                class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-mono font-semibold"
-              />
+                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900"
+              >
+                <option value="" disabled>— Pilih Lingkup Kalibrasi —</option>
+                <option v-for="sc in ALL_SCOPES" :key="sc.code" :value="sc.code">
+                  {{ sc.code }} — {{ sc.label }}
+                </option>
+              </select>
+            </div>
+
+            <!-- 2. Metode / IK -->
+            <div>
+              <label for="m-ik" class="block font-bold text-slate-700 mb-1">
+                2. Instruksi Kerja / Metode Kalibrasi (IK) <span class="text-rose-600">*</span>
+              </label>
+              <select
+                id="m-ik"
+                v-model="formIkCode"
+                :disabled="!formLingkup"
+                required
+                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 disabled:bg-slate-100"
+              >
+                <option value="" disabled>— Pilih Metode / IK —</option>
+                <option v-for="m in methodsForSelectedScope" :key="m.ik_code" :value="m.ik_code">
+                  {{ m.ik_code }} — {{ m.title }}
+                </option>
+              </select>
+              <div v-if="selectedMethod?.template_spreadsheet_id" class="mt-1 text-[11px] text-emerald-700 font-semibold">
+                ✓ Template Google Sheet aktif tersedia untuk {{ selectedMethod.ik_code }}
+              </div>
+            </div>
+
+            <!-- 3. Teknisi Pelaksana & Akreditasi -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div class="sm:col-span-2">
+                <label for="m-tech" class="block font-bold text-slate-700 mb-1">
+                  3. Tugaskan ke Teknisi (§6.2) <span class="text-rose-600">*</span>
+                </label>
+                <select
+                  id="m-tech"
+                  v-model="pendingTechId"
+                  required
+                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900"
+                >
+                  <option value="" disabled>— Pilih Teknisi Pelaksana —</option>
+                  <option v-for="t in technicians" :key="t.id" :value="t.id">
+                    {{ t.full_name }} ({{ techSummary(t).count }} job · SK: {{ (t.lingkup_codes || []).join('/') }})
+                  </option>
+                </select>
+              </div>
+
+              <div>
+                <label for="m-kan" class="block font-bold text-slate-700 mb-1">Akreditasi</label>
+                <select
+                  id="m-kan"
+                  v-model="formKanStatus"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold"
+                >
+                  <option value="KAN">KAN</option>
+                  <option value="NON KAN">NON KAN</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Live §6.2 Competency Guardrail Banner -->
+            <div
+              v-if="pendingTech && formIkCode"
+              class="rounded-xl border px-3 py-2.5 text-xs font-medium"
+              :class="
+                modalCompetencyMatched
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                  : 'bg-amber-50 border-amber-300 text-amber-900'
+              "
+            >
+              <span v-if="modalCompetencyMatched">
+                <b>✓ Kompetensi SK §6.2 Cocok:</b> {{ pendingTech.full_name }} memiliki otorisasi aktif untuk <b>{{ formIkCode }}</b>.
+              </span>
+              <span v-else>
+                <b>⚠ Peringatan Kompetensi §6.2:</b> <b>{{ formIkCode }}</b> di luar daftar SK utama {{ pendingTech.full_name }}
+                (<code>{{ (pendingTech.authorized_ik_codes || []).join(', ') }}</code>). Penugasan tetap dapat disimpan dan akan ditandai di Audit Ledger.
+              </span>
             </div>
           </div>
         </div>
 
-        <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
-          <button
-            type="button"
-            class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer"
-            @click="closeModal"
-          >
-            Batal
-          </button>
-          <button
-            type="submit"
-            :disabled="submittingModal || !formLingkup || !formIkCode"
-            class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-400 text-white text-xs font-semibold cursor-pointer"
-          >
-            {{ submittingModal ? 'Menyimpan...' : 'Konfirmasi & Despatch' }}
-          </button>
+        <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <button
+              v-if="pendingJob.assigned_technician_id"
+              type="button"
+              class="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-800 cursor-pointer"
+              @click="unassignJob(pendingJob)"
+            >
+              Lepas ke Backlog
+            </button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer"
+              @click="closeModal"
+            >
+              Tutup
+            </button>
+            <button
+              type="submit"
+              :disabled="submittingModal || !formLingkup || !formIkCode || !pendingTechId"
+              class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-400 text-white text-xs font-semibold cursor-pointer"
+            >
+              {{ submittingModal ? 'Menyimpan...' : 'Simpan & Despatch' }}
+            </button>
+          </div>
         </div>
       </form>
     </dialog>
