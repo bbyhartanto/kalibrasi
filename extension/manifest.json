@@ -1,16 +1,17 @@
 {
   "manifest_version": 3,
-  "name": "Kalibrasi Sheet Builder",
-  "version": "0.3.1",
-  "description": "One-click Google Sheets calibration builder, ISO/IEC 17025 Pre-Audit guardrails & KAN Audit Register powered by n8n.",
+  "name": "Kalibrasi Sheet Builder (RBAC)",
+  "version": "0.4.0",
+  "description": "RBAC-protected ISO/IEC 17025 calibration workbench, blind technician tickets (§4.1), Pre-Audit guardrails & QA Approval powered by Supabase + n8n.",
   "permissions": [
     "sidePanel",
     "tabs",
-    "activeTab",
     "storage"
   ],
   "host_permissions": [
     "https://docs.google.com/spreadsheets/*",
+    "https://dxbgvrvwjdrrhqmjwqqk.supabase.co/*",
+    "https://das.tempa.dev/*",
     "https://n8n.tempa.dev/*",
     "http://localhost:5678/*",
     "http://127.0.0.1:5678/*",
@@ -23,7 +24,7 @@
     "128": "icons/icon128.png"
   },
   "action": {
-    "default_title": "Buka Kalibrasi Sheet Builder",
+    "default_title": "Buka Kalibrasi Workbench (RBAC)",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",

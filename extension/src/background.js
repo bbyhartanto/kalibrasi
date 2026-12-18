@@ -1,28 +1,37 @@
-chrome.runtime.onInstalled.addListener(() => {
-  if (chrome.sidePanel && chrome.sidePanel.setPanelBehavior) {
-    chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+chrome.runtime.onInstalled.addListener(async () => {
+  try {
+    if (chrome.sidePanel && chrome.sidePanel.setPanelBehavior) {
+      await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
+    }
+  } catch {
+    // Ignore on unsupported Chrome versions
   }
 });
+
+async function notifyTabChanged(tab) {
+  if (!tab) return;
+  try {
+    await chrome.runtime.sendMessage({
+      type: 'TAB_CHANGED',
+      url: tab.url || '',
+      title: tab.title || '',
+    });
+  } catch {
+    // Side panel may not be open
+  }
+}
 
 chrome.tabs.onActivated.addListener(async ({ tabId }) => {
   try {
     const tab = await chrome.tabs.get(tabId);
-    chrome.runtime.sendMessage({
-      type: 'TAB_CHANGED',
-      url: tab.url || '',
-      title: tab.title || '',
-    }).catch(() => {});
+    await notifyTabChanged(tab);
   } catch {
-    // Side panel may not be open
+    // Tab may have closed
   }
 });
 
-chrome.tabs.onUpdated.addListener((_tabId, changeInfo, tab) => {
-  if (tab.active && (changeInfo.url || changeInfo.status === 'complete')) {
-    chrome.runtime.sendMessage({
-      type: 'TAB_CHANGED',
-      url: tab.url || '',
-      title: tab.title || '',
-    }).catch(() => {});
+chrome.tabs.onUpdated.addListener(async (_tabId, changeInfo, tab) => {
+  if (tab?.active && (changeInfo.url || changeInfo.status === 'complete')) {
+    await notifyTabChanged(tab);
   }
 });

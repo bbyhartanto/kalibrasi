@@ -1,5 +1,8 @@
-export const DEFAULT_API_BASE = 'https://n8n.tempa.dev/webhook/kalibrasi/builder';
-export const DEFAULT_AUDIT_BASE = 'https://n8n.tempa.dev/webhook/kalibrasi/audit';
+import { getValidSession } from './supabaseAuth.js';
+
+export const DEFAULT_API_BASE = 'http://localhost:5678/webhook/kalibrasi/builder';
+export const PROD_API_BASE = 'https://n8n.tempa.dev/webhook/kalibrasi/builder';
+export const DEFAULT_AUDIT_BASE = 'http://localhost:5678/webhook/kalibrasi/audit';
 export const AUDIT_REGISTER_URL = `${DEFAULT_AUDIT_BASE}/register`;
 export const KALIBRASI_FOLDER_URL = 'https://drive.google.com/drive/folders/1eg0sQ88ZaPKejhIbJ6c-It8EjlASyzTm';
 export const MASTER_REF_URL = 'https://docs.google.com/spreadsheets/d/14VoZHWdxZ0hXiTOdL6Mgd-1LPR4-dWtUj0CuIsrP874/edit';
@@ -36,9 +39,15 @@ export async function getAuditRegisterUrl() {
 }
 
 async function postUrl(fullUrl, payload) {
+  const session = await getValidSession();
+  const headers = { 'Content-Type': 'application/json' };
+  if (session?.access_token) {
+    headers.Authorization = `Bearer ${session.access_token}`;
+  }
+
   const res = await fetch(fullUrl, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify(payload),
   });
   const text = await res.text();

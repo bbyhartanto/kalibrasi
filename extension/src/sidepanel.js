@@ -1,5 +1,6 @@
 import {
   DEFAULT_API_BASE,
+  PROD_API_BASE,
   AUDIT_REGISTER_URL,
   KALIBRASI_FOLDER_URL,
   MASTER_REF_URL,
@@ -13,8 +14,27 @@ import {
   generateCertificate,
   runPreAuditCheck,
 } from './api.js';
+import {
+  DAS_WEB_URL,
+  ROLE_META,
+  signInWithPassword,
+  getValidSession,
+  signOut,
+  fetchExtensionContext,
+  updateTechnicianJobStage,
+  submitQaReview,
+} from './supabaseAuth.js';
+
+const WORKBENCH_ROLES = ['SUPER_ADMIN', 'QUALITY_MANAGER', 'SUPERVISOR', 'TECHNICIAN'];
+const QA_ROLES = ['SUPER_ADMIN', 'QUALITY_MANAGER', 'SUPERVISOR'];
 
 const state = {
+  session: null,
+  profile: null,
+  myJobs: [],
+  qaJobs: [],
+  activePage: null,
+  activeJobId: null,
   spreadsheetId: null,
   inspectData: null,
   busy: false,
@@ -26,8 +46,51 @@ const el = {
   btnSettings: document.getElementById('btnSettings'),
   settingsPanel: document.getElementById('settingsPanel'),
   apiBaseInput: document.getElementById('apiBaseInput'),
+  btnPresetLocal: document.getElementById('btnPresetLocal'),
+  btnPresetProd: document.getElementById('btnPresetProd'),
   btnSaveSettings: document.getElementById('btnSaveSettings'),
-  btnResetSettings: document.getElementById('btnResetSettings'),
+  btnCloseSettings: document.getElementById('btnCloseSettings'),
+
+  authView: document.getElementById('authView'),
+  authErrorBox: document.getElementById('authErrorBox'),
+  loginForm: document.getElementById('loginForm'),
+  loginEmail: document.getElementById('loginEmail'),
+  loginPassword: document.getElementById('loginPassword'),
+  btnTogglePassword: document.getElementById('btnTogglePassword'),
+  btnLoginSubmit: document.getElementById('btnLoginSubmit'),
+
+  appView: document.getElementById('appView'),
+  userFullName: document.getElementById('userFullName'),
+  userRoleBadge: document.getElementById('userRoleBadge'),
+  blindModeBadge: document.getElementById('blindModeBadge'),
+  btnLogout: document.getElementById('btnLogout'),
+
+  roleTabs: document.getElementById('roleTabs'),
+  tabTickets: document.getElementById('tabTickets'),
+  tabTicketsCount: document.getElementById('tabTicketsCount'),
+  tabQa: document.getElementById('tabQa'),
+  tabQaCount: document.getElementById('tabQaCount'),
+  tabWorkbench: document.getElementById('tabWorkbench'),
+
+  pageTickets: document.getElementById('pageTickets'),
+  btnReloadTickets: document.getElementById('btnReloadTickets'),
+  ticketsList: document.getElementById('ticketsList'),
+
+  pageQa: document.getElementById('pageQa'),
+  btnReloadQa: document.getElementById('btnReloadQa'),
+  qaList: document.getElementById('qaList'),
+
+  pagePortal: document.getElementById('pagePortal'),
+  portalTitle: document.getElementById('portalTitle'),
+  portalDesc: document.getElementById('portalDesc'),
+  btnOpenDespatchWeb: document.getElementById('btnOpenDespatchWeb'),
+  btnOpenOrdersWeb: document.getElementById('btnOpenOrdersWeb'),
+
+  pageWorkbench: document.getElementById('pageWorkbench'),
+  activeJobCard: document.getElementById('activeJobCard'),
+  activeJobTitle: document.getElementById('activeJobTitle'),
+  activeJobMeta: document.getElementById('activeJobMeta'),
+  btnUnlinkActiveJob: document.getElementById('btnUnlinkActiveJob'),
 
   connectionDot: document.getElementById('connectionDot'),
   sheetTitle: document.getElementById('sheetTitle'),
@@ -61,6 +124,7 @@ const el = {
   genOverwrite: document.getElementById('genOverwrite'),
   btnGenerateCert: document.getElementById('btnGenerateCert'),
   genSummaryBox: document.getElementById('genSummaryBox'),
+  btnSubmitForQa: document.getElementById('btnSubmitForQa'),
 
   activityLog: document.getElementById('activityLog'),
   btnClearLog: document.getElementById('btnClearLog'),
@@ -70,19 +134,57 @@ el.linkKalibrasiFolder.href = KALIBRASI_FOLDER_URL;
 el.linkMasterRef.href = MASTER_REF_URL;
 el.btnAuditRegister.href = AUDIT_REGISTER_URL;
 el.linkAuditRegisterEmpty.href = AUDIT_REGISTER_URL;
+el.btnOpenDespatchWeb.href = `${DAS_WEB_URL}/despatch`;
+el.btnOpenOrdersWeb.href = `${DAS_WEB_URL}/orders`;
+
+function addLog(message, type = 'info') {
+  const li = document.createElement('li');
+  li.className = `log-item log-${type}`;
+  const time = new Date().toLocaleTimeString('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+  li.textContent = `[${time}] ${message}`;
+  el.activityLog.prepend(li);
+}
+
+function daysUntilTarget(targetDate) {
+  if (!targetDate) return null;
+  const target = new Date(String(targetDate).slice(0, 10) + 'T00:00:00');
+  if (Number.isNaN(target.getTime())) return null;
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((target.getTime() - today.getTime()) / 86400000);
+}
+
+function countdownMeta(targetDate) {
+  const d = daysUntilTarget(targetDate);
+  if (d === null) return { label: 'Tanpa target', cls: 'chip' };
+  if (d < 0) return { label: `Terlambat ${Math.abs(d)}h`, cls: 'chip chip-err' };
+  if (d === 0) return { label: 'Target hari ini', cls: 'chip chip-err' };
+  if (d <= 2) return { label: `${d} hari lagi`, cls: 'chip chip-warn' };
+  return { label: `${d} hari lagi`, cls: 'chip chip-ok' };
+}
+
+function formatDateId(iso) {
+  if (!iso) return '-';
+  const d = new Date(String(iso).slice(0, 10) + 'T00:00:00');
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function stageChipClass(stage) {
+  if (stage === 'CERT_APPROVED' || stage === 'PRE_AUDIT_PASSED') return 'chip chip-ok';
+  if (stage === 'REVISION_REQUIRED') return 'chip chip-err';
+  if (stage === 'SUBMITTED_FOR_QA') return 'chip chip-cyan';
+  return 'chip chip-warn';
+}
 
 async function syncAuditRegisterLinks() {
   const url = await getAuditRegisterUrl();
   el.btnAuditRegister.href = url;
   el.linkAuditRegisterEmpty.href = url;
-}
-
-function addLog(message, type = 'info') {
-  const li = document.createElement('li');
-  li.className = `log-item log-${type}`;
-  const time = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  li.textContent = `[${time}] ${message}`;
-  el.activityLog.prepend(li);
 }
 
 function setDot(mode) {
@@ -96,10 +198,11 @@ function setBusy(isBusy, activeBtn = null, loadingLabel = '') {
     el.btnCreateReference,
     el.btnRunPreAudit,
     el.btnGenerateCert,
+    el.btnSubmitForQa,
     el.btnRefresh,
   ];
   for (const b of buttons) {
-    b.disabled = isBusy;
+    if (b) b.disabled = isBusy;
   }
   if (activeBtn) {
     if (isBusy) {
@@ -125,12 +228,15 @@ function showDiagnostic(kind, message, copyValue = '', copyLabel = '') {
     el.diagnosticBox.appendChild(code);
 
     const btn = document.createElement('button');
+    btn.type = 'button';
     btn.className = 'btn btn-secondary btn-sm';
     btn.textContent = copyLabel || 'Salin';
     btn.addEventListener('click', async () => {
       await navigator.clipboard.writeText(copyValue);
       btn.textContent = 'Tersalin!';
-      setTimeout(() => { btn.textContent = copyLabel || 'Salin'; }, 1500);
+      setTimeout(() => {
+        btn.textContent = copyLabel || 'Salin';
+      }, 1500);
     });
     el.diagnosticBox.appendChild(btn);
   }
@@ -142,6 +248,409 @@ function hideDiagnostic() {
   el.diagnosticBox.replaceChildren();
 }
 
+function showAuthError(msg) {
+  if (!msg) {
+    el.authErrorBox.classList.add('hidden');
+    el.authErrorBox.textContent = '';
+    return;
+  }
+  el.authErrorBox.textContent = msg;
+  el.authErrorBox.classList.remove('hidden');
+}
+
+function getAllTrackedJobs() {
+  return [...state.myJobs, ...state.qaJobs];
+}
+
+function findActiveJob() {
+  if (state.activeJobId) {
+    const found = getAllTrackedJobs().find((j) => j.id === state.activeJobId);
+    if (found) return found;
+  }
+  if (state.spreadsheetId) {
+    const bySheet = getAllTrackedJobs().find(
+      (j) => j.worksheet_spreadsheet_id === state.spreadsheetId
+    );
+    if (bySheet) return bySheet;
+  }
+  return null;
+}
+
+function renderActiveJobStrip() {
+  const job = findActiveJob();
+  if (!job) {
+    el.activeJobCard.classList.add('hidden');
+    return;
+  }
+  state.activeJobId = job.id;
+  el.activeJobTitle.textContent = `${job.instrument_name} (${job.ik_code || '-'})`;
+  el.activeJobMeta.textContent = `${job.no_order} · ${job.owner_display} · Stage: ${job.ledger_stage} · Target: ${formatDateId(job.target_date)}`;
+  el.activeJobCard.classList.remove('hidden');
+}
+
+function setActivePage(page) {
+  state.activePage = page;
+  el.pageTickets.classList.toggle('hidden', page !== 'tickets');
+  el.pageQa.classList.toggle('hidden', page !== 'qa');
+  el.pageWorkbench.classList.toggle('hidden', page !== 'workbench');
+  el.pagePortal.classList.toggle('hidden', page !== 'portal');
+
+  el.tabTickets.classList.toggle('active', page === 'tickets');
+  el.tabQa.classList.toggle('active', page === 'qa');
+  el.tabWorkbench.classList.toggle('active', page === 'workbench');
+
+  if (page === 'workbench') {
+    renderActiveJobStrip();
+    void detectAndInspect();
+  }
+}
+
+function configureRoleLayout() {
+  const profile = state.profile;
+  if (!profile) return;
+
+  const role = profile.role;
+  const meta = ROLE_META[role] || { label: role, cls: 'role-sky' };
+  el.userFullName.textContent = `${profile.full_name} (${profile.email})`;
+  el.userRoleBadge.textContent = meta.label;
+  el.userRoleBadge.className = `role-badge ${meta.cls}`;
+  el.blindModeBadge.classList.toggle('hidden', role !== 'TECHNICIAN');
+
+  const isTech = role === 'TECHNICIAN';
+  const isQa = QA_ROLES.includes(role);
+  const canWorkbench = WORKBENCH_ROLES.includes(role);
+
+  el.btnAuditRegister.classList.toggle('hidden', !isQa);
+  el.linkAuditRegisterEmpty.classList.toggle('hidden', !isQa);
+  el.btnRefresh.classList.remove('hidden');
+
+  el.tabTickets.classList.toggle('hidden', !isTech);
+  el.tabQa.classList.toggle('hidden', !isQa);
+  el.tabWorkbench.classList.toggle('hidden', !canWorkbench);
+  el.roleTabs.classList.toggle('hidden', !canWorkbench);
+
+  el.tabTicketsCount.textContent = String(state.myJobs.length);
+  el.tabQaCount.textContent = String(state.qaJobs.length);
+
+  if (!canWorkbench) {
+    el.portalTitle.textContent = `Halo, ${profile.full_name}`;
+    el.portalDesc.textContent = `Akun Anda memiliki role ${meta.label}. Workbench Google Sheets dikhususkan untuk Teknisi, Penyelia, dan Manager Mutu (ISO/IEC 17025 §6.2). Silakan lanjutkan pekerjaan di Dashboard Web.`;
+    el.btnOpenDespatchWeb.classList.toggle('hidden', !(profile.can_despatch || role === 'DESPATCHMENT'));
+    setActivePage('portal');
+    return;
+  }
+
+  if (!state.activePage || state.activePage === 'portal') {
+    if (isTech) {
+      setActivePage('tickets');
+    } else if (isQa && state.qaJobs.length > 0) {
+      setActivePage('qa');
+    } else {
+      setActivePage('workbench');
+    }
+  } else {
+    setActivePage(state.activePage);
+  }
+}
+
+function renderTechnicianTickets() {
+  el.ticketsList.replaceChildren();
+  el.tabTicketsCount.textContent = String(state.myJobs.length);
+
+  if (state.myJobs.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'card empty-state';
+    empty.innerHTML =
+      '<div class="empty-title">Belum ada tiket kerja aktif</div><p class="muted">Tiket yang di-despatch oleh Manager Teknik di <strong>das.tempa.dev/despatch</strong> otomatis muncul di sini dalam Mode Blind (§4.1).</p>';
+    el.ticketsList.appendChild(empty);
+    return;
+  }
+
+  for (const job of state.myJobs) {
+    const card = document.createElement('article');
+    card.className = `job-card ${state.activeJobId === job.id ? 'job-card-active' : ''}`;
+
+    const top = document.createElement('div');
+    top.className = 'job-card-top';
+
+    const chips = document.createElement('div');
+    chips.className = 'job-chips';
+
+    const scopeChip = document.createElement('span');
+    scopeChip.className = 'chip chip-dark';
+    scopeChip.textContent = job.lingkup_code || '-';
+    chips.appendChild(scopeChip);
+
+    if (job.ik_code) {
+      const ikChip = document.createElement('span');
+      ikChip.className = 'chip chip-cyan';
+      ikChip.textContent = job.ik_code;
+      chips.appendChild(ikChip);
+    }
+
+    const stageChip = document.createElement('span');
+    stageChip.className = stageChipClass(job.ledger_stage);
+    stageChip.textContent = job.ledger_stage;
+    chips.appendChild(stageChip);
+
+    const cd = countdownMeta(job.target_date);
+    const cdChip = document.createElement('span');
+    cdChip.className = cd.cls;
+    cdChip.textContent = cd.label;
+
+    top.appendChild(chips);
+    top.appendChild(cdChip);
+    card.appendChild(top);
+
+    const title = document.createElement('div');
+    title.className = 'job-title';
+    title.textContent = job.instrument_name;
+    card.appendChild(title);
+
+    const meta = document.createElement('div');
+    meta.className = 'job-meta';
+
+    const blindRow = document.createElement('span');
+    blindRow.className = 'job-owner-blind';
+    blindRow.textContent = `Pemilik: ${job.owner_display}`;
+    meta.appendChild(blindRow);
+
+    const infoRow = document.createElement('div');
+    infoRow.textContent = `${job.no_order} · ${job.location || 'INLAB'} · Target: ${formatDateId(job.target_date)}`;
+    meta.appendChild(infoRow);
+    card.appendChild(meta);
+
+    const actions = document.createElement('div');
+    actions.className = 'job-actions';
+
+    if (job.worksheet_spreadsheet_id) {
+      const btnOpen = document.createElement('button');
+      btnOpen.type = 'button';
+      btnOpen.className = 'btn btn-primary';
+      btnOpen.textContent = 'Buka Sheet & Kerja';
+      btnOpen.addEventListener('click', async () => {
+        state.activeJobId = job.id;
+        await chrome.tabs.create({
+          url: `https://docs.google.com/spreadsheets/d/${job.worksheet_spreadsheet_id}/edit`,
+        });
+        setActivePage('workbench');
+      });
+      actions.appendChild(btnOpen);
+    } else {
+      const btnLink = document.createElement('button');
+      btnLink.type = 'button';
+      btnLink.className = 'btn btn-primary';
+      btnLink.textContent = 'Mulai & Kaitkan Sheet';
+      btnLink.addEventListener('click', async () => {
+        await handleStartAndLinkJob(job);
+      });
+      actions.appendChild(btnLink);
+    }
+
+    if (['IN_PROGRESS', 'PRE_AUDIT_PASSED', 'REVISION_REQUIRED', 'ASSIGNED'].includes(job.ledger_stage)) {
+      const btnSubmit = document.createElement('button');
+      btnSubmit.type = 'button';
+      btnSubmit.className = 'btn btn-emerald';
+      btnSubmit.textContent = 'Submit ke QA';
+      btnSubmit.addEventListener('click', async () => {
+        await handleSubmitJobToQa(job);
+      });
+      actions.appendChild(btnSubmit);
+    }
+
+    card.appendChild(actions);
+    el.ticketsList.appendChild(card);
+  }
+}
+
+function renderQaQueue() {
+  el.qaList.replaceChildren();
+  el.tabQaCount.textContent = String(state.qaJobs.length);
+
+  if (state.qaJobs.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'card empty-state';
+    empty.innerHTML =
+      '<div class="empty-title">Belum ada pekerjaan di antrian QA</div><p class="muted">Pekerjaan yang di-despatch atau di-submit teknisi akan muncul di sini untuk verifikasi Manager Mutu / Penyelia.</p>';
+    el.qaList.appendChild(empty);
+    return;
+  }
+
+  for (const job of state.qaJobs) {
+    const card = document.createElement('article');
+    card.className = 'job-card';
+
+    const top = document.createElement('div');
+    top.className = 'job-card-top';
+
+    const chips = document.createElement('div');
+    chips.className = 'job-chips';
+
+    const stageChip = document.createElement('span');
+    stageChip.className = stageChipClass(job.ledger_stage);
+    stageChip.textContent = job.ledger_stage;
+    chips.appendChild(stageChip);
+
+    if (job.ik_code) {
+      const ikChip = document.createElement('span');
+      ikChip.className = 'chip chip-cyan';
+      ikChip.textContent = job.ik_code;
+      chips.appendChild(ikChip);
+    }
+
+    const cd = countdownMeta(job.target_date);
+    const cdChip = document.createElement('span');
+    cdChip.className = cd.cls;
+    cdChip.textContent = cd.label;
+
+    top.appendChild(chips);
+    top.appendChild(cdChip);
+    card.appendChild(top);
+
+    const title = document.createElement('div');
+    title.className = 'job-title';
+    title.textContent = job.instrument_name;
+    card.appendChild(title);
+
+    const meta = document.createElement('div');
+    meta.className = 'job-meta';
+    meta.innerHTML = '';
+    const line1 = document.createElement('div');
+    line1.textContent = `Pemilik: ${job.owner_display}`;
+    const line2 = document.createElement('div');
+    line2.textContent = `${job.no_order} · Teknisi: ${job.assigned_technician_name || '-'} · Target: ${formatDateId(job.target_date)}`;
+    meta.appendChild(line1);
+    meta.appendChild(line2);
+    card.appendChild(meta);
+
+    const notesInput = document.createElement('input');
+    notesInput.type = 'text';
+    notesInput.className = 'qa-notes-input';
+    notesInput.placeholder = 'Catatan QA / alasan revisi (opsional)...';
+
+    const actions = document.createElement('div');
+    actions.className = 'job-actions';
+
+    if (job.worksheet_spreadsheet_id) {
+      const btnOpen = document.createElement('button');
+      btnOpen.type = 'button';
+      btnOpen.className = 'btn btn-secondary';
+      btnOpen.textContent = 'Buka Sheet';
+      btnOpen.addEventListener('click', async () => {
+        state.activeJobId = job.id;
+        await chrome.tabs.create({
+          url: `https://docs.google.com/spreadsheets/d/${job.worksheet_spreadsheet_id}/edit`,
+        });
+        setActivePage('workbench');
+      });
+      actions.appendChild(btnOpen);
+    }
+
+    if (job.ledger_stage !== 'CERT_APPROVED') {
+      const btnApprove = document.createElement('button');
+      btnApprove.type = 'button';
+      btnApprove.className = 'btn btn-emerald';
+      btnApprove.textContent = '✓ Approve (§7.8)';
+      btnApprove.addEventListener('click', async () => {
+        await handleQaDecision(job, 'APPROVE', notesInput.value);
+      });
+
+      const btnRev = document.createElement('button');
+      btnRev.type = 'button';
+      btnRev.className = 'btn btn-ghost';
+      btnRev.textContent = '↩ Revisi';
+      btnRev.addEventListener('click', async () => {
+        await handleQaDecision(job, 'REVISION', notesInput.value);
+      });
+
+      card.appendChild(notesInput);
+      actions.appendChild(btnApprove);
+      actions.appendChild(btnRev);
+    }
+
+    card.appendChild(actions);
+    el.qaList.appendChild(card);
+  }
+}
+
+async function handleStartAndLinkJob(job) {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const currentSheetId = extractSpreadsheetId(tab?.url || '');
+    const res = await updateTechnicianJobStage(job.id, 'IN_PROGRESS', currentSheetId);
+    state.activeJobId = job.id;
+    addLog(
+      `Job "${job.instrument_name}" -> IN_PROGRESS${currentSheetId ? ` (tertaut Sheet ${currentSheetId.slice(0, 8)}…)` : ''} · Audit #${res.audit_event_id}`,
+      'ok'
+    );
+    await loadExtensionContext();
+    setActivePage('workbench');
+  } catch (err) {
+    addLog(`Gagal memulai job: ${err.message}`, 'err');
+  }
+}
+
+async function handleSubmitJobToQa(job) {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const currentSheetId = extractSpreadsheetId(tab?.url || '') || job.worksheet_spreadsheet_id;
+    const res = await updateTechnicianJobStage(job.id, 'SUBMITTED_FOR_QA', currentSheetId);
+    addLog(
+      `✓ "${job.instrument_name}" dikirim ke Manager Mutu (SUBMITTED_FOR_QA) · Audit #${res.audit_event_id}`,
+      'ok'
+    );
+    await loadExtensionContext();
+  } catch (err) {
+    addLog(`Gagal submit QA: ${err.message}`, 'err');
+  }
+}
+
+async function handleQaDecision(job, decision, notes) {
+  try {
+    const res = await submitQaReview(job.id, decision, notes);
+    addLog(
+      decision === 'APPROVE'
+        ? `✓ Sertifikat "${job.instrument_name}" APPROVED (§7.8) · Audit #${res.audit_event_id}`
+        : `↩ "${job.instrument_name}" dikembalikan untuk REVISI · Audit #${res.audit_event_id}`,
+      decision === 'APPROVE' ? 'ok' : 'info'
+    );
+    await loadExtensionContext();
+  } catch (err) {
+    addLog(`QA Review ditolak: ${err.message}`, 'err');
+  }
+}
+
+async function loadExtensionContext() {
+  const ctx = await fetchExtensionContext();
+  state.profile = ctx.profile || null;
+  state.myJobs = ctx.my_jobs || [];
+  state.qaJobs = ctx.qa_jobs || [];
+  configureRoleLayout();
+  renderTechnicianTickets();
+  renderQaQueue();
+  renderActiveJobStrip();
+}
+
+function showLoggedOutView() {
+  state.session = null;
+  state.profile = null;
+  state.myJobs = [];
+  state.qaJobs = [];
+  state.activePage = null;
+  state.activeJobId = null;
+
+  el.authView.classList.remove('hidden');
+  el.appView.classList.add('hidden');
+  el.btnAuditRegister.classList.add('hidden');
+  el.btnRefresh.classList.add('hidden');
+}
+
+function showLoggedInView() {
+  el.authView.classList.add('hidden');
+  el.appView.classList.remove('hidden');
+}
+
+// === Workbench Rendering (existing 3-Step Builder + Pre-Audit KAN) ===
 function renderTabPills(status) {
   el.tabPills.replaceChildren();
   if (!status) return;
@@ -234,9 +743,7 @@ function renderPreAuditResult(res) {
   const top = document.createElement('div');
   top.className = 'audit-banner-top';
   const title = document.createElement('strong');
-  title.textContent = allPass
-    ? '✅ Pre-Audit LOLOS'
-    : `⛔ ${issueCount} Temuan Perlu Dikoreksi`;
+  title.textContent = allPass ? '✅ Pre-Audit LOLOS' : `⛔ ${issueCount} Temuan Perlu Dikoreksi`;
   const scoreEl = document.createElement('span');
   scoreEl.className = 'audit-score';
   scoreEl.textContent = allPass
@@ -247,8 +754,8 @@ function renderPreAuditResult(res) {
 
   const summary = document.createElement('div');
   summary.textContent = allPass
-    ? `Seluruh ${totalChecks} pemeriksaan ISO/IEC 17025 & IK DAS MS01 sudah sesuai. Siap lanjut Step 3 (Generate Sertifikat & Pembukuan).`
-    : `Terdapat ${issueCount} temuan yang perlu dikoreksi di tab "worksheet data" sebelum menerbitkan sertifikat.`;
+    ? `Seluruh ${totalChecks} pemeriksaan ISO/IEC 17025 sudah sesuai. Siap lanjut Step 3.`
+    : `Terdapat ${issueCount} temuan yang perlu dikoreksi di tab "worksheet data".`;
   banner.appendChild(top);
   banner.appendChild(summary);
   el.auditResultBox.appendChild(banner);
@@ -300,40 +807,6 @@ function renderPreAuditResult(res) {
   el.auditResultBox.classList.remove('hidden');
 }
 
-async function handlePreAuditCheck() {
-  if (!state.spreadsheetId || state.busy) return;
-  setBusy(true, el.btnRunPreAudit, 'Menjalankan 8 cek ISO 17025...');
-  hideDiagnostic();
-  try {
-    const res = await runPreAuditCheck({
-      spreadsheetId: state.spreadsheetId,
-      envLocation: el.genEnvSelect.value || 'INLAB',
-    });
-    if (!res.ok) {
-      showDiagnostic('warn', res.message || 'Gagal menjalankan Pre-Audit Check.');
-      addLog(res.message || 'Pre-Audit gagal.', 'err');
-      el.auditResultBox.classList.add('hidden');
-      el.auditVerdictChip.classList.add('hidden');
-    } else {
-      renderPreAuditResult(res);
-      const issueCount = (res.failCount ?? 0) + (res.warnCount ?? 0);
-      const totalChecks = res.totalChecks ?? (res.checks || []).length;
-      const logType = issueCount === 0 ? 'ok' : 'err';
-      addLog(
-        issueCount === 0
-          ? `Pre-Audit KAN: LOLOS (${res.passCount}/${totalChecks} sesuai).`
-          : `Pre-Audit KAN: ${issueCount} temuan perlu dikoreksi (${res.passCount}/${totalChecks} sesuai).`,
-        logType
-      );
-    }
-  } catch (err) {
-    showDiagnostic('err', `Error Pre-Audit: ${err.message}`);
-    addLog(`Pre-Audit error: ${err.message}`, 'err');
-  } finally {
-    setBusy(false, el.btnRunPreAudit);
-  }
-}
-
 function renderGenSummary(res) {
   if (!res || !res.summary) {
     el.genSummaryBox.classList.add('hidden');
@@ -343,7 +816,10 @@ function renderGenSummary(res) {
   el.genSummaryBox.replaceChildren();
 
   const header = document.createElement('div');
-  header.innerHTML = `<strong>&#x2705; Sertifikat &amp; Pembukuan Selesai</strong> (${res.jobKey || '-'})`;
+  const strong = document.createElement('strong');
+  strong.textContent = '✅ Sertifikat & Pembukuan Selesai';
+  header.appendChild(strong);
+  header.appendChild(document.createTextNode(` (${res.jobKey || '-'})`));
   el.genSummaryBox.appendChild(header);
 
   const grid = document.createElement('div');
@@ -372,6 +848,8 @@ function renderGenSummary(res) {
 }
 
 async function detectAndInspect(forceUrl = null) {
+  if (!state.profile || !WORKBENCH_ROLES.includes(state.profile.role)) return;
+
   let url = forceUrl;
   if (!url) {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -380,11 +858,12 @@ async function detectAndInspect(forceUrl = null) {
 
   const sheetId = extractSpreadsheetId(url);
   state.spreadsheetId = sheetId;
+  renderActiveJobStrip();
 
   if (!sheetId) {
     setDot('idle');
     el.sheetTitle.textContent = 'Bukan halaman Google Sheets';
-    el.sheetIdText.textContent = 'Buka spreadsheet baru atau yang ada di Drive KALIBRASI';
+    el.sheetIdText.textContent = 'Buka spreadsheet dari Tiket Saya atau folder Drive KALIBRASI';
     el.tabPills.replaceChildren();
     hideDiagnostic();
     el.emptyState.classList.remove('hidden');
@@ -405,21 +884,12 @@ async function detectAndInspect(forceUrl = null) {
       el.sheetTitle.textContent = 'Akses belum siap';
       el.tabPills.replaceChildren();
       el.builderSteps.classList.add('hidden');
-      if (data.code === 'CREDENTIAL_SCOPE_MISSING') {
-        showDiagnostic(
-          'warn',
-          data.message,
-          data.requiredScopes || 'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive',
-          'Salin Scope'
-        );
-      } else {
-        showDiagnostic(
-          'err',
-          data.message || 'Gagal memeriksa spreadsheet.',
-          data.serviceAccountEmail || '',
-          'Salin Email Service Account'
-        );
-      }
+      showDiagnostic(
+        data.code === 'CREDENTIAL_SCOPE_MISSING' ? 'warn' : 'err',
+        data.message || 'Gagal memeriksa spreadsheet.',
+        data.serviceAccountEmail || data.requiredScopes || '',
+        data.serviceAccountEmail ? 'Salin Email Service Account' : 'Salin Scope'
+      );
       addLog(data.message || 'Gagal inspect spreadsheet', 'err');
       return;
     }
@@ -491,6 +961,44 @@ async function handleCreateReference() {
   }
 }
 
+async function handlePreAuditCheck() {
+  if (!state.spreadsheetId || state.busy) return;
+  setBusy(true, el.btnRunPreAudit, 'Menjalankan 8 cek ISO 17025...');
+  hideDiagnostic();
+  try {
+    const res = await runPreAuditCheck({
+      spreadsheetId: state.spreadsheetId,
+      envLocation: el.genEnvSelect.value || 'INLAB',
+    });
+    if (!res.ok) {
+      showDiagnostic('warn', res.message || 'Gagal menjalankan Pre-Audit Check.');
+      addLog(res.message || 'Pre-Audit gagal.', 'err');
+      el.auditResultBox.classList.add('hidden');
+      el.auditVerdictChip.classList.add('hidden');
+    } else {
+      renderPreAuditResult(res);
+      const issueCount = (res.failCount ?? 0) + (res.warnCount ?? 0);
+      const totalChecks = res.totalChecks ?? (res.checks || []).length;
+      addLog(
+        issueCount === 0
+          ? `Pre-Audit KAN: LOLOS (${res.passCount}/${totalChecks} sesuai).`
+          : `Pre-Audit KAN: ${issueCount} temuan perlu dikoreksi.`,
+        issueCount === 0 ? 'ok' : 'err'
+      );
+      const activeJob = findActiveJob();
+      if (issueCount === 0 && activeJob) {
+        await updateTechnicianJobStage(activeJob.id, 'PRE_AUDIT_PASSED', state.spreadsheetId);
+        await loadExtensionContext();
+      }
+    }
+  } catch (err) {
+    showDiagnostic('err', `Error Pre-Audit: ${err.message}`);
+    addLog(`Pre-Audit error: ${err.message}`, 'err');
+  } finally {
+    setBusy(false, el.btnRunPreAudit);
+  }
+}
+
 async function handleGenerateCert() {
   if (!state.spreadsheetId || state.busy) return;
   setBusy(true, el.btnGenerateCert, 'Menghitung U95% & membuat tab...');
@@ -518,45 +1026,143 @@ async function handleGenerateCert() {
   }
 }
 
-// Wire events
-el.btnRefresh.addEventListener('click', () => detectAndInspect());
+async function handleSubmitWorkbenchForQa() {
+  const activeJob = findActiveJob();
+  if (!activeJob) {
+    showDiagnostic(
+      'warn',
+      'Pilih & kaitkan dulu salah satu job dari tab "Tiket Saya" sebelum mengirim ke Manager Mutu.'
+    );
+    return;
+  }
+  await handleSubmitJobToQa(activeJob);
+}
+
+// === Auth & Event Wiring ===
+el.btnTogglePassword.addEventListener('click', () => {
+  const showing = el.loginPassword.type === 'text';
+  el.loginPassword.type = showing ? 'password' : 'text';
+  el.btnTogglePassword.textContent = showing ? 'Tampilkan' : 'Sembunyikan';
+  el.btnTogglePassword.setAttribute('aria-pressed', String(!showing));
+});
+
+el.loginForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  showAuthError('');
+
+  if (!el.loginEmail.checkValidity()) {
+    el.loginEmail.focus();
+    showAuthError('Masukkan alamat email yang valid.');
+    return;
+  }
+  if (!el.loginPassword.checkValidity()) {
+    el.loginPassword.focus();
+    showAuthError('Password wajib diisi minimal 6 karakter.');
+    return;
+  }
+
+  el.btnLoginSubmit.disabled = true;
+  el.btnLoginSubmit.textContent = 'Memverifikasi RBAC...';
+  try {
+    state.session = await signInWithPassword(el.loginEmail.value, el.loginPassword.value);
+    await loadExtensionContext();
+    showLoggedInView();
+    el.loginPassword.value = '';
+    addLog(`Login berhasil sebagai ${state.profile.full_name} (${state.profile.role}).`, 'ok');
+  } catch (err) {
+    await signOut();
+    showAuthError(err.message || 'Gagal login.');
+  } finally {
+    el.btnLoginSubmit.disabled = false;
+    el.btnLoginSubmit.textContent = 'Sign In ke Extension';
+  }
+});
+
+el.btnLogout.addEventListener('click', async () => {
+  await signOut();
+  showLoggedOutView();
+  addLog('Anda telah keluar dari sesi Extension.', 'info');
+});
+
+el.tabTickets.addEventListener('click', () => setActivePage('tickets'));
+el.tabQa.addEventListener('click', () => setActivePage('qa'));
+el.tabWorkbench.addEventListener('click', () => setActivePage('workbench'));
+el.btnReloadTickets.addEventListener('click', () => loadExtensionContext());
+el.btnReloadQa.addEventListener('click', () => loadExtensionContext());
+el.btnUnlinkActiveJob.addEventListener('click', () => {
+  state.activeJobId = null;
+  renderActiveJobStrip();
+});
+
+el.btnRefresh.addEventListener('click', async () => {
+  await loadExtensionContext();
+  if (state.activePage === 'workbench') {
+    await detectAndInspect();
+  }
+});
+
 el.btnSettings.addEventListener('click', async () => {
   el.apiBaseInput.value = await getApiBase();
   el.settingsPanel.classList.toggle('hidden');
+});
+el.btnPresetLocal.addEventListener('click', () => {
+  el.apiBaseInput.value = DEFAULT_API_BASE;
+});
+el.btnPresetProd.addEventListener('click', () => {
+  el.apiBaseInput.value = PROD_API_BASE;
 });
 el.btnSaveSettings.addEventListener('click', async () => {
   const saved = await setApiBase(el.apiBaseInput.value);
   await syncAuditRegisterLinks();
   addLog(`Webhook Base URL disimpan: ${saved}`, 'info');
   el.settingsPanel.classList.add('hidden');
-  detectAndInspect();
+  if (state.activePage === 'workbench') {
+    await detectAndInspect();
+  }
 });
-el.btnResetSettings.addEventListener('click', async () => {
-  await setApiBase(DEFAULT_API_BASE);
-  await syncAuditRegisterLinks();
-  el.apiBaseInput.value = DEFAULT_API_BASE;
-  addLog('Webhook Base URL dikembalikan ke default.', 'info');
+el.btnCloseSettings.addEventListener('click', () => {
+  el.settingsPanel.classList.add('hidden');
 });
+
 el.btnCreateWorksheet.addEventListener('click', handleCreateWorksheet);
 el.btnCreateReference.addEventListener('click', handleCreateReference);
 el.btnRunPreAudit.addEventListener('click', handlePreAuditCheck);
 el.btnGenerateCert.addEventListener('click', handleGenerateCert);
+el.btnSubmitForQa.addEventListener('click', handleSubmitWorkbenchForQa);
 el.btnClearLog.addEventListener('click', () => {
   el.activityLog.replaceChildren();
 });
 
 chrome.runtime.onMessage.addListener((msg) => {
-  if (msg && msg.type === 'TAB_CHANGED') {
+  if (msg && msg.type === 'TAB_CHANGED' && state.activePage === 'workbench') {
     const nextId = extractSpreadsheetId(msg.url);
     if (nextId !== state.spreadsheetId) {
       el.genSummaryBox.classList.add('hidden');
       el.auditResultBox.classList.add('hidden');
       el.auditVerdictChip.classList.add('hidden');
-      detectAndInspect(msg.url);
+      void detectAndInspect(msg.url);
     }
   }
 });
 
-// Initial load
-syncAuditRegisterLinks();
-detectAndInspect();
+// === Bootstrap ===
+async function initExtension() {
+  await syncAuditRegisterLinks();
+  try {
+    const session = await getValidSession();
+    if (!session) {
+      showLoggedOutView();
+      return;
+    }
+    state.session = session;
+    await loadExtensionContext();
+    showLoggedInView();
+    addLog(`Sesi aktif: ${state.profile.full_name} (${state.profile.role}).`, 'ok');
+  } catch (err) {
+    await signOut();
+    showLoggedOutView();
+    showAuthError(err.message || 'Sesi berakhir. Silakan login kembali.');
+  }
+}
+
+void initExtension();

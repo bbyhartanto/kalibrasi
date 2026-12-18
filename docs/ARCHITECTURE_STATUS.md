@@ -2,7 +2,7 @@
 
 > **Terakhir Diperbarui:** 2026-12-17  
 > **Repositori:** `https://github.com/bbyhartanto/kalibrasi`  
-> **Status Umum:** Prototype **v0.5.0 Live** (Supabase 12-Tabel + **Unified Email/Password Auth & 8-Role RBAC RLS** + n8n Monthly Reconciler + **Vue 3 + Vite + Pinia + Tailwind + Supabase Realtime Web App (`web/`)** Live) | Next: Pasang Unified JWT Login di Chrome Extension (`v0.4.0`)
+> **Status Umum:** Prototype **v0.6.0 Live** (Supabase 13-Tabel + Unified Email/Password Auth & 9-Role RBAC + n8n Monthly Reconciler + **Vue 3 Web App `https://das.tempa.dev` + Board `Despatch` Alur A** + **Chrome Extension `v0.4.0` RBAC + Blind Technician Tickets §4.1 & QA Approval §7.8**) | Next: n8n Auto-Create Blind Worksheet & Late-Binding PDF Export
 
 ---
 
@@ -14,11 +14,11 @@ Membangun **Spreadsheet-Native Calibration Automation & ISO/IEC 17025 (KAN) Audi
 
 ---
 
-## 2. Status Komponen Live Saat Ini (v0.5.0)
+## 2. Status Komponen Live Saat Ini (v0.6.0)
 
 | Komponen | Lokasi / ID | Status | Catatan Teknis |
 |---|---|---|---|
-| **Chrome Extension (Side Panel MV3)** | `extension/` (`v0.3.1`) | **Live** | Zero-build Vanilla JS. Mendukung server utama (`n8n.tempa.dev`), failover lokal Mac (`localhost:5678`), dan tunnel (`*.trycloudflare.com`, `*.ngrok-free.app`). |
+| **Chrome Extension (Side Panel MV3 RBAC)** | `extension/` (`v0.4.0`) | **Live (Unified RBAC)** | Zero-build Vanilla ES Modules MV3. **Login Email + Password Supabase Auth** (`chrome.storage.local` auto-refresh + header `Authorization: Bearer <jwt>` ke n8n), **Custom Pages berdasarkan Role**: **`TECHNICIAN`** (Tab `Tiket Saya` **Mode Blind ISO 17025 §4.1** tanpa nama pemilik/harga + Tab `Workbench` + tombol real `Submit ke Manager Mutu`), **`QUALITY_MANAGER` / `SUPERVISOR` / `SUPER_ADMIN`** (Tab `Antrian QA` dengan guardrail **Segregation of Duties §7.8** + Tab `Workbench`), dan **`DESPATCHMENT` / Non-Teknis** (`Portal Role` dengan shortcut ke `https://das.tempa.dev`). |
 | **Importable n8n Workflow JSON** | `workflows/json/*.json` | **Ready** | Ekspor JSON standar siap *Import from File* untuk instalasi n8n lokal di macOS (saat Biznet server down) + `docker-compose.local-n8n.yml`. |
 | **n8n Builder API** | `Xg09PVRfewKR1HIi` (`workflows/kalibrasi-builder-api.ts`) | **Published Live (v2.1)** | 4 route `POST /webhook/kalibrasi/builder/{inspect,worksheet,reference,generate}`. Menghasilkan 8 tab identik template dengan 100% rumus live + upsert 4 n8n Data Tables. |
 | **n8n KAN Audit Pack** | `XRodax9rhyrDLmBA` (`workflows/kalibrasi-audit-pack.ts`) | **Published Live (v1.0)** | `POST /webhook/kalibrasi/audit/check` (8 guardrail deterministik ISO 17025) & `GET /webhook/kalibrasi/audit/register` (HTML Dashboard + Radar Standar + CSV Export + Vertical Audit Modal). |
@@ -146,6 +146,7 @@ flowchart LR
 
 | Tanggal | Ringkasan Perubahan |
 |---|---|
+| 2026-12-18 | **Menghubungkan akun simulasi RBAC (`mt@das.sim` → `DESPATCHMENT`, `anditeknisi@das.sim` → `TECHNICIAN` tertaut ke `Andi Pratama, S.T.`) & merilis Chrome Extension `v0.4.0` (`extension/`, `005_extension_workbench_rpcs.sql`):** menambahkan RPC `rpc_get_my_extension_jobs` (Mode Blind §4.1 ketat untuk Teknisi + Antrian QA untuk Manager Mutu/Penyelia), `rpc_technician_update_job_stage`, & `rpc_qa_review_job` (enforcing ISO 17025 §7.8 *Segregation of Duties*), membangun `extension/src/supabaseAuth.js` (Email+Password login, auto-refresh di `chrome.storage.local`, kirim JWT ke n8n), serta UI Custom Pages per Role di `sidepanel.{html,css,js}` (`Tiket Saya` Blind, `Antrian QA`, `Workbench Sheet`, & `Portal Role`). |
 | 2026-12-18 | Menyempurnakan **`DespatchView.vue`** berdasarkan validasi ISO/IEC 17025: mengganti tag prioritas manual (`URGENT/HIGH`) dengan **countdown waktu nyata berbasis `target_date`** (`1 hari lagi`, `7 hari lagi`, `Terlambat X hari`, diurutkan dari deadline terdekat), menyembunyikan estimasi jam kerja (karena bukan persyaratan ISO 17025 — beban teknisi tampil sebagai jumlah job + deadline terdekat + split In-Lab/On-Site), dan menjadikan setiap kartu Calibration Job **dapat diklik untuk membuka Modal Overview + Pemilihan Lingkup/IK (§7.2) + Penugasan Teknisi (§6.2)** sekaligus tetap mendukung Drag & Drop. |
 | 2026-12-18 | **Menerapkan Alur A (ISO/IEC 17025 §7.2 Pemilihan Metode di `/despatch`, `004_calibration_methods_and_despatch_modal.sql`):** menambahkan tabel **`public.calibration_methods` (Master 14 IK DAS lintas 8 lingkup)**, kolom `authorized_ik_codes` per teknisi (§6.2), RPC `rpc_despatch_assign_job` (wajib memilih Lingkup + IK saat menugaskan), mereset 10 job simulasi `DAS26,0001` menjadi status realistis **`Belum Diklasifikasi`** (dari input PO Admin), serta membangun modal `<dialog>` konfirmasi cepat saat drop di **`DespatchView.vue`** (pilih Lingkup, pilih IK tersaring Master IK, guardrail SK §6.2 live, proyeksi beban jam kerja, status KAN/Non-KAN, prioritas, & tombol edit IK `✎`). |
 | 2026-12-18 | Menyederhanakan filter lingkup pada sidebar antrian **`DespatchView.vue`** dari deretan tombol pill menjadi 1 dropdown `<select>` (`Semua Lingkup`, `DM — Dimensi`, dst.) agar tampilan antrian lebih bersih dan ringkas. |

@@ -3,180 +3,330 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kalibrasi Sheet Builder</title>
+  <title>DAS Kalibrasi — RBAC Workbench</title>
   <link rel="stylesheet" href="sidepanel.css" />
 </head>
 <body>
   <header class="app-header">
     <div class="brand">
-      <img src="../icons/icon48.png" alt="Logo" class="brand-icon" />
+      <img src="../icons/icon48.png" alt="Logo DAS" class="brand-icon" />
       <div>
-        <h1>Kalibrasi Builder</h1>
-        <p class="subtitle">IK DAS MS01 &middot; n8n Engine</p>
+        <h1>DAS Kalibrasi</h1>
+        <p class="subtitle">ISO/IEC 17025 · RBAC Workbench</p>
       </div>
     </div>
     <div class="header-actions">
-      <a id="btnAuditRegister" class="icon-btn icon-btn-pill" target="_blank" rel="noreferrer" title="Buka KAN Audit Register &amp; Telusur Vertikal">&#x1F4CB; Audit</a>
-      <button id="btnRefresh" class="icon-btn" title="Refresh status sheet">&#x21bb;</button>
-      <button id="btnSettings" class="icon-btn" title="Pengaturan Webhook">&#x2699;</button>
+      <a id="btnAuditRegister" class="icon-btn icon-btn-pill hidden" target="_blank" rel="noreferrer" title="Buka KAN Audit Register">&#x1F4CB; Audit</a>
+      <button id="btnRefresh" class="icon-btn hidden" type="button" title="Refresh data &amp; status sheet">&#x21bb;</button>
+      <button id="btnSettings" class="icon-btn" type="button" title="Pengaturan Webhook n8n">&#x2699;</button>
     </div>
   </header>
 
+  <!-- Webhook Settings Drawer -->
   <section id="settingsPanel" class="card settings-card hidden">
     <div class="card-title">Pengaturan n8n Webhook</div>
-    <label class="field-label" for="apiBaseInput">Base URL Webhook</label>
-    <input id="apiBaseInput" type="url" class="input" placeholder="https://n8n.tempa.dev/webhook/kalibrasi/builder" />
+    <label class="field-label" for="apiBaseInput">Base URL Webhook Builder</label>
+    <input id="apiBaseInput" type="url" class="input" placeholder="http://localhost:5678/webhook/kalibrasi/builder" />
     <div class="row-actions">
-      <button id="btnSaveSettings" class="btn btn-primary btn-sm">Simpan</button>
-      <button id="btnResetSettings" class="btn btn-ghost btn-sm">Reset Default</button>
+      <button id="btnPresetLocal" class="btn btn-ghost btn-sm" type="button">Lokal (5678)</button>
+      <button id="btnPresetProd" class="btn btn-ghost btn-sm" type="button">Biznet (tempa.dev)</button>
+    </div>
+    <div class="row-actions">
+      <button id="btnSaveSettings" class="btn btn-primary btn-sm" type="button">Simpan</button>
+      <button id="btnCloseSettings" class="btn btn-ghost btn-sm" type="button">Tutup</button>
     </div>
   </section>
 
-  <main class="container">
-    <!-- Active Sheet Status -->
-    <section id="sheetStatusCard" class="card status-card">
-      <div class="status-top">
-        <span id="connectionDot" class="dot dot-idle"></span>
-        <div class="sheet-meta">
-          <div id="sheetTitle" class="sheet-title">Mendeteksi Google Sheet aktif...</div>
-          <div id="sheetIdText" class="sheet-id">-</div>
-        </div>
+  <!-- LOGIN GATE (Unauthenticated View — Email & Password Only) -->
+  <main id="authView" class="container">
+    <section class="card auth-card">
+      <div class="auth-head">
+        <span class="auth-lock-badge">&#x1F512; Akses Terproteksi RBAC</span>
+        <h2>Masuk ke Workbench Kalibrasi</h2>
+        <p class="muted">
+          Gunakan akun Email &amp; Password yang sama dengan <strong>das.tempa.dev</strong>. Halaman dan fitur otomatis menyesuaikan role ISO/IEC 17025 (§4.1 &amp; §6.2).
+        </p>
       </div>
-      <div id="tabPills" class="pills"></div>
-      <div id="diagnosticBox" class="alert hidden"></div>
-    </section>
 
-    <!-- Non-Sheet Empty State -->
-    <section id="emptyState" class="card empty-state hidden">
-      <div class="empty-title">Buka Google Sheet terlebih dahulu</div>
-      <p class="muted">
-        Extension ini aktif otomatis saat Anda membuka Google Spreadsheet (termasuk file kosong baru di folder <strong>KALIBRASI</strong>).
-      </p>
-      <div class="stack-actions">
-        <a id="linkKalibrasiFolder" class="btn btn-primary" target="_blank" rel="noreferrer">Buka Folder Drive KALIBRASI</a>
-        <a id="linkMasterRef" class="btn btn-secondary" target="_blank" rel="noreferrer">Buka Master Reference Kalibrasi</a>
-        <a id="linkAuditRegisterEmpty" class="btn btn-indigo" target="_blank" rel="noreferrer">&#x1F4CB; Buka KAN Audit Register (1-Tahun)</a>
+      <div id="authErrorBox" role="alert" class="alert hidden"></div>
+
+      <form id="loginForm" class="auth-form" novalidate>
+        <div class="field-group">
+          <label class="field-label" for="loginEmail">Email Akun Lab</label>
+          <input
+            id="loginEmail"
+            name="email"
+            type="email"
+            class="input ext-field"
+            autocomplete="username"
+            spellcheck="false"
+            enterkeyhint="next"
+            required
+            placeholder="anditeknisi@das.sim"
+          />
+        </div>
+
+        <div class="field-group">
+          <div class="label-row">
+            <label class="field-label" for="loginPassword">Password</label>
+            <button id="btnTogglePassword" class="link-btn" type="button" aria-pressed="false">Tampilkan</button>
+          </div>
+          <input
+            id="loginPassword"
+            name="password"
+            type="password"
+            class="input ext-field"
+            autocomplete="current-password"
+            enterkeyhint="done"
+            minlength="6"
+            required
+            placeholder="Masukkan password"
+          />
+        </div>
+
+        <button id="btnLoginSubmit" class="btn btn-primary btn-full" type="submit">
+          Sign In ke Extension
+        </button>
+      </form>
+
+      <div class="auth-foot">
+        <div><strong>Teknisi:</strong> Mode Blind (§4.1 — tanpa nama pemilik &amp; harga)</div>
+        <div><strong>Manager Mutu / Penyelia:</strong> Antrian QA Approval (§7.8 SoD)</div>
       </div>
-    </section>
-
-    <!-- 3-Step Builder -->
-    <div id="builderSteps" class="steps hidden">
-      <!-- STEP 1 -->
-      <section class="card step-card" id="step1Card">
-        <div class="step-header">
-          <span class="step-badge step-1">1</span>
-          <div>
-            <h2>Worksheet Data Form</h2>
-            <p class="step-desc">Buat tab <code>worksheet data</code> kosong siap isi di spreadsheet ini.</p>
-          </div>
-          <span id="step1Done" class="done-chip hidden">Ada</span>
-        </div>
-
-        <label class="field-label" for="templateSelect">Pilih Template Alat</label>
-        <select id="templateSelect" class="select"></select>
-
-        <label class="check-row">
-          <input id="wsOverwrite" type="checkbox" />
-          <span>Timpa tab <code>worksheet data</code> jika sudah ada</span>
-        </label>
-
-        <button id="btnCreateWorksheet" class="btn btn-primary btn-full">
-          + Create New Worksheet Data
-        </button>
-      </section>
-
-      <!-- STEP 2 -->
-      <section class="card step-card" id="step2Card">
-        <div class="step-header">
-          <span class="step-badge step-2">2</span>
-          <div>
-            <h2>Reference &amp; Koreksi Suhu Ruang</h2>
-            <p class="step-desc">Buat tab <code>STD Sertifikat 2023</code>, <code>STD Sertifikat 2025</code>, &amp; <code>koreksi suhu ruang</code> (format asli, tersinkron live dari <em>Master Reference Kalibrasi</em>).</p>
-          </div>
-          <span id="step2Done" class="done-chip hidden">Ada</span>
-        </div>
-
-        <label class="field-label">Standar Aktif di Master Reference (Live)</label>
-        <div id="standardChecklist" class="checklist"></div>
-
-        <label class="check-row">
-          <input id="refOverwrite" type="checkbox" checked />
-          <span>Timpa tab referensi &amp; koreksi ruang jika sudah ada</span>
-        </label>
-
-        <button id="btnCreateReference" class="btn btn-teal btn-full">
-          + Create Reference &amp; Koreksi Ruang
-        </button>
-      </section>
-
-      <!-- PRE-AUDIT CHECK (KAN / ISO 17025) -->
-      <section class="card step-card audit-card" id="auditCard">
-        <div class="step-header">
-          <span class="step-badge step-audit">&#x2713;</span>
-          <div>
-            <h2>Pre-Audit Check (KAN / ISO 17025)</h2>
-            <p class="step-desc">Cek 8 guardrail SOP <code>IK DAS MS01</code>, SLA, lingkungan, outlier &amp; masa berlaku standar sebelum generate sertifikat.</p>
-          </div>
-          <span id="auditVerdictChip" class="done-chip hidden">-</span>
-        </div>
-
-        <button id="btnRunPreAudit" class="btn btn-indigo btn-full">
-          &#x1F50D; Run Pre-Audit Check (KAN)
-        </button>
-
-        <div id="auditResultBox" class="audit-result hidden"></div>
-      </section>
-
-      <!-- STEP 3 -->
-      <section class="card step-card" id="step3Card">
-        <div class="step-header">
-          <span class="step-badge step-3">3</span>
-          <div>
-            <h2>Analisa, CMC &amp; Sertifikat (Rumus Live)</h2>
-            <p class="step-desc">Setelah <code>worksheet data</code> diisi, pasang rumus keping otomatis &amp; generate <code>ANALISA</code>, <code>cmc</code> (format asli 10 blok), <code>Hal 1</code>, <code>Hal 2</code> + bukukan ke n8n.</p>
-          </div>
-          <span id="step3Done" class="done-chip hidden">Ada</span>
-        </div>
-
-        <div class="grid-2">
-          <div>
-            <label class="field-label" for="genEnvSelect">Alat Lingkungan</label>
-            <select id="genEnvSelect" class="select">
-              <option value="INLAB">INLAB (TH2023-01)</option>
-              <option value="ONSITE">ONSITE (TH2023-05)</option>
-            </select>
-          </div>
-          <div class="align-end">
-            <label class="check-row compact">
-              <input id="genOverwrite" type="checkbox" checked />
-              <span>Timpa tab lama</span>
-            </label>
-          </div>
-        </div>
-
-        <button id="btnGenerateCert" class="btn btn-emerald btn-full">
-          &#x26A1; Generate Analisa, CMC &amp; Sertifikat
-        </button>
-
-        <div id="genSummaryBox" class="summary-box hidden"></div>
-
-        <a id="btnSendPdfManager" href="#" class="btn btn-secondary btn-full">
-          &#x1F4E4; Kirim Sertifikat as PDF ke Manager
-        </a>
-      </section>
-    </div>
-
-    <!-- Activity Log -->
-    <section class="card log-card">
-      <div class="log-header">
-        <span class="card-title">Log Aktivitas</span>
-        <button id="btnClearLog" class="link-btn">Bersihkan</button>
-      </div>
-      <ul id="activityLog" class="log-list">
-        <li class="log-item log-info">Siap. Buka Google Sheet untuk memulai.</li>
-      </ul>
     </section>
   </main>
+
+  <!-- AUTHENTICATED APP SHELL -->
+  <div id="appView" class="hidden">
+    <!-- Identity & Role Bar -->
+    <section class="identity-bar">
+      <div class="identity-left">
+        <div id="userFullName" class="identity-name">-</div>
+        <div class="identity-sub">
+          <span id="userRoleBadge" class="role-badge">-</span>
+          <span id="blindModeBadge" class="blind-badge hidden">BLIND §4.1</span>
+        </div>
+      </div>
+      <button id="btnLogout" class="btn-logout" type="button">Keluar</button>
+    </section>
+
+    <!-- Dynamic Role Navigation Tabs -->
+    <nav id="roleTabs" class="role-tabs hidden" aria-label="Halaman peran">
+      <button id="tabTickets" class="role-tab hidden" type="button" data-page="tickets">
+        Tiket Saya <span id="tabTicketsCount" class="tab-count">0</span>
+      </button>
+      <button id="tabQa" class="role-tab hidden" type="button" data-page="qa">
+        Antrian QA <span id="tabQaCount" class="tab-count">0</span>
+      </button>
+      <button id="tabWorkbench" class="role-tab hidden" type="button" data-page="workbench">
+        Workbench Sheet
+      </button>
+    </nav>
+
+    <main class="container">
+      <!-- PAGE 1: TECHNICIAN BLIND TICKETS -->
+      <section id="pageTickets" class="page-section hidden">
+        <div class="blind-notice">
+          <strong>&#x1F6E1; Mode Blind Aktif (ISO/IEC 17025 §4.1 &amp; §4.2):</strong>
+          Identitas pemilik alat &amp; informasi harga disembunyikan oleh database untuk menjamin ketidakberpihakan kalibrasi.
+        </div>
+
+        <div class="section-row">
+          <span class="card-title">Tiket Kalibrasi Ditugaskan ke Saya</span>
+          <button id="btnReloadTickets" class="link-btn" type="button">Muat ulang</button>
+        </div>
+
+        <div id="ticketsList" class="job-stack"></div>
+      </section>
+
+      <!-- PAGE 2: QA / SUPERVISOR APPROVAL QUEUE -->
+      <section id="pageQa" class="page-section hidden">
+        <div class="qa-notice">
+          <strong>&#x2705; QA Review &amp; Approval (ISO/IEC 17025 §7.8):</strong>
+          Segregation of Duties aktif di database — personel tidak dapat meng-approve pekerjaan kalibrasinya sendiri.
+        </div>
+
+        <div class="section-row">
+          <span class="card-title">Antrian Pekerjaan Lab &amp; QA</span>
+          <button id="btnReloadQa" class="link-btn" type="button">Muat ulang</button>
+        </div>
+
+        <div id="qaList" class="job-stack"></div>
+      </section>
+
+      <!-- PAGE 3: NON-TECHNICAL ROLE PORTAL (DESPATCHMENT / ADMIN / FINANCE / SHIPPING) -->
+      <section id="pagePortal" class="page-section hidden">
+        <section class="card portal-card">
+          <div class="portal-icon">&#x1F3E2;</div>
+          <h2 id="portalTitle">Akses Dashboard Web</h2>
+          <p id="portalDesc" class="muted">
+            Workbench Google Sheets hanya dibuka untuk role Teknisi, Penyelia, dan Manager Mutu sesuai kebijakan otorisasi ISO/IEC 17025 (§6.2).
+          </p>
+          <div class="stack-actions">
+            <a id="btnOpenDespatchWeb" class="btn btn-primary hidden" target="_blank" rel="noreferrer">Buka Board Despatch (das.tempa.dev)</a>
+            <a id="btnOpenOrdersWeb" class="btn btn-secondary" target="_blank" rel="noreferrer">Buka Monitoring Order (das.tempa.dev)</a>
+          </div>
+        </section>
+      </section>
+
+      <!-- PAGE 4: GOOGLE SHEETS WORKBENCH (TECHNICIAN / QA / SUPERVISOR / SUPER_ADMIN) -->
+      <section id="pageWorkbench" class="page-section hidden">
+        <!-- Linked Active Job Strip -->
+        <section id="activeJobCard" class="card active-job-card hidden">
+          <div class="active-job-top">
+            <span class="card-title">Job Aktif Tertaut</span>
+            <button id="btnUnlinkActiveJob" class="link-btn" type="button">Lepas tampilan</button>
+          </div>
+          <div id="activeJobTitle" class="active-job-title">-</div>
+          <div id="activeJobMeta" class="active-job-meta">-</div>
+        </section>
+
+        <!-- Active Sheet Status -->
+        <section id="sheetStatusCard" class="card status-card">
+          <div class="status-top">
+            <span id="connectionDot" class="dot dot-idle"></span>
+            <div class="sheet-meta">
+              <div id="sheetTitle" class="sheet-title">Mendeteksi Google Sheet aktif...</div>
+              <div id="sheetIdText" class="sheet-id">-</div>
+            </div>
+          </div>
+          <div id="tabPills" class="pills"></div>
+          <div id="diagnosticBox" class="alert hidden"></div>
+        </section>
+
+        <!-- Non-Sheet Empty State -->
+        <section id="emptyState" class="card empty-state hidden">
+          <div class="empty-title">Buka Google Sheet terlebih dahulu</div>
+          <p class="muted">
+            Extension ini aktif otomatis saat Anda membuka Google Spreadsheet (atau klik <strong>Buka Sheet</strong> dari tab Tiket Saya).
+          </p>
+          <div class="stack-actions">
+            <a id="linkKalibrasiFolder" class="btn btn-primary" target="_blank" rel="noreferrer">Buka Folder Drive KALIBRASI</a>
+            <a id="linkMasterRef" class="btn btn-secondary" target="_blank" rel="noreferrer">Buka Master Reference Kalibrasi</a>
+            <a id="linkAuditRegisterEmpty" class="btn btn-indigo hidden" target="_blank" rel="noreferrer">&#x1F4CB; Buka KAN Audit Register</a>
+          </div>
+        </section>
+
+        <!-- 3-Step Builder -->
+        <div id="builderSteps" class="steps hidden">
+          <!-- STEP 1 -->
+          <section class="card step-card" id="step1Card">
+            <div class="step-header">
+              <span class="step-badge step-1">1</span>
+              <div>
+                <h2>Worksheet Data Form</h2>
+                <p class="step-desc">Buat tab <code>worksheet data</code> kosong siap isi di spreadsheet ini.</p>
+              </div>
+              <span id="step1Done" class="done-chip hidden">Ada</span>
+            </div>
+
+            <label class="field-label" for="templateSelect">Pilih Template Alat</label>
+            <select id="templateSelect" class="select"></select>
+
+            <label class="check-row">
+              <input id="wsOverwrite" type="checkbox" />
+              <span>Timpa tab <code>worksheet data</code> jika sudah ada</span>
+            </label>
+
+            <button id="btnCreateWorksheet" class="btn btn-primary btn-full" type="button">
+              + Create New Worksheet Data
+            </button>
+          </section>
+
+          <!-- STEP 2 -->
+          <section class="card step-card" id="step2Card">
+            <div class="step-header">
+              <span class="step-badge step-2">2</span>
+              <div>
+                <h2>Reference &amp; Koreksi Suhu Ruang</h2>
+                <p class="step-desc">Buat tab <code>STD Sertifikat 2023</code>, <code>STD Sertifikat 2025</code>, &amp; <code>koreksi suhu ruang</code> tersinkron live dari Master Reference.</p>
+              </div>
+              <span id="step2Done" class="done-chip hidden">Ada</span>
+            </div>
+
+            <label class="field-label">Standar Aktif di Master Reference (Live)</label>
+            <div id="standardChecklist" class="checklist"></div>
+
+            <label class="check-row">
+              <input id="refOverwrite" type="checkbox" checked />
+              <span>Timpa tab referensi &amp; koreksi ruang jika sudah ada</span>
+            </label>
+
+            <button id="btnCreateReference" class="btn btn-teal btn-full" type="button">
+              + Create Reference &amp; Koreksi Ruang
+            </button>
+          </section>
+
+          <!-- PRE-AUDIT CHECK (KAN / ISO 17025) -->
+          <section class="card step-card audit-card" id="auditCard">
+            <div class="step-header">
+              <span class="step-badge step-audit">&#x2713;</span>
+              <div>
+                <h2>Pre-Audit Check (KAN / ISO 17025)</h2>
+                <p class="step-desc">Cek 8 guardrail SOP <code>IK DAS MS01</code>, SLA, lingkungan, outlier &amp; masa berlaku standar.</p>
+              </div>
+              <span id="auditVerdictChip" class="done-chip hidden">-</span>
+            </div>
+
+            <button id="btnRunPreAudit" class="btn btn-indigo btn-full" type="button">
+              &#x1F50D; Run Pre-Audit Check (KAN)
+            </button>
+
+            <div id="auditResultBox" class="audit-result hidden"></div>
+          </section>
+
+          <!-- STEP 3 -->
+          <section class="card step-card" id="step3Card">
+            <div class="step-header">
+              <span class="step-badge step-3">3</span>
+              <div>
+                <h2>Analisa, CMC &amp; Sertifikat (Rumus Live)</h2>
+                <p class="step-desc">Generate <code>ANALISA</code>, <code>cmc</code>, <code>Hal 1</code>, <code>Hal 2</code> + submit ke Manager Mutu untuk Verifikasi &amp; Late-Binding Nama Pemilik.</p>
+              </div>
+              <span id="step3Done" class="done-chip hidden">Ada</span>
+            </div>
+
+            <div class="grid-2">
+              <div>
+                <label class="field-label" for="genEnvSelect">Alat Lingkungan</label>
+                <select id="genEnvSelect" class="select">
+                  <option value="INLAB">INLAB (TH2023-01)</option>
+                  <option value="ONSITE">ONSITE (TH2023-05)</option>
+                </select>
+              </div>
+              <div class="align-end">
+                <label class="check-row compact">
+                  <input id="genOverwrite" type="checkbox" checked />
+                  <span>Timpa tab lama</span>
+                </label>
+              </div>
+            </div>
+
+            <button id="btnGenerateCert" class="btn btn-emerald btn-full" type="button">
+              &#x26A1; Generate Analisa, CMC &amp; Sertifikat
+            </button>
+
+            <div id="genSummaryBox" class="summary-box hidden"></div>
+
+            <button id="btnSubmitForQa" class="btn btn-secondary btn-full" type="button">
+              &#x1F4E4; Submit ke Manager Mutu (QA Review)
+            </button>
+          </section>
+        </div>
+      </section>
+
+      <!-- Activity Log -->
+      <section class="card log-card">
+        <div class="log-header">
+          <span class="card-title">Log Aktivitas</span>
+          <button id="btnClearLog" class="link-btn" type="button">Bersihkan</button>
+        </div>
+        <ul id="activityLog" class="log-list">
+          <li class="log-item log-info">Siap. Masuk dengan akun lab untuk memulai.</li>
+        </ul>
+      </section>
+    </main>
+  </div>
 
   <script type="module" src="sidepanel.js"></script>
 </body>
