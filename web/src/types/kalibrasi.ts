@@ -189,6 +189,7 @@ export interface DespatchJob {
   location: string | null;
   ik_code: string | null;
   cert_no: string | null;
+  worksheet_spreadsheet_id: string | null;
   lab_in_date: string | null;
   target_date: string | null;
   work_status: string | null;

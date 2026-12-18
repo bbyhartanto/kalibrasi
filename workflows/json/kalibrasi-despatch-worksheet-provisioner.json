@@ -1,0 +1,742 @@
+{
+  "id": "KalWorksheetProv1",
+  "name": "Kalibrasi Despatch Blind Worksheet Provisioner",
+  "active": true,
+  "nodes": [
+    {
+      "id": "wp-webhook-1",
+      "name": "POST Provision Blind Worksheet",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        120
+      ],
+      "webhookId": "kalibrasi-despatch-provision-ws-1",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "kalibrasi/despatch/provision-worksheet",
+        "authentication": "none",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      }
+    },
+    {
+      "id": "wp-parse-req",
+      "name": "Parse Provision Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        120
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const raw = $input.first().json || {};\nconst body = raw.body && typeof raw.body === 'object' ? raw.body : raw;\nconst itemId = String(body.itemId ?? body.item_id ?? '').trim();\nconst forceRecreate = Boolean(\n  body.forceRecreate === true ||\n  String(body.forceRecreate ?? '').toLowerCase() === 'true'\n);\n\nconst uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nif (!uuidRe.test(itemId)) {\n  return [{\n    json: {\n      valid: false,\n      httpStatus: 400,\n      ok: false,\n      status: 'error',\n      message: 'itemId wajib berformat UUID valid.',\n    },\n  }];\n}\n\nreturn [{\n  json: {\n    valid: true,\n    itemId,\n    forceRecreate,\n  },\n}];"
+      }
+    },
+    {
+      "id": "wp-if-valid",
+      "name": "Is Request Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        480,
+        120
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "req-valid",
+              "leftValue": "={{ $json.valid }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "wp-fetch-item",
+      "name": "Fetch Blind Item from Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        720,
+        40
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "KalSupaSyncAuth1",
+          "name": "Kalibrasi Supabase Reconciler Auth"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "https://dxbgvrvwjdrrhqmjwqqk.supabase.co/rest/v1/rpc/rpc_get_item_for_provision",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "sb_publishable_oVc9PIPFo70SMFTehqAHvQ_DdDMKx6B"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_item_id: $json.itemId }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "wp-build-plan",
+      "name": "Build Copy Plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        40
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const req = $('Parse Provision Request').first().json;\nconst res = $input.first().json || {};\n\nif ((res.statusCode || 200) >= 400 || !res.body?.item) {\n  return [{\n    json: {\n      shouldCopy: false,\n      httpStatus: res.statusCode >= 400 ? res.statusCode : 404,\n      ok: false,\n      status: 'error',\n      message: res.body?.message || 'Gagal membaca item kalibrasi dari Supabase.',\n      detail: res.body || null,\n    },\n  }];\n}\n\nconst item = res.body.item;\nconst existingId = String(item.worksheet_spreadsheet_id || '').trim();\n\nif (existingId && !req.forceRecreate) {\n  return [{\n    json: {\n      shouldCopy: false,\n      httpStatus: 200,\n      ok: true,\n      status: 'existing',\n      itemId: item.id,\n      noOrder: item.no_order,\n      sheetRowNumber: item.sheet_row_number,\n      spreadsheetId: existingId,\n      spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/' + existingId + '/edit',\n      message: 'Blind Worksheet sudah tersedia untuk item ini.',\n    },\n  }];\n}\n\nconst DEFAULT_TEMPLATE_ID = '17p8zmdnpPf9L5ybTIl04md0YHdjekQ4uwvlpep3_P0s';\nconst FALLBACK_WORKSHEET_FOLDER = '1_vE4Zh8WVCGiH_5tN4EiTB1puQw98l0F';\n\nconst templateSpreadsheetId = String(item.template_spreadsheet_id || '').trim() || DEFAULT_TEMPLATE_ID;\nconst usedFallbackTemplate = !String(item.template_spreadsheet_id || '').trim();\nconst targetFolderId = String(item.target_folder_id || '').trim() || FALLBACK_WORKSHEET_FOLDER;\nconst targetFolderName = String(item.target_folder_name || '07_Worksheet').trim();\n\nconst safePart = (s, maxLen) => String(s || '')\n  .replace(/[^a-zA-Z0-9,._-]+/g, '_')\n  .replace(/_+/g, '_')\n  .replace(/^_|_$/g, '')\n  .slice(0, maxLen);\n\nconst ikSlug = safePart(item.ik_code || item.lingkup_code || 'WS', 24);\nconst alatSlug = safePart(item.instrument_name || 'Alat', 42);\nconst fileName = '[BLIND] ' + item.no_order + '_R' + item.sheet_row_number + '_' + ikSlug + '_' + alatSlug;\n\nconst formatIdDate = (iso) => {\n  if (!iso) return '';\n  const m = String(iso).match(/^(\\d{4})-(\\d{2})-(\\d{2})/);\n  if (!m) return String(iso);\n  const months = [\n    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',\n    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',\n  ];\n  const monthIdx = Number(m[2]) - 1;\n  return Number(m[3]) + ' ' + (months[monthIdx] || m[2]) + ' ' + m[1];\n};\n\nconst snMatch = String(item.instrument_name || '').match(/\\(S\\/N\\s*([^)]+)\\)/i);\nconst extractedSn = snMatch ? snMatch[1].trim() : '';\n\nconst tab = \"'worksheet data'\";\nconst clearRanges = [\n  tab + '!AE3:AF4',\n  tab + '!I8:I10',\n  tab + '!I13:I17',\n  tab + '!AC7:AC11',\n  tab + '!AC13',\n  tab + '!G24',\n  tab + '!D28:D32',\n  tab + '!K28:K32',\n  tab + '!V28:V32',\n  tab + '!AC28:AC32',\n  tab + '!L37:L46',\n  tab + '!R37:R46',\n  tab + '!AD37:AD46',\n  tab + '!L51',\n  tab + '!P51',\n  tab + '!T51',\n  tab + '!X51',\n  tab + '!AB51',\n];\n\nconst blindOwnerLabel = '[BLIND — ' + item.no_order + ' #' + item.sheet_row_number + ']';\nconst blindAddrLabel = '[BLIND — ISO/IEC 17025 §4.1 Impartiality]';\nconst tglTerima = formatIdDate(item.lab_in_date || item.order_date);\n\nconst updateData = [\n  { range: tab + '!AE3', values: [[item.no_order]] },\n  { range: tab + '!I7', values: [[item.instrument_name]] },\n  { range: tab + '!I16', values: [[blindOwnerLabel]] },\n  { range: tab + '!I17', values: [[blindAddrLabel]] },\n];\nif (extractedSn) {\n  updateData.push({ range: tab + '!I10', values: [[extractedSn]] });\n}\nif (tglTerima) {\n  updateData.push({ range: tab + '!I13', values: [[tglTerima]] });\n}\nif (item.assigned_technician_name) {\n  updateData.push({ range: tab + '!AC13', values: [[item.assigned_technician_name]] });\n}\n\nconst techEmail = String(item.technician_email || '').trim().toLowerCase();\nconst isSimulatedDomain = /\\.(sim|local|test|example|invalid)$/i.test(techEmail);\nconst shouldShare = Boolean(techEmail && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(techEmail) && !isSimulatedDomain);\n\nreturn [{\n  json: {\n    shouldCopy: true,\n    itemId: item.id,\n    noOrder: item.no_order,\n    sheetRowNumber: item.sheet_row_number,\n    instrumentName: item.instrument_name,\n    lingkupCode: item.lingkup_code,\n    ikCode: item.ik_code,\n    assignedTechnicianName: item.assigned_technician_name,\n    technicianEmail: techEmail,\n    shouldShare,\n    shareSkipReason: shouldShare\n      ? null\n      : (techEmail ? 'Email simulasi (' + techEmail + ') dilewati dari Google Drive sharing' : 'Teknisi belum memiliki email Google'),\n    templateSpreadsheetId,\n    usedFallbackTemplate,\n    targetFolderId,\n    targetFolderName,\n    fileName,\n    copyPayload: {\n      name: fileName,\n      parents: [targetFolderId],\n    },\n    clearBody: { ranges: clearRanges },\n    updateBody: {\n      valueInputOption: 'USER_ENTERED',\n      data: updateData,\n    },\n  },\n}];"
+      }
+    },
+    {
+      "id": "wp-if-copy",
+      "name": "Should Copy Template?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1200,
+        40
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "should-copy",
+              "leftValue": "={{ $json.shouldCopy }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "wp-drive-copy",
+      "name": "Copy Template Sheet (Drive OAuth2)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1440,
+        -40
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "r6jnND27Q9V0h9af",
+          "name": "Google Drive account"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "=https://www.googleapis.com/drive/v3/files/{{ $json.templateSpreadsheetId }}/copy?fields=id,name,webViewLink,parents&supportsAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.copyPayload) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "wp-prep-header",
+      "name": "Prepare Blind Header Batch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        -40
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const plan = $('Build Copy Plan').first().json;\nconst copyRes = $input.first().json || {};\nconst newId = String(copyRes.body?.id || '').trim();\n\nif ((copyRes.statusCode || 200) >= 400 || !newId) {\n  return [{\n    json: {\n      copyOk: false,\n      httpStatus: copyRes.statusCode >= 400 ? copyRes.statusCode : 500,\n      ok: false,\n      status: 'error',\n      message: 'Gagal menyalin template Google Sheet via Google Drive OAuth2.',\n      driveStatus: copyRes.statusCode || 500,\n      driveError: copyRes.body?.error || copyRes.body || null,\n    },\n  }];\n}\n\nconst driveUrl = copyRes.body?.webViewLink || ('https://docs.google.com/spreadsheets/d/' + newId + '/edit');\nreturn [{\n  json: {\n    copyOk: true,\n    newSpreadsheetId: newId,\n    fileName: copyRes.body?.name || plan.fileName,\n    driveUrl,\n    clearBody: plan.clearBody,\n    updateBody: plan.updateBody,\n  },\n}];"
+      }
+    },
+    {
+      "id": "wp-if-copy-ok",
+      "name": "Did Copy Succeed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1920,
+        -40
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "copy-ok",
+              "leftValue": "={{ $json.copyOk }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "wp-sheets-clear",
+      "name": "Clear Sample Data (Sheets API)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2160,
+        -120
+      ],
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.newSpreadsheetId }}/values:batchClear",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.clearBody) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 20000
+        }
+      }
+    },
+    {
+      "id": "wp-sheets-write",
+      "name": "Write Blind Header (Sheets API)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2400,
+        -120
+      ],
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Prepare Blind Header Batch').first().json.newSpreadsheetId }}/values:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Prepare Blind Header Batch').first().json.updateBody) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 20000
+        }
+      }
+    },
+    {
+      "id": "wp-eval-share",
+      "name": "Evaluate Optional Share",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        -120
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const plan = $('Build Copy Plan').first().json;\nconst batch = $('Prepare Blind Header Batch').first().json;\nconst clearRes = $('Clear Sample Data (Sheets API)').first().json || {};\nconst updateRes = $input.first().json || {};\n\nconst clearOk = (clearRes.statusCode || 200) < 400;\nconst updateOk = (updateRes.statusCode || 200) < 400;\nconst blindHeaderApplied = clearOk && updateOk;\n\nlet blindHeaderWarning = null;\nif (!blindHeaderApplied) {\n  blindHeaderWarning =\n    (!clearOk ? 'batchClear gagal (' + (clearRes.statusCode || 500) + '); ' : '') +\n    (!updateOk ? 'batchUpdate gagal (' + (updateRes.statusCode || 500) + ')' : '');\n}\n\nreturn [{\n  json: {\n    isShareBranch: false,\n    newSpreadsheetId: batch.newSpreadsheetId,\n    fileName: batch.fileName,\n    driveUrl: batch.driveUrl,\n    shouldShare: plan.shouldShare,\n    technicianEmail: plan.technicianEmail,\n    shareSkipReason: plan.shareSkipReason,\n    blindHeaderApplied,\n    blindHeaderWarning,\n    updatedCells: updateRes.body?.totalUpdatedCells || 0,\n  },\n}];"
+      }
+    },
+    {
+      "id": "wp-if-share",
+      "name": "Should Share With Technician?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2880,
+        -120
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "should-share",
+              "leftValue": "={{ $json.shouldShare }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "wp-drive-share",
+      "name": "Share Sheet With Technician (Drive OAuth2)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3120,
+        -220
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "r6jnND27Q9V0h9af",
+          "name": "Google Drive account"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "=https://www.googleapis.com/drive/v3/files/{{ $json.newSpreadsheetId }}/permissions?sendNotificationEmail=false&supportsAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ type: 'user', role: 'writer', emailAddress: $json.technicianEmail }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "wp-build-link",
+      "name": "Build Supabase Link Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3360,
+        -120
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const plan = $('Build Copy Plan').first().json;\nconst evalRes = $('Evaluate Optional Share').first().json;\nconst incoming = $input.first().json || {};\n\nlet sharedWith = null;\nlet shareWarning = evalRes.shareSkipReason || null;\n\nif (evalRes.shouldShare) {\n  if ((incoming.statusCode || 200) < 400 && incoming.body?.id) {\n    sharedWith = evalRes.technicianEmail;\n    shareWarning = null;\n  } else {\n    shareWarning = 'Gagal share ke ' + evalRes.technicianEmail + ': ' + (incoming.body?.error?.message || incoming.statusCode || 'unknown');\n  }\n}\n\nreturn [{\n  json: {\n    sharedWith,\n    shareWarning,\n    linkPayload: {\n      p_item_id: plan.itemId,\n      p_spreadsheet_id: evalRes.newSpreadsheetId,\n      p_file_name: evalRes.fileName,\n      p_drive_url: evalRes.driveUrl,\n      p_folder_id: plan.targetFolderId,\n      p_shared_with: sharedWith,\n      p_template_id: plan.templateSpreadsheetId,\n    },\n  },\n}];"
+      }
+    },
+    {
+      "id": "wp-link-supa",
+      "name": "Link Worksheet in Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3600,
+        -120
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "KalSupaSyncAuth1",
+          "name": "Kalibrasi Supabase Reconciler Auth"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "https://dxbgvrvwjdrrhqmjwqqk.supabase.co/rest/v1/rpc/rpc_link_provisioned_worksheet",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "sb_publishable_oVc9PIPFo70SMFTehqAHvQ_DdDMKx6B"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.linkPayload) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "wp-final-res",
+      "name": "Build Final Provision Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3840,
+        -120
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const plan = $('Build Copy Plan').first().json;\nconst evalRes = $('Evaluate Optional Share').first().json;\nconst linkMeta = $('Build Supabase Link Payload').first().json;\nconst linkRes = $input.first().json || {};\n\nconst linkedOk = (linkRes.statusCode || 200) < 400 && linkRes.body?.ok;\n\nreturn [{\n  json: {\n    httpStatus: linkedOk ? 200 : 500,\n    ok: Boolean(linkedOk),\n    status: linkedOk ? 'created' : 'partial_error',\n    itemId: plan.itemId,\n    noOrder: plan.noOrder,\n    sheetRowNumber: plan.sheetRowNumber,\n    instrumentName: plan.instrumentName,\n    lingkupCode: plan.lingkupCode,\n    ikCode: plan.ikCode,\n    assignedTechnicianName: plan.assignedTechnicianName,\n    spreadsheetId: evalRes.newSpreadsheetId,\n    spreadsheetUrl: evalRes.driveUrl,\n    fileName: evalRes.fileName,\n    folderId: plan.targetFolderId,\n    folderName: plan.targetFolderName,\n    templateId: plan.templateSpreadsheetId,\n    usedFallbackTemplate: plan.usedFallbackTemplate,\n    blindHeaderApplied: evalRes.blindHeaderApplied,\n    blindHeaderWarning: evalRes.blindHeaderWarning,\n    updatedCells: evalRes.updatedCells,\n    sharedWith: linkMeta.sharedWith,\n    shareWarning: linkMeta.shareWarning,\n    evidenceId: linkRes.body?.evidence_id || null,\n    auditEventId: linkRes.body?.audit_event_id || null,\n    linkError: linkedOk ? null : (linkRes.body || null),\n  },\n}];"
+      }
+    },
+    {
+      "id": "wp-respond",
+      "name": "Respond Provision JSON",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        4100,
+        120
+      ],
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {
+          "responseCode": "={{ $json.httpStatus || 200 }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "POST Provision Blind Worksheet": {
+      "main": [
+        [
+          {
+            "node": "Parse Provision Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Provision Request": {
+      "main": [
+        [
+          {
+            "node": "Is Request Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Request Valid?": {
+      "main": [
+        [
+          {
+            "node": "Fetch Blind Item from Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Provision JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Blind Item from Supabase": {
+      "main": [
+        [
+          {
+            "node": "Build Copy Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Copy Plan": {
+      "main": [
+        [
+          {
+            "node": "Should Copy Template?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Should Copy Template?": {
+      "main": [
+        [
+          {
+            "node": "Copy Template Sheet (Drive OAuth2)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Provision JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copy Template Sheet (Drive OAuth2)": {
+      "main": [
+        [
+          {
+            "node": "Prepare Blind Header Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Blind Header Batch": {
+      "main": [
+        [
+          {
+            "node": "Did Copy Succeed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Did Copy Succeed?": {
+      "main": [
+        [
+          {
+            "node": "Clear Sample Data (Sheets API)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Provision JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear Sample Data (Sheets API)": {
+      "main": [
+        [
+          {
+            "node": "Write Blind Header (Sheets API)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Blind Header (Sheets API)": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Optional Share",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Optional Share": {
+      "main": [
+        [
+          {
+            "node": "Should Share With Technician?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Should Share With Technician?": {
+      "main": [
+        [
+          {
+            "node": "Share Sheet With Technician (Drive OAuth2)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Supabase Link Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Share Sheet With Technician (Drive OAuth2)": {
+      "main": [
+        [
+          {
+            "node": "Build Supabase Link Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Supabase Link Payload": {
+      "main": [
+        [
+          {
+            "node": "Link Worksheet in Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Link Worksheet in Supabase": {
+      "main": [
+        [
+          {
+            "node": "Build Final Provision Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Final Provision Response": {
+      "main": [
+        [
+          {
+            "node": "Respond Provision JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Jakarta",
+    "executionOrder": "v1"
+  }
+}

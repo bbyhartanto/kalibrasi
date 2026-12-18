@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import type { RealtimeChannel } from '@supabase/supabase-js';
-import { supabase } from '@/lib/supabase';
+import { N8N_WEBHOOK_BASE, supabase } from '@/lib/supabase';
 import { formatDateId } from '@/lib/fmAdm02Print';
 import type {
   CalibrationMethod,
@@ -21,6 +21,7 @@ const scopeFilter = ref<string>('ALL');
 
 const loading = ref(false);
 const busyItemId = ref<string | null>(null);
+const provisioningItemId = ref<string | null>(null);
 const submittingModal = ref(false);
 const error = ref<string | null>(null);
 const toast = ref<string | null>(null);
@@ -36,6 +37,7 @@ const pendingTechId = ref<string>('');
 const formLingkup = ref<string>('');
 const formIkCode = ref<string>('');
 const formKanStatus = ref<'KAN' | 'NON KAN'>('KAN');
+const autoProvisionSheet = ref<boolean>(true);
 
 let channel: RealtimeChannel | null = null;
 let toastTimer: number | null = null;
@@ -368,12 +370,90 @@ function openJobModal(job: DespatchJob, preselectedTech?: TechnicianProfile | nu
         ? 'NON KAN'
         : 'KAN';
 
+  autoProvisionSheet.value = !job.worksheet_spreadsheet_id;
+
   modalRef.value?.showModal();
 }
 
 function closeModal() {
   modalRef.value?.close();
   pendingJob.value = null;
+}
+
+function sheetUrl(spreadsheetId: string): string {
+  return `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit`;
+}
+
+async function provisionBlindWorksheet(
+  job: DespatchJob,
+  forceRecreate = false,
+  silentToast = false
+): Promise<{
+  ok: boolean;
+  status?: string;
+  spreadsheetId?: string;
+  folderName?: string;
+  message?: string;
+}> {
+  provisioningItemId.value = job.id;
+  try {
+    const res = await fetch(`${N8N_WEBHOOK_BASE}/kalibrasi/despatch/provision-worksheet`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ itemId: job.id, forceRecreate }),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      status?: string;
+      spreadsheetId?: string;
+      folderName?: string;
+      fileName?: string;
+      message?: string;
+      driveError?: { message?: string };
+    };
+    if (!res.ok || !data.ok || !data.spreadsheetId) {
+      const msg =
+        data.message ||
+        data.driveError?.message ||
+        `HTTP ${res.status} dari n8n Worksheet Provisioner`;
+      if (!silentToast) error.value = `Gagal membuat Blind Sheet: ${msg}`;
+      return { ok: false, message: msg };
+    }
+
+    const idx = jobs.value.findIndex((j) => j.id === job.id);
+    if (idx !== -1) {
+      jobs.value[idx] = {
+        ...jobs.value[idx],
+        worksheet_spreadsheet_id: data.spreadsheetId,
+      };
+    }
+    if (pendingJob.value?.id === job.id) {
+      pendingJob.value = {
+        ...pendingJob.value,
+        worksheet_spreadsheet_id: data.spreadsheetId,
+      };
+    }
+
+    if (!silentToast) {
+      showToast(
+        data.status === 'existing'
+          ? `📄 Blind Sheet sudah tersedia untuk ${job.no_order} #${job.sheet_row_number}.`
+          : `✓ Blind Google Sheet dibuat (${data.folderName || '07_Worksheet'}): ${data.fileName || data.spreadsheetId}`
+      );
+    }
+    return {
+      ok: true,
+      status: data.status,
+      spreadsheetId: data.spreadsheetId,
+      folderName: data.folderName,
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (!silentToast) error.value = `Koneksi ke n8n Provisioner gagal (${msg}).`;
+    return { ok: false, message: msg };
+  } finally {
+    provisioningItemId.value = null;
+  }
 }
 
 async function confirmDespatchModal() {
@@ -420,9 +500,20 @@ async function confirmDespatchModal() {
       };
     }
 
+    let sheetNote = '';
+    if (autoProvisionSheet.value && !job.worksheet_spreadsheet_id) {
+      const prov = await provisionBlindWorksheet(job, false, true);
+      if (prov.ok) {
+        sheetNote = ` · Blind Sheet siap (${prov.folderName || '07_Worksheet'})`;
+      } else {
+        sheetNote = ' · ⚠ Blind Sheet gagal dibuat otomatis (klik "+ Buat Blind Sheet" pada kartu)';
+        error.value = `Penugasan tersimpan, tetapi auto-provision Blind Sheet gagal: ${prov.message}`;
+      }
+    }
+
     const warn = res.competency_matched === false ? ' (⚠ di luar SK §6.2)' : '';
     showToast(
-      `✓ "${job.instrument_name}" ditetapkan [${formLingkup.value} · ${formIkCode.value}] → ${tech.full_name}${warn} · Audit #${res.audit_event_id ?? '-'}`
+      `✓ "${job.instrument_name}" ditetapkan [${formLingkup.value} · ${formIkCode.value}] → ${tech.full_name}${warn}${sheetNote} · Audit #${res.audit_event_id ?? '-'}`
     );
     closeModal();
   } catch (err) {
@@ -914,6 +1005,30 @@ async function resetAllInOrder() {
                   <span class="font-mono">{{ job.no_order }} · {{ job.kan_status || 'KAN' }} · {{ job.location || 'INLAB' }}</span>
                   <span>Target: {{ formatDateId(job.target_date) }}</span>
                 </div>
+
+                <!-- Blind Google Sheet Provisioning Strip -->
+                <div class="mt-2 pt-1.5 border-t border-slate-200/80 flex items-center justify-between gap-2 text-[10px]">
+                  <a
+                    v-if="job.worksheet_spreadsheet_id"
+                    :href="sheetUrl(job.worksheet_spreadsheet_id)"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold"
+                    @click.stop
+                  >
+                    📄 Buka Blind Sheet ↗
+                  </a>
+                  <button
+                    v-else
+                    type="button"
+                    :disabled="provisioningItemId === job.id"
+                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-50 hover:bg-cyan-100 text-cyan-900 border border-cyan-200 font-semibold cursor-pointer disabled:opacity-60"
+                    @click.stop="provisionBlindWorksheet(job, false)"
+                  >
+                    {{ provisioningItemId === job.id ? '⏳ Membuat Sheet...' : '+ Buat Blind Sheet' }}
+                  </button>
+                  <span class="text-slate-400 font-mono">Row #{{ job.sheet_row_number }}</span>
+                </div>
               </div>
             </div>
           </div>
@@ -1086,6 +1201,51 @@ async function resetAllInOrder() {
                 (<code>{{ (pendingTech.authorized_ik_codes || []).join(', ') }}</code>). Penugasan tetap dapat disimpan dan akan ditandai di Audit Ledger.
               </span>
             </div>
+
+            <!-- Blind Google Sheet Provisioning Control (§4.1) -->
+            <div class="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 space-y-1.5">
+              <div v-if="pendingJob.worksheet_spreadsheet_id" class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-xs text-slate-700">
+                  <b class="text-emerald-800">✓ Blind Worksheet Google Sheet Aktif</b>
+                  <div class="text-[11px] text-slate-500 font-mono truncate max-w-xs">
+                    ID: {{ pendingJob.worksheet_spreadsheet_id }}
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <a
+                    :href="sheetUrl(pendingJob.worksheet_spreadsheet_id)"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold"
+                  >
+                    Buka Sheet ↗
+                  </a>
+                  <button
+                    type="button"
+                    :disabled="provisioningItemId === pendingJob.id"
+                    class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-semibold text-slate-700 cursor-pointer disabled:opacity-60"
+                    @click="provisionBlindWorksheet(pendingJob, true)"
+                  >
+                    {{ provisioningItemId === pendingJob.id ? 'Menyalin...' : 'Buat Ulang' }}
+                  </button>
+                </div>
+              </div>
+              <label v-else class="flex items-start gap-2.5 cursor-pointer select-none">
+                <input
+                  v-model="autoProvisionSheet"
+                  type="checkbox"
+                  class="mt-0.5 h-4 w-4 rounded border-slate-300 text-slate-900"
+                />
+                <span>
+                  <span class="block font-bold text-slate-800">
+                    Otomatis buat Blind Google Sheet Worksheet (n8n Drive OAuth2)
+                  </span>
+                  <span class="block text-[11px] text-slate-500">
+                    Menyalin template IK lengkap (<code>worksheet data</code>, <code>ANALISA</code>, <code>cmc</code>) ke folder <code>07_Worksheet/&lt;Lingkup&gt;</code> dengan <code>No Order</code> terisi otomatis &amp; nama pemilik disensor <b>[BLIND]</b> (§4.1).
+                  </span>
+                </span>
+              </label>
+            </div>
           </div>
         </div>
 
@@ -1113,7 +1273,13 @@ async function resetAllInOrder() {
               :disabled="submittingModal || !formLingkup || !formIkCode || !pendingTechId"
               class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-400 text-white text-xs font-semibold cursor-pointer"
             >
-              {{ submittingModal ? 'Menyimpan...' : 'Simpan & Despatch' }}
+              {{
+                submittingModal
+                  ? provisioningItemId
+                    ? 'Membuat Blind Sheet...'
+                    : 'Menyimpan...'
+                  : 'Simpan & Despatch'
+              }}
             </button>
           </div>
         </div>
