@@ -113,8 +113,21 @@ function formatTimestamp(iso: string): string {
               <div>prev: {{ (ev.prev_hash || '').slice(0, 12) }}</div>
               <div class="text-slate-900 font-semibold">curr: {{ ev.event_hash.slice(0, 12) }}</div>
             </td>
-            <td class="px-3 py-2.5 font-mono text-[10px] text-slate-600 max-w-xs break-all">
-              {{ JSON.stringify(ev.payload) }}
+            <td class="px-3 py-2.5 font-mono text-[10px] text-slate-600 max-w-xs break-all space-y-1">
+              <div v-if="typeof ev.payload?.pdf_drive_url === 'string'" class="flex flex-wrap items-center gap-1.5 font-sans">
+                <a
+                  :href="String(ev.payload.pdf_drive_url)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-semibold"
+                >
+                  📄 Buka Sertifikat PDF ↗
+                </a>
+                <span v-if="typeof ev.payload?.sha256_hash === 'string'" class="text-[10px] font-mono text-slate-500">
+                  SHA-256: {{ String(ev.payload.sha256_hash).slice(0, 12) }}…
+                </span>
+              </div>
+              <div>{{ JSON.stringify(ev.payload) }}</div>
             </td>
           </tr>
         </tbody>

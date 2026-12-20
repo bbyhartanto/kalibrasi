@@ -13,6 +13,7 @@ import {
   createReference,
   generateCertificate,
   runPreAuditCheck,
+  publishQaCertificate,
 } from './api.js';
 import {
   DAS_WEB_URL,
@@ -661,9 +662,15 @@ function renderQaQueue() {
     const line1 = document.createElement('div');
     line1.textContent = `Pemilik: ${job.owner_display}`;
     const line2 = document.createElement('div');
-    line2.textContent = `${job.no_order} · Teknisi: ${job.assigned_technician_name || '-'} · Target: ${formatDateId(job.target_date)}`;
+    line2.textContent = `${job.no_order}${job.cert_no ? ` · Sert: ${job.cert_no}` : ''} · Teknisi: ${job.assigned_technician_name || '-'} · Target: ${formatDateId(job.target_date)}`;
     meta.appendChild(line1);
     meta.appendChild(line2);
+    if (job.final_pdf_sha256) {
+      const line3 = document.createElement('div');
+      line3.className = 'job-owner-blind';
+      line3.textContent = `PDF SHA-256: ${String(job.final_pdf_sha256).slice(0, 16)}…`;
+      meta.appendChild(line3);
+    }
     card.appendChild(meta);
 
     const notesInput = document.createElement('input');
@@ -673,6 +680,31 @@ function renderQaQueue() {
 
     const actions = document.createElement('div');
     actions.className = 'job-actions';
+
+    if (job.final_pdf_url) {
+      const linkPdf = document.createElement('a');
+      linkPdf.href = job.final_pdf_url;
+      linkPdf.target = '_blank';
+      linkPdf.rel = 'noreferrer';
+      linkPdf.className = 'btn btn-emerald';
+      linkPdf.textContent = '📄 Buka Sertifikat PDF ↗';
+      actions.appendChild(linkPdf);
+    } else if (job.ledger_stage === 'CERT_APPROVED') {
+      const btnPub = document.createElement('button');
+      btnPub.type = 'button';
+      btnPub.className = 'btn btn-indigo';
+      btnPub.textContent = '📄 Terbitkan PDF Final';
+      btnPub.addEventListener('click', async () => {
+        btnPub.disabled = true;
+        btnPub.textContent = 'Menerbitkan PDF...';
+        try {
+          await handlePublishFinalPdf(job);
+        } finally {
+          btnPub.disabled = false;
+        }
+      });
+      actions.appendChild(btnPub);
+    }
 
     if (job.worksheet_spreadsheet_id) {
       const btnOpen = document.createElement('button');
@@ -693,9 +725,16 @@ function renderQaQueue() {
       const btnApprove = document.createElement('button');
       btnApprove.type = 'button';
       btnApprove.className = 'btn btn-emerald';
-      btnApprove.textContent = '✓ Approve (§7.8)';
+      btnApprove.textContent = '✓ Approve & PDF (§7.8)';
       btnApprove.addEventListener('click', async () => {
-        await handleQaDecision(job, 'APPROVE', notesInput.value);
+        btnApprove.disabled = true;
+        btnApprove.textContent = 'Memproses...';
+        try {
+          await handleQaDecision(job, 'APPROVE', notesInput.value);
+        } finally {
+          btnApprove.disabled = false;
+          btnApprove.textContent = '✓ Approve & PDF (§7.8)';
+        }
       });
 
       const btnRev = document.createElement('button');
@@ -748,16 +787,43 @@ async function handleSubmitJobToQa(job) {
   }
 }
 
+async function handlePublishFinalPdf(job) {
+  try {
+    addLog(
+      `Mencabut akses teknisi, Late-Binding Pemilik & ekspor PDF final untuk "${job.instrument_name}"...`,
+      'info'
+    );
+    const pub = await publishQaCertificate({ itemId: job.id });
+    if (!pub.ok) {
+      addLog(`Gagal menerbitkan PDF final: ${pub.message || 'error tidak diketahui'}`, 'err');
+      return;
+    }
+    const revokeNote = pub.revokedEmail ? ` · Akses ${pub.revokedEmail} dicabut` : '';
+    const hashNote = pub.sha256Hash ? ` · SHA-256: ${String(pub.sha256Hash).slice(0, 12)}…` : '';
+    addLog(
+      `✓ Sertifikat PDF Final terbit (${pub.certNo || job.no_order})${revokeNote}${hashNote} · Audit #${pub.auditEventId ?? '-'}`,
+      'ok'
+    );
+    await loadExtensionContext();
+  } catch (err) {
+    addLog(`Gagal publish PDF via n8n: ${err.message}`, 'err');
+  }
+}
+
 async function handleQaDecision(job, decision, notes) {
   try {
     const res = await submitQaReview(job.id, decision, notes);
     addLog(
       decision === 'APPROVE'
-        ? `✓ Sertifikat "${job.instrument_name}" APPROVED (§7.8) · Audit #${res.audit_event_id}`
+        ? `✓ Sertifikat "${job.instrument_name}" APPROVED (${res.cert_no || '-'}, §7.8) · Audit #${res.audit_event_id}`
         : `↩ "${job.instrument_name}" dikembalikan untuk REVISI · Audit #${res.audit_event_id}`,
       decision === 'APPROVE' ? 'ok' : 'info'
     );
-    await loadExtensionContext();
+    if (decision === 'APPROVE' && job.worksheet_spreadsheet_id) {
+      await handlePublishFinalPdf(job);
+    } else {
+      await loadExtensionContext();
+    }
   } catch (err) {
     addLog(`QA Review ditolak: ${err.message}`, 'err');
   }
