@@ -69,6 +69,18 @@ function showToast(msg: string) {
   }, 4500);
 }
 
+function formatDateTimeShort(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 // Compute real day countdown relative to today (local date)
 function daysUntilTarget(targetDate: string | null | undefined): number | null {
   if (!targetDate) return null;
@@ -288,6 +300,7 @@ function techSummary(tech: TechnicianProfile) {
   const nearestMeta = nearest ? targetCountdownMeta(nearest.target_date) : null;
   const onsiteCount = list.filter((j) => (j.location || '').toUpperCase() === 'ONSITE').length;
   const inlabCount = count - onsiteCount;
+  const revisionCount = list.filter((j) => j.ledger_stage === 'REVISION_REQUIRED').length;
 
   const badgeClass =
     count >= 5
@@ -302,6 +315,7 @@ function techSummary(tech: TechnicianProfile) {
     count,
     inlabCount,
     onsiteCount,
+    revisionCount,
     nearestMeta,
     badgeClass,
   };
@@ -501,6 +515,10 @@ async function reviewAndPublishJob(job: DespatchJob, decision: 'APPROVE' | 'REVI
       ledger_stage?: string;
       cert_no?: string;
       reviewer_name?: string;
+      revision_count?: number;
+      revision_notes?: string | null;
+      revision_requested_at?: string | null;
+      revision_requested_by?: string | null;
       order_lifecycle_status?: string;
       order_completed_count?: number;
       order_total_active?: number;
@@ -567,6 +585,16 @@ async function reviewAndPublishJob(job: DespatchJob, decision: 'APPROVE' | 'REVI
         ...jobs.value[idx],
         ledger_stage: res.ledger_stage || (decision === 'APPROVE' ? 'CERT_APPROVED' : 'REVISION_REQUIRED'),
         cert_no: res.cert_no || jobs.value[idx].cert_no,
+        revision_count: res.revision_count ?? jobs.value[idx].revision_count,
+        revision_notes: res.revision_notes !== undefined ? res.revision_notes : jobs.value[idx].revision_notes,
+        revision_requested_at:
+          res.revision_requested_at !== undefined
+            ? res.revision_requested_at
+            : jobs.value[idx].revision_requested_at,
+        revision_requested_by:
+          res.revision_requested_by !== undefined
+            ? res.revision_requested_by
+            : jobs.value[idx].revision_requested_by,
         final_pdf_url: finalPdfUrl,
       };
     }
@@ -575,6 +603,17 @@ async function reviewAndPublishJob(job: DespatchJob, decision: 'APPROVE' | 'REVI
         ...pendingJob.value,
         ledger_stage: res.ledger_stage || (decision === 'APPROVE' ? 'CERT_APPROVED' : 'REVISION_REQUIRED'),
         cert_no: res.cert_no || pendingJob.value.cert_no,
+        revision_count: res.revision_count ?? pendingJob.value.revision_count,
+        revision_notes:
+          res.revision_notes !== undefined ? res.revision_notes : pendingJob.value.revision_notes,
+        revision_requested_at:
+          res.revision_requested_at !== undefined
+            ? res.revision_requested_at
+            : pendingJob.value.revision_requested_at,
+        revision_requested_by:
+          res.revision_requested_by !== undefined
+            ? res.revision_requested_by
+            : pendingJob.value.revision_requested_by,
         final_pdf_url: finalPdfUrl,
       };
     }
@@ -1054,13 +1093,21 @@ async function resetAllInOrder() {
                   <span v-else class="text-slate-400">Belum ada beban aktif</span>
                 </span>
 
-                <span
-                  v-if="techSummary(tech).nearestMeta"
-                  class="px-2 py-0.5 rounded-full border text-[10px] font-bold"
-                  :class="techSummary(tech).nearestMeta?.badgeClass"
-                >
-                  Terdekat: {{ techSummary(tech).nearestMeta?.label }}
-                </span>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span
+                    v-if="techSummary(tech).revisionCount > 0"
+                    class="px-2 py-0.5 rounded-full border border-amber-300 bg-amber-100 text-amber-950 text-[10px] font-bold"
+                  >
+                    ↩ {{ techSummary(tech).revisionCount }} sedang revisi
+                  </span>
+                  <span
+                    v-if="techSummary(tech).nearestMeta"
+                    class="px-2 py-0.5 rounded-full border text-[10px] font-bold"
+                    :class="techSummary(tech).nearestMeta?.badgeClass"
+                  >
+                    Terdekat: {{ techSummary(tech).nearestMeta?.label }}
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -1088,11 +1135,16 @@ async function resetAllInOrder() {
                 draggable="true"
                 role="button"
                 tabindex="0"
-                class="rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:border-slate-300 p-2.5 transition-all cursor-pointer active:cursor-grabbing"
-                :class="{
-                  'opacity-45 ring-2 ring-cyan-400': draggingJobId === job.id,
-                  'pointer-events-none opacity-60': busyItemId === job.id,
-                }"
+                class="rounded-xl border p-2.5 transition-all cursor-pointer active:cursor-grabbing"
+                :class="[
+                  job.ledger_stage === 'REVISION_REQUIRED'
+                    ? 'border-amber-400 bg-amber-50/75 hover:bg-amber-50 hover:border-amber-500'
+                    : 'border-slate-200 bg-slate-50/70 hover:bg-white hover:border-slate-300',
+                  {
+                    'opacity-45 ring-2 ring-cyan-400': draggingJobId === job.id,
+                    'pointer-events-none opacity-60': busyItemId === job.id,
+                  },
+                ]"
                 @click="openJobModal(job, tech)"
                 @keydown.enter.prevent="openJobModal(job, tech)"
                 @dragstart="onDragStart($event, job)"
@@ -1152,6 +1204,25 @@ async function resetAllInOrder() {
                   <span>Target: {{ formatDateId(job.target_date) }}</span>
                 </div>
 
+                <!-- Recorded Revision Status Callout inside Technician Card (§7.10) -->
+                <div
+                  v-if="job.ledger_stage === 'REVISION_REQUIRED'"
+                  class="mt-2 rounded-lg border border-amber-300 bg-amber-100/80 px-2.5 py-1.5 text-[10.5px] text-amber-950 space-y-0.5"
+                >
+                  <div class="flex items-center justify-between gap-2 font-bold">
+                    <span>↩ Sedang Revisi{{ job.revision_count ? ` (Ke-${job.revision_count})` : '' }}</span>
+                    <span v-if="job.revision_requested_at" class="text-[9.5px] font-normal text-amber-800">
+                      {{ formatDateTimeShort(job.revision_requested_at) }}
+                    </span>
+                  </div>
+                  <div v-if="job.revision_notes" class="text-amber-900 leading-snug line-clamp-2">
+                    "{{ job.revision_notes }}"
+                  </div>
+                  <div v-if="job.revision_requested_by" class="text-[9.5px] text-amber-800/90">
+                    Diminta oleh: {{ job.revision_requested_by }}
+                  </div>
+                </div>
+
                 <!-- Blind Google Sheet & Manager Approval Strip -->
                 <div class="mt-2 pt-1.5 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
                   <div class="flex flex-wrap items-center gap-1.5">
@@ -1169,9 +1240,9 @@ async function resetAllInOrder() {
                     </span>
                     <span
                       v-else-if="job.ledger_stage === 'REVISION_REQUIRED'"
-                      class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 font-bold"
+                      class="px-1.5 py-0.5 rounded bg-amber-200/90 text-amber-950 border border-amber-400 font-bold"
                     >
-                      ↩ Perlu Revisi
+                      ↩ Sedang Revisi{{ job.revision_count ? ` #${job.revision_count}` : '' }}
                     </span>
 
                     <a
@@ -1433,9 +1504,11 @@ async function resetAllInOrder() {
               :class="
                 pendingJob.ledger_stage === 'CERT_APPROVED'
                   ? 'border-emerald-200 bg-emerald-50/70'
-                  : pendingJob.ledger_stage === 'SUBMITTED_FOR_QA'
-                    ? 'border-indigo-300 bg-indigo-50/70'
-                    : 'border-slate-200 bg-white'
+                  : pendingJob.ledger_stage === 'REVISION_REQUIRED'
+                    ? 'border-amber-300 bg-amber-50/70'
+                    : pendingJob.ledger_stage === 'SUBMITTED_FOR_QA'
+                      ? 'border-indigo-300 bg-indigo-50/70'
+                      : 'border-slate-200 bg-white'
               "
             >
               <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1445,6 +1518,25 @@ async function resetAllInOrder() {
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-900 text-white font-mono">
                   {{ pendingJob.ledger_stage }}
                 </span>
+              </div>
+
+              <!-- Active Recorded Revision Banner (§7.10) -->
+              <div
+                v-if="pendingJob.ledger_stage === 'REVISION_REQUIRED'"
+                class="rounded-lg border border-amber-300 bg-amber-100/80 px-3 py-2 text-xs text-amber-950 space-y-1"
+              >
+                <div class="flex flex-wrap items-center justify-between gap-2 font-bold">
+                  <span>↩ Status: Sedang Revisi{{ pendingJob.revision_count ? ` (Revisi ke-${pendingJob.revision_count})` : '' }}</span>
+                  <span v-if="pendingJob.revision_requested_at" class="text-[10.5px] font-normal text-amber-800">
+                    {{ formatDateTimeShort(pendingJob.revision_requested_at) }}
+                  </span>
+                </div>
+                <div v-if="pendingJob.revision_notes" class="text-[11.5px] text-amber-950 whitespace-pre-line">
+                  {{ pendingJob.revision_notes }}
+                </div>
+                <div v-if="pendingJob.revision_requested_by" class="text-[10.5px] text-amber-800">
+                  Diminta oleh: <b>{{ pendingJob.revision_requested_by }}</b>
+                </div>
               </div>
 
               <div v-if="pendingJob.ledger_stage === 'CERT_APPROVED'" class="flex flex-wrap items-center justify-between gap-2 text-xs">

@@ -207,6 +207,10 @@ export interface DespatchJob {
   target_date: string | null;
   work_status: string | null;
   ledger_stage: string;
+  revision_count?: number;
+  revision_notes?: string | null;
+  revision_requested_at?: string | null;
+  revision_requested_by?: string | null;
   assigned_technician_id: string | null;
   assigned_technician_name: string | null;
   assigned_at: string | null;
