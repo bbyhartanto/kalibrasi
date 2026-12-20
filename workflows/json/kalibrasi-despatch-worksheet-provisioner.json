@@ -35,7 +35,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "const raw = $input.first().json || {};\nconst body = raw.body && typeof raw.body === 'object' ? raw.body : raw;\nconst itemId = String(body.itemId ?? body.item_id ?? '').trim();\nconst forceRecreate = Boolean(\n  body.forceRecreate === true ||\n  String(body.forceRecreate ?? '').toLowerCase() === 'true'\n);\n\nconst uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nif (!uuidRe.test(itemId)) {\n  return [{\n    json: {\n      valid: false,\n      httpStatus: 400,\n      ok: false,\n      status: 'error',\n      message: 'itemId wajib berformat UUID valid.',\n    },\n  }];\n}\n\nreturn [{\n  json: {\n    valid: true,\n    itemId,\n    forceRecreate,\n  },\n}];"
+        "jsCode": "const raw = $input.first().json || {};\nconst body = raw.body && typeof raw.body === 'object' ? raw.body : raw;\nconst itemId = String(body.itemId ?? body.item_id ?? '').trim();\nconst forceRecreate = Boolean(\n  body.forceRecreate === true ||\n  String(body.forceRecreate ?? '').toLowerCase() === 'true'\n);\nconst sendEmail = body.sendEmail === false || String(body.sendEmail ?? '').toLowerCase() === 'false'\n  ? false\n  : true;\n\nconst uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nif (!uuidRe.test(itemId)) {\n  return [{\n    json: {\n      valid: false,\n      httpStatus: 400,\n      ok: false,\n      status: 'error',\n      message: 'itemId wajib berformat UUID valid.',\n    },\n  }];\n}\n\nreturn [{\n  json: {\n    valid: true,\n    itemId,\n    forceRecreate,\n    sendEmail,\n  },\n}];"
       }
     },
     {
@@ -134,7 +134,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "const req = $('Parse Provision Request').first().json;\nconst res = $input.first().json || {};\n\nif ((res.statusCode || 200) >= 400 || !res.body?.item) {\n  return [{\n    json: {\n      shouldCopy: false,\n      httpStatus: res.statusCode >= 400 ? res.statusCode : 404,\n      ok: false,\n      status: 'error',\n      message: res.body?.message || 'Gagal membaca item kalibrasi dari Supabase.',\n      detail: res.body || null,\n    },\n  }];\n}\n\nconst item = res.body.item;\nconst existingId = String(item.worksheet_spreadsheet_id || '').trim();\n\nif (existingId && !req.forceRecreate) {\n  return [{\n    json: {\n      shouldCopy: false,\n      httpStatus: 200,\n      ok: true,\n      status: 'existing',\n      itemId: item.id,\n      noOrder: item.no_order,\n      sheetRowNumber: item.sheet_row_number,\n      spreadsheetId: existingId,\n      spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/' + existingId + '/edit',\n      message: 'Blind Worksheet sudah tersedia untuk item ini.',\n    },\n  }];\n}\n\nconst DEFAULT_TEMPLATE_ID = '17p8zmdnpPf9L5ybTIl04md0YHdjekQ4uwvlpep3_P0s';\nconst FALLBACK_WORKSHEET_FOLDER = '1_vE4Zh8WVCGiH_5tN4EiTB1puQw98l0F';\n\nconst templateSpreadsheetId = String(item.template_spreadsheet_id || '').trim() || DEFAULT_TEMPLATE_ID;\nconst usedFallbackTemplate = !String(item.template_spreadsheet_id || '').trim();\nconst targetFolderId = String(item.target_folder_id || '').trim() || FALLBACK_WORKSHEET_FOLDER;\nconst targetFolderName = String(item.target_folder_name || '07_Worksheet').trim();\n\nconst safePart = (s, maxLen) => String(s || '')\n  .replace(/[^a-zA-Z0-9,._-]+/g, '_')\n  .replace(/_+/g, '_')\n  .replace(/^_|_$/g, '')\n  .slice(0, maxLen);\n\nconst ikSlug = safePart(item.ik_code || item.lingkup_code || 'WS', 24);\nconst alatSlug = safePart(item.instrument_name || 'Alat', 42);\nconst fileName = '[BLIND] ' + item.no_order + '_R' + item.sheet_row_number + '_' + ikSlug + '_' + alatSlug;\n\nconst formatIdDate = (iso) => {\n  if (!iso) return '';\n  const m = String(iso).match(/^(\\d{4})-(\\d{2})-(\\d{2})/);\n  if (!m) return String(iso);\n  const months = [\n    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',\n    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',\n  ];\n  const monthIdx = Number(m[2]) - 1;\n  return Number(m[3]) + ' ' + (months[monthIdx] || m[2]) + ' ' + m[1];\n};\n\nconst snMatch = String(item.instrument_name || '').match(/\\(S\\/N\\s*([^)]+)\\)/i);\nconst extractedSn = snMatch ? snMatch[1].trim() : '';\n\nconst tab = \"'worksheet data'\";\nconst clearRanges = [\n  tab + '!AE3:AF4',\n  tab + '!I8:I10',\n  tab + '!I13:I17',\n  tab + '!AC7:AC11',\n  tab + '!AC13',\n  tab + '!G24',\n  tab + '!D28:D32',\n  tab + '!K28:K32',\n  tab + '!V28:V32',\n  tab + '!AC28:AC32',\n  tab + '!L37:L46',\n  tab + '!R37:R46',\n  tab + '!AD37:AD46',\n  tab + '!L51',\n  tab + '!P51',\n  tab + '!T51',\n  tab + '!X51',\n  tab + '!AB51',\n];\n\nconst blindOwnerLabel = '[BLIND — ' + item.no_order + ' #' + item.sheet_row_number + ']';\nconst blindAddrLabel = '[BLIND — ISO/IEC 17025 §4.1 Impartiality]';\nconst tglTerima = formatIdDate(item.lab_in_date || item.order_date);\n\nconst updateData = [\n  { range: tab + '!AE3', values: [[item.no_order]] },\n  { range: tab + '!I7', values: [[item.instrument_name]] },\n  { range: tab + '!I16', values: [[blindOwnerLabel]] },\n  { range: tab + '!I17', values: [[blindAddrLabel]] },\n];\nif (extractedSn) {\n  updateData.push({ range: tab + '!I10', values: [[extractedSn]] });\n}\nif (tglTerima) {\n  updateData.push({ range: tab + '!I13', values: [[tglTerima]] });\n}\nif (item.assigned_technician_name) {\n  updateData.push({ range: tab + '!AC13', values: [[item.assigned_technician_name]] });\n}\n\nconst techEmail = String(item.technician_email || '').trim().toLowerCase();\nconst isSimulatedDomain = /\\.(sim|local|test|example|invalid)$/i.test(techEmail);\nconst shouldShare = Boolean(techEmail && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(techEmail) && !isSimulatedDomain);\n\nreturn [{\n  json: {\n    shouldCopy: true,\n    itemId: item.id,\n    noOrder: item.no_order,\n    sheetRowNumber: item.sheet_row_number,\n    instrumentName: item.instrument_name,\n    lingkupCode: item.lingkup_code,\n    ikCode: item.ik_code,\n    assignedTechnicianName: item.assigned_technician_name,\n    technicianEmail: techEmail,\n    shouldShare,\n    shareSkipReason: shouldShare\n      ? null\n      : (techEmail ? 'Email simulasi (' + techEmail + ') dilewati dari Google Drive sharing' : 'Teknisi belum memiliki email Google'),\n    templateSpreadsheetId,\n    usedFallbackTemplate,\n    targetFolderId,\n    targetFolderName,\n    fileName,\n    copyPayload: {\n      name: fileName,\n      parents: [targetFolderId],\n    },\n    clearBody: { ranges: clearRanges },\n    updateBody: {\n      valueInputOption: 'USER_ENTERED',\n      data: updateData,\n    },\n  },\n}];"
+        "jsCode": "const req = $('Parse Provision Request').first().json;\nconst res = $input.first().json || {};\n\nif ((res.statusCode || 200) >= 400 || !res.body?.item) {\n  return [{\n    json: {\n      shouldCopy: false,\n      httpStatus: res.statusCode >= 400 ? res.statusCode : 404,\n      ok: false,\n      status: 'error',\n      message: res.body?.message || 'Gagal membaca item kalibrasi dari Supabase.',\n      detail: res.body || null,\n    },\n  }];\n}\n\nconst item = res.body.item;\nconst existingId = String(item.worksheet_spreadsheet_id || '').trim();\n\nif (existingId && !req.forceRecreate) {\n  return [{\n    json: {\n      shouldCopy: false,\n      httpStatus: 200,\n      ok: true,\n      status: 'existing',\n      itemId: item.id,\n      noOrder: item.no_order,\n      sheetRowNumber: item.sheet_row_number,\n      spreadsheetId: existingId,\n      spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/' + existingId + '/edit',\n      emailSent: false,\n      message: 'Blind Worksheet sudah tersedia untuk item ini.',\n    },\n  }];\n}\n\nconst DEFAULT_TEMPLATE_ID = '17p8zmdnpPf9L5ybTIl04md0YHdjekQ4uwvlpep3_P0s';\nconst FALLBACK_WORKSHEET_FOLDER = '1_vE4Zh8WVCGiH_5tN4EiTB1puQw98l0F';\n\nconst templateSpreadsheetId = String(item.template_spreadsheet_id || '').trim() || DEFAULT_TEMPLATE_ID;\nconst usedFallbackTemplate = !String(item.template_spreadsheet_id || '').trim();\nconst targetFolderId = String(item.target_folder_id || '').trim() || FALLBACK_WORKSHEET_FOLDER;\nconst targetFolderName = String(item.target_folder_name || '07_Worksheet').trim();\n\nconst safePart = (s, maxLen) => String(s || '')\n  .replace(/[^a-zA-Z0-9,._-]+/g, '_')\n  .replace(/_+/g, '_')\n  .replace(/^_|_$/g, '')\n  .slice(0, maxLen);\n\nconst ikSlug = safePart(item.ik_code || item.lingkup_code || 'WS', 24);\nconst alatSlug = safePart(item.instrument_name || 'Alat', 42);\nconst fileName = '[BLIND] ' + item.no_order + '_R' + item.sheet_row_number + '_' + ikSlug + '_' + alatSlug;\n\nconst formatIdDate = (iso) => {\n  if (!iso) return '';\n  const m = String(iso).match(/^(\\d{4})-(\\d{2})-(\\d{2})/);\n  if (!m) return String(iso);\n  const months = [\n    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',\n    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',\n  ];\n  const monthIdx = Number(m[2]) - 1;\n  return Number(m[3]) + ' ' + (months[monthIdx] || m[2]) + ' ' + m[1];\n};\n\nconst snMatch = String(item.instrument_name || '').match(/\\(S\\/N\\s*([^)]+)\\)/i);\nconst extractedSn = snMatch ? snMatch[1].trim() : '';\n\nconst tab = \"'worksheet data'\";\nconst clearRanges = [\n  tab + '!AE3:AF4',\n  tab + '!I8:I10',\n  tab + '!I13:I17',\n  tab + '!AC7:AC11',\n  tab + '!AC13',\n  tab + '!G24',\n  tab + '!D28:D32',\n  tab + '!K28:K32',\n  tab + '!V28:V32',\n  tab + '!AC28:AC32',\n  tab + '!L37:L46',\n  tab + '!R37:R46',\n  tab + '!AD37:AD46',\n  tab + '!L51',\n  tab + '!P51',\n  tab + '!T51',\n  tab + '!X51',\n  tab + '!AB51',\n];\n\nconst blindOwnerLabel = '[BLIND — ' + item.no_order + ' #' + item.sheet_row_number + ']';\nconst blindAddrLabel = '[BLIND — ISO/IEC 17025 §4.1 Impartiality]';\nconst tglTerima = formatIdDate(item.lab_in_date || item.order_date);\nconst tglTarget = formatIdDate(item.target_date);\n\nconst updateData = [\n  { range: tab + '!AE3', values: [[item.no_order]] },\n  { range: tab + '!I7', values: [[item.instrument_name]] },\n  { range: tab + '!I16', values: [[blindOwnerLabel]] },\n  { range: tab + '!I17', values: [[blindAddrLabel]] },\n];\nif (extractedSn) {\n  updateData.push({ range: tab + '!I10', values: [[extractedSn]] });\n}\nif (tglTerima) {\n  updateData.push({ range: tab + '!I13', values: [[tglTerima]] });\n}\nif (item.assigned_technician_name) {\n  updateData.push({ range: tab + '!AC13', values: [[item.assigned_technician_name]] });\n}\n\nconst techEmail = String(item.technician_email || '').trim().toLowerCase();\nconst isSimulatedDomain = /\\.(sim|local|test|example|invalid)$/i.test(techEmail);\nconst hasRealEmail = Boolean(techEmail && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(techEmail) && !isSimulatedDomain);\n\nreturn [{\n  json: {\n    shouldCopy: true,\n    sendEmailRequested: req.sendEmail,\n    itemId: item.id,\n    noOrder: item.no_order,\n    sheetRowNumber: item.sheet_row_number,\n    instrumentName: item.instrument_name,\n    lingkupCode: item.lingkup_code,\n    ikCode: item.ik_code,\n    ikTitle: item.ik_title || '',\n    kanStatus: item.kan_status || 'KAN',\n    location: item.location || 'INLAB',\n    tglTerima,\n    tglTarget,\n    assignedTechnicianName: item.assigned_technician_name,\n    technicianEmail: techEmail,\n    shouldShare: hasRealEmail,\n    shareSkipReason: hasRealEmail\n      ? null\n      : (techEmail ? 'Email simulasi (' + techEmail + ') dilewati dari Google Drive sharing' : 'Teknisi belum memiliki email'),\n    templateSpreadsheetId,\n    usedFallbackTemplate,\n    targetFolderId,\n    targetFolderName,\n    fileName,\n    copyPayload: {\n      name: fileName,\n      parents: [targetFolderId],\n    },\n    clearBody: { ranges: clearRanges },\n    updateBody: {\n      valueInputOption: 'USER_ENTERED',\n      data: updateData,\n    },\n  },\n}];"
       }
     },
     {
@@ -471,8 +471,8 @@
       }
     },
     {
-      "id": "wp-final-res",
-      "name": "Build Final Provision Response",
+      "id": "wp-prep-email",
+      "name": "Prepare Dispatch Email",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
@@ -482,7 +482,81 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "const plan = $('Build Copy Plan').first().json;\nconst evalRes = $('Evaluate Optional Share').first().json;\nconst linkMeta = $('Build Supabase Link Payload').first().json;\nconst linkRes = $input.first().json || {};\n\nconst linkedOk = (linkRes.statusCode || 200) < 400 && linkRes.body?.ok;\n\nreturn [{\n  json: {\n    httpStatus: linkedOk ? 200 : 500,\n    ok: Boolean(linkedOk),\n    status: linkedOk ? 'created' : 'partial_error',\n    itemId: plan.itemId,\n    noOrder: plan.noOrder,\n    sheetRowNumber: plan.sheetRowNumber,\n    instrumentName: plan.instrumentName,\n    lingkupCode: plan.lingkupCode,\n    ikCode: plan.ikCode,\n    assignedTechnicianName: plan.assignedTechnicianName,\n    spreadsheetId: evalRes.newSpreadsheetId,\n    spreadsheetUrl: evalRes.driveUrl,\n    fileName: evalRes.fileName,\n    folderId: plan.targetFolderId,\n    folderName: plan.targetFolderName,\n    templateId: plan.templateSpreadsheetId,\n    usedFallbackTemplate: plan.usedFallbackTemplate,\n    blindHeaderApplied: evalRes.blindHeaderApplied,\n    blindHeaderWarning: evalRes.blindHeaderWarning,\n    updatedCells: evalRes.updatedCells,\n    sharedWith: linkMeta.sharedWith,\n    shareWarning: linkMeta.shareWarning,\n    evidenceId: linkRes.body?.evidence_id || null,\n    auditEventId: linkRes.body?.audit_event_id || null,\n    linkError: linkedOk ? null : (linkRes.body || null),\n  },\n}];"
+        "jsCode": "const plan = $('Build Copy Plan').first().json;\nconst evalRes = $('Evaluate Optional Share').first().json;\nconst linkMeta = $('Build Supabase Link Payload').first().json;\nconst linkRes = $input.first().json || {};\n\nconst linkedOk = (linkRes.statusCode || 200) < 400 && linkRes.body?.ok;\nconst shouldSendEmail = Boolean(linkedOk && plan.sendEmailRequested && plan.shouldShare && plan.technicianEmail);\n\nconst esc = (v) => String(v ?? '')\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;')\n  .replace(/\"/g, '&quot;');\n\nconst sheetUrl = 'https://docs.google.com/spreadsheets/d/' + evalRes.newSpreadsheetId + '/edit';\nconst emailSubject = '[DAS Kalibrasi] Tiket Kerja ' + plan.noOrder + ' #' + plan.sheetRowNumber + ' — ' + (plan.ikCode || plan.lingkupCode || 'Worksheet');\n\nconst emailHtml =\n  '<div style=\"font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;max-width:600px;margin:0 auto;color:#0f172a;background:#f8fafc;padding:24px;\">' +\n    '<div style=\"background:#0f294a;color:#ffffff;padding:20px 24px;border-radius:14px 14px 0 0;\">' +\n      '<div style=\"font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#7dd3fc;font-weight:700;\">PT. DIGITAL AKURASI SISTEM · ISO/IEC 17025 §4.1 BLIND TICKET</div>' +\n      '<h1 style=\"margin:6px 0 0;font-size:19px;line-height:1.3;\">Penugasan Kalibrasi Baru</h1>' +\n    '</div>' +\n    '<div style=\"background:#ffffff;padding:24px;border:1px solid #e2e8f0;border-top:none;border-radius:0 0 14px 14px;\">' +\n      '<p style=\"margin:0 0 14px;font-size:14px;\">Halo <b>' + esc(plan.assignedTechnicianName || 'Teknisi') + '</b>,</p>' +\n      '<p style=\"margin:0 0 18px;font-size:13px;color:#475569;line-height:1.5;\">Anda mendapatkan penugasan pekerjaan kalibrasi dari Manager Teknik. Blind Google Sheet Worksheet (lengkap dengan rumus <code>ANALISA</code> &amp; <code>cmc</code>) telah dibuat otomatis di folder <code>07_Worksheet/' + esc(plan.targetFolderName) + '</code> dan akses <b>Editor</b> sudah diberikan ke akun Google Anda.</p>' +\n      '<table style=\"width:100%;border-collapse:collapse;font-size:13px;margin-bottom:20px;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;\">' +\n        '<tr style=\"background:#f8fafc;\"><td style=\"padding:9px 12px;color:#64748b;width:38%;border-bottom:1px solid #e2e8f0;\">No Order / Baris</td><td style=\"padding:9px 12px;font-weight:700;font-family:monospace;border-bottom:1px solid #e2e8f0;\">' + esc(plan.noOrder) + ' (Row #' + esc(plan.sheetRowNumber) + ')</td></tr>' +\n        '<tr><td style=\"padding:9px 12px;color:#64748b;border-bottom:1px solid #e2e8f0;\">Nama Alat</td><td style=\"padding:9px 12px;font-weight:700;border-bottom:1px solid #e2e8f0;\">' + esc(plan.instrumentName) + '</td></tr>' +\n        '<tr style=\"background:#f8fafc;\"><td style=\"padding:9px 12px;color:#64748b;border-bottom:1px solid #e2e8f0;\">Lingkup / Metode IK</td><td style=\"padding:9px 12px;font-weight:700;border-bottom:1px solid #e2e8f0;\">' + esc(plan.lingkupCode || '-') + ' · ' + esc(plan.ikCode || '-') + (plan.ikTitle ? ' — ' + esc(plan.ikTitle) : '') + '</td></tr>' +\n        '<tr><td style=\"padding:9px 12px;color:#64748b;border-bottom:1px solid #e2e8f0;\">Akreditasi / Lokasi</td><td style=\"padding:9px 12px;border-bottom:1px solid #e2e8f0;\"><b>' + esc(plan.kanStatus) + '</b> · ' + esc(plan.location) + '</td></tr>' +\n        '<tr style=\"background:#f8fafc;\"><td style=\"padding:9px 12px;color:#64748b;border-bottom:1px solid #e2e8f0;\">Target Selesai Lab</td><td style=\"padding:9px 12px;font-weight:700;color:#b45309;border-bottom:1px solid #e2e8f0;\">' + esc(plan.tglTarget || '-') + '</td></tr>' +\n        '<tr><td style=\"padding:9px 12px;color:#64748b;\">Identitas Pemilik</td><td style=\"padding:9px 12px;color:#0f766e;font-weight:700;\">[BLIND — Disensor sesuai ISO/IEC 17025 §4.1]</td></tr>' +\n      '</table>' +\n      '<div style=\"text-align:center;margin:22px 0;\">' +\n        '<a href=\"' + esc(sheetUrl) + '\" style=\"display:inline-block;background:#0284c7;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 24px;border-radius:10px;\">📄 Buka Blind Worksheet Google Sheet</a>' +\n      '</div>' +\n      '<div style=\"background:#f1f5f9;border-radius:10px;padding:12px 14px;font-size:12px;color:#475569;line-height:1.5;\">' +\n        '<b>Alur Kerja Teknisi:</b><br/>' +\n        '1. Buka link Google Sheet di atas (<code>No Order</code> &amp; header blind sudah terisi otomatis).<br/>' +\n        '2. Buka <b>Chrome Side Panel Extension DAS Kalibrasi</b> dan login menggunakan <code>' + esc(plan.technicianEmail) + '</code>.<br/>' +\n        '3. Isi pengukuran di tab <code>worksheet data</code>, jalankan <b>Pre-Audit KAN</b> &amp; <b>Generate 8 Tab</b>, lalu klik <b>Submit ke Manager Mutu</b>.' +\n      '</div>' +\n      '<div style=\"margin-top:16px;padding-top:12px;border-top:1px solid #e2e8f0;font-size:11px;color:#94a3b8;\">' +\n        'Audit Ledger Event #' + esc(linkRes.body?.audit_event_id ?? '-') + ' · Spreadsheet ID: ' + esc(evalRes.newSpreadsheetId) +\n      '</div>' +\n    '</div>' +\n  '</div>';\n\nreturn [{\n  json: {\n    linkedOk,\n    linkResBody: linkRes.body || null,\n    shouldSendEmail,\n    emailTo: plan.technicianEmail || null,\n    emailSubject,\n    emailHtml,\n    emailSkipReason: shouldSendEmail\n      ? null\n      : (!linkedOk\n          ? 'Link ke Supabase gagal sehingga email dibatalkan'\n          : (!plan.sendEmailRequested\n              ? 'sendEmail dinonaktifkan pada request'\n              : (plan.shareSkipReason || 'Teknisi belum memiliki email real'))),\n    sharedWith: linkMeta.sharedWith,\n    shareWarning: linkMeta.shareWarning,\n  },\n}];"
+      }
+    },
+    {
+      "id": "wp-if-email",
+      "name": "Should Send Dispatch Email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        4080,
+        -120
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "should-email",
+              "leftValue": "={{ $json.shouldSendEmail }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "wp-send-email",
+      "name": "Send Dispatch Email (SMTP)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        4320,
+        -220
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "smtp": {
+          "id": "0d6DmjmZNgFwOyLb",
+          "name": "SMTP account"
+        }
+      },
+      "parameters": {
+        "fromEmail": "DAS Kalibrasi <work.bobbyhartanto@gmail.com>",
+        "toEmail": "={{ $json.emailTo }}",
+        "subject": "={{ $json.emailSubject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.emailHtml }}",
+        "options": {
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "wp-final-res",
+      "name": "Build Final Provision Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4560,
+        -120
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const plan = $('Build Copy Plan').first().json;\nconst evalRes = $('Evaluate Optional Share').first().json;\nconst emailPrep = $('Prepare Dispatch Email').first().json;\nconst incoming = $input.first().json || {};\n\nlet emailSent = false;\nlet emailMessageId = null;\nlet emailWarning = emailPrep.emailSkipReason || null;\n\nif (emailPrep.shouldSendEmail) {\n  if (incoming.error) {\n    emailSent = false;\n    emailWarning = 'Gagal kirim SMTP ke ' + emailPrep.emailTo + ': ' + (incoming.error.message || JSON.stringify(incoming.error));\n  } else if (incoming.messageId || (Array.isArray(incoming.accepted) && incoming.accepted.length > 0)) {\n    emailSent = true;\n    emailMessageId = incoming.messageId || null;\n    emailWarning = null;\n  } else {\n    emailSent = false;\n    emailWarning = 'Respons SMTP tidak terduga: ' + JSON.stringify(incoming);\n  }\n}\n\nconst linkedOk = Boolean(emailPrep.linkedOk);\n\nreturn [{\n  json: {\n    httpStatus: linkedOk ? 200 : 500,\n    ok: linkedOk,\n    status: linkedOk ? 'created' : 'partial_error',\n    itemId: plan.itemId,\n    noOrder: plan.noOrder,\n    sheetRowNumber: plan.sheetRowNumber,\n    instrumentName: plan.instrumentName,\n    lingkupCode: plan.lingkupCode,\n    ikCode: plan.ikCode,\n    assignedTechnicianName: plan.assignedTechnicianName,\n    spreadsheetId: evalRes.newSpreadsheetId,\n    spreadsheetUrl: evalRes.driveUrl,\n    fileName: evalRes.fileName,\n    folderId: plan.targetFolderId,\n    folderName: plan.targetFolderName,\n    templateId: plan.templateSpreadsheetId,\n    usedFallbackTemplate: plan.usedFallbackTemplate,\n    blindHeaderApplied: evalRes.blindHeaderApplied,\n    blindHeaderWarning: evalRes.blindHeaderWarning,\n    updatedCells: evalRes.updatedCells,\n    sharedWith: emailPrep.sharedWith,\n    shareWarning: emailPrep.shareWarning,\n    emailSent,\n    emailTo: emailSent ? emailPrep.emailTo : null,\n    emailMessageId,\n    emailWarning,\n    evidenceId: emailPrep.linkResBody?.evidence_id || null,\n    auditEventId: emailPrep.linkResBody?.audit_event_id || null,\n    linkError: linkedOk ? null : (emailPrep.linkResBody || null),\n  },\n}];"
       }
     },
     {
@@ -491,7 +565,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        4100,
+        4820,
         120
       ],
       "parameters": {
@@ -713,6 +787,46 @@
       ]
     },
     "Link Worksheet in Supabase": {
+      "main": [
+        [
+          {
+            "node": "Prepare Dispatch Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Dispatch Email": {
+      "main": [
+        [
+          {
+            "node": "Should Send Dispatch Email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Should Send Dispatch Email?": {
+      "main": [
+        [
+          {
+            "node": "Send Dispatch Email (SMTP)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Final Provision Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Dispatch Email (SMTP)": {
       "main": [
         [
           {

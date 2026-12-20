@@ -393,6 +393,9 @@ async function provisionBlindWorksheet(
   status?: string;
   spreadsheetId?: string;
   folderName?: string;
+  sharedWith?: string | null;
+  emailSent?: boolean;
+  emailTo?: string | null;
   message?: string;
 }> {
   provisioningItemId.value = job.id;
@@ -400,7 +403,7 @@ async function provisionBlindWorksheet(
     const res = await fetch(`${N8N_WEBHOOK_BASE}/kalibrasi/despatch/provision-worksheet`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ itemId: job.id, forceRecreate }),
+      body: JSON.stringify({ itemId: job.id, forceRecreate, sendEmail: true }),
     });
     const data = (await res.json().catch(() => ({}))) as {
       ok?: boolean;
@@ -408,6 +411,9 @@ async function provisionBlindWorksheet(
       spreadsheetId?: string;
       folderName?: string;
       fileName?: string;
+      sharedWith?: string | null;
+      emailSent?: boolean;
+      emailTo?: string | null;
       message?: string;
       driveError?: { message?: string };
     };
@@ -435,10 +441,14 @@ async function provisionBlindWorksheet(
     }
 
     if (!silentToast) {
+      const extraParts: string[] = [];
+      if (data.sharedWith) extraParts.push(`Share Drive → ${data.sharedWith}`);
+      if (data.emailSent && data.emailTo) extraParts.push(`Email terkirim → ${data.emailTo}`);
+      const extra = extraParts.length ? ` · ${extraParts.join(' · ')}` : '';
       showToast(
         data.status === 'existing'
           ? `📄 Blind Sheet sudah tersedia untuk ${job.no_order} #${job.sheet_row_number}.`
-          : `✓ Blind Google Sheet dibuat (${data.folderName || '07_Worksheet'}): ${data.fileName || data.spreadsheetId}`
+          : `✓ Blind Sheet dibuat (${data.folderName || '07_Worksheet'})${extra}`
       );
     }
     return {
@@ -446,6 +456,9 @@ async function provisionBlindWorksheet(
       status: data.status,
       spreadsheetId: data.spreadsheetId,
       folderName: data.folderName,
+      sharedWith: data.sharedWith,
+      emailSent: data.emailSent,
+      emailTo: data.emailTo,
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -504,7 +517,10 @@ async function confirmDespatchModal() {
     if (autoProvisionSheet.value && !job.worksheet_spreadsheet_id) {
       const prov = await provisionBlindWorksheet(job, false, true);
       if (prov.ok) {
-        sheetNote = ` · Blind Sheet siap (${prov.folderName || '07_Worksheet'})`;
+        const delivery: string[] = [`Blind Sheet siap (${prov.folderName || '07_Worksheet'})`];
+        if (prov.sharedWith) delivery.push(`Share Drive → ${prov.sharedWith}`);
+        if (prov.emailSent && prov.emailTo) delivery.push(`Email terkirim → ${prov.emailTo}`);
+        sheetNote = ` · ${delivery.join(' · ')}`;
       } else {
         sheetNote = ' · ⚠ Blind Sheet gagal dibuat otomatis (klik "+ Buat Blind Sheet" pada kartu)';
         error.value = `Penugasan tersimpan, tetapi auto-provision Blind Sheet gagal: ${prov.message}`;
@@ -1238,10 +1254,10 @@ async function resetAllInOrder() {
                 />
                 <span>
                   <span class="block font-bold text-slate-800">
-                    Otomatis buat Blind Google Sheet Worksheet (n8n Drive OAuth2)
+                    Otomatis buat Blind Google Sheet, Share Editor &amp; kirim Email Tiket Kerja (n8n)
                   </span>
                   <span class="block text-[11px] text-slate-500">
-                    Menyalin template IK lengkap (<code>worksheet data</code>, <code>ANALISA</code>, <code>cmc</code>) ke folder <code>07_Worksheet/&lt;Lingkup&gt;</code> dengan <code>No Order</code> terisi otomatis &amp; nama pemilik disensor <b>[BLIND]</b> (§4.1).
+                    Menyalin template IK lengkap (<code>worksheet data</code>, <code>ANALISA</code>, <code>cmc</code>) ke <code>07_Worksheet/&lt;Lingkup&gt;</code>, mengisi <code>No Order</code> + header <b>[BLIND]</b> (§4.1), share Editor &amp; kirim email ke teknisi.
                   </span>
                 </span>
               </label>
