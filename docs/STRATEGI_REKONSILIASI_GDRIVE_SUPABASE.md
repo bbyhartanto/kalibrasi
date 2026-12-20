@@ -149,6 +149,27 @@ Pada level produksi menggunakan **Google Workspace Business Standard (Shared Dri
 
 ---
 
+## 4A. Kebijakan Zero-Trust Manager Teknik & Business Continuity (*System Shutdown Fallback*)
+
+### 1. Zero-Trust untuk Manager Teknik (`DESPATCHMENT`)
+- **Tanpa Tombol "Buat Ulang" di UI `/despatch`:** 1 item alat = 1 Blind Google Sheet resmi (*idempotent*). Menghilangkan tombol *recreate* mencegah pembuatan file ganda/usang oleh manusia.
+- **Tanpa Akses Folder Google Drive Master (`KALIBRASI`):** Email Manager Teknik **tidak pernah** dapat memicu pembuatan dokumen langsung di Drive master (seluruh pembuatan file dilakukan oleh robot n8n / Service Account).
+- **Navigasi 100% melalui Web App (`das.tempa.dev`):**
+  - Pemantauan antrian, beban teknisi, countdown target, & status progres (`ASSIGNED → IN_PROGRESS → SUBMITTED_FOR_QA → CERT_APPROVED`) dilakukan di `/despatch` & `/orders`.
+  - Peninjauan angka hasil kalibrasi & 8 guardrail Pre-Audit KAN ditampilkan dari `calibration_results_summary` / preview PDF (atau izin **`reader` / `commenter` per-file** jika diperlukan — tanpa akses folder induk).
+
+### 2. Business Continuity / Graceful Degradation (Jika n8n atau Supabase Shutdown)
+Keunggulan strategis arsitektur **Spreadsheet-Native** `n8n-kalibrasi` adalah **Zero Vendor Lock-in** dan ketahanan operasional 100% saat terjadi gangguan sistem (*Disaster Recovery*):
+- **Tetap Beroperasi Manual 100% di Google Drive:** Karena Super Admin / Organisasi adalah pemilik penuh Google Drive (`KALIBRASI` / Shared Drive `KALIBRASI_DAS`), apabila VPS n8n, Supabase, atau Cloudflare suatu saat *shutdown*, **Super Admin tetap dapat membuat worksheet dari nol secara manual langsung di Google Drive**:
+  1. Salin master template IK dari `00_MASTER_REFERENCE/` ke `YYYY/MM_Month/07_Worksheet/<Lingkup>/`.
+  2. Bagikan akses Editor ke teknisi — seluruh **100% rumus live Google Sheets** (`worksheet data`, `ANALISA`, `cmc`, `Hal 1`, `Hal 2`) tetap berjalan penuh tanpa bergantung pada n8n.
+  3. Cetak/ekspor PDF sertifikat manual ke `06_Sertifikat_Final/` dan catat di `Monitoring_Order_YYYY_MM`.
+- **Rekonsiliasi Otomatis Saat Sistem Pulih (*Recovery*):**
+  1. Begitu n8n aktif kembali, `KalReconciler001` otomatis menyinkronkan seluruh baris baru/edit dari `Monitoring_Order_YYYY_MM` ke Supabase.
+  2. File worksheet yang dibuat manual oleh Super Admin selama downtime akan terdeteksi oleh `KalDriveWatchdog`, lalu Super Admin cukup memilih aksi **"Adopt / Tautkan ke Order Item"** di `/audit` agar file tersebut resmi masuk `calibration_order_items.worksheet_spreadsheet_id` & `audit_ledger_events` (dicatat dengan sumber `manual_recovery`).
+
+---
+
 ## 5. Rencana Implementasi Bertahap (Prioritas P0 → P2)
 
 | Prioritas | Lingkup Implementasi | File / Komponen Target | Estimasi |

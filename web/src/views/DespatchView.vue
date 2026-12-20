@@ -386,7 +386,6 @@ function sheetUrl(spreadsheetId: string): string {
 
 async function provisionBlindWorksheet(
   job: DespatchJob,
-  forceRecreate = false,
   silentToast = false
 ): Promise<{
   ok: boolean;
@@ -403,7 +402,7 @@ async function provisionBlindWorksheet(
     const res = await fetch(`${N8N_WEBHOOK_BASE}/kalibrasi/despatch/provision-worksheet`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ itemId: job.id, forceRecreate, sendEmail: true }),
+      body: JSON.stringify({ itemId: job.id, sendEmail: true }),
     });
     const data = (await res.json().catch(() => ({}))) as {
       ok?: boolean;
@@ -515,7 +514,7 @@ async function confirmDespatchModal() {
 
     let sheetNote = '';
     if (autoProvisionSheet.value && !job.worksheet_spreadsheet_id) {
-      const prov = await provisionBlindWorksheet(job, false, true);
+      const prov = await provisionBlindWorksheet(job, true);
       if (prov.ok) {
         const delivery: string[] = [`Blind Sheet siap (${prov.folderName || '07_Worksheet'})`];
         if (prov.sharedWith) delivery.push(`Share Drive → ${prov.sharedWith}`);
@@ -1039,7 +1038,7 @@ async function resetAllInOrder() {
                     type="button"
                     :disabled="provisioningItemId === job.id"
                     class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-50 hover:bg-cyan-100 text-cyan-900 border border-cyan-200 font-semibold cursor-pointer disabled:opacity-60"
-                    @click.stop="provisionBlindWorksheet(job, false)"
+                    @click.stop="provisionBlindWorksheet(job)"
                   >
                     {{ provisioningItemId === job.id ? '⏳ Membuat Sheet...' : '+ Buat Blind Sheet' }}
                   </button>
@@ -1236,14 +1235,6 @@ async function resetAllInOrder() {
                   >
                     Buka Sheet ↗
                   </a>
-                  <button
-                    type="button"
-                    :disabled="provisioningItemId === pendingJob.id"
-                    class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-semibold text-slate-700 cursor-pointer disabled:opacity-60"
-                    @click="provisionBlindWorksheet(pendingJob, true)"
-                  >
-                    {{ provisioningItemId === pendingJob.id ? 'Menyalin...' : 'Buat Ulang' }}
-                  </button>
                 </div>
               </div>
               <label v-else class="flex items-start gap-2.5 cursor-pointer select-none">
