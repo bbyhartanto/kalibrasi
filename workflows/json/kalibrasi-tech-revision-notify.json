@@ -1,0 +1,210 @@
+{
+  "id": "KalTechRevMail1",
+  "name": "[CORE] Revision Request Email to Technician",
+  "active": true,
+  "nodes": [
+    {
+      "id": "tr-webhook-1",
+      "name": "POST Notify Technician Revision",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [0, 120],
+      "webhookId": "kalibrasi-tech-notify-revision-1",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "kalibrasi/tech/notify-revision",
+        "authentication": "none",
+        "responseMode": "responseNode",
+        "options": { "allowedOrigins": "*" }
+      }
+    },
+    {
+      "id": "tr-parse",
+      "name": "Parse Revision Notify Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [240, 120],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const raw = $input.first().json || {};\nconst body = raw.body && typeof raw.body === 'object' ? raw.body : raw;\nconst itemId = String(body.itemId ?? body.item_id ?? '').trim();\nconst notes = String(body.notes ?? '').trim();\nconst reviewerName = String(body.reviewerName ?? '').trim();\nconst uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nif (!uuidRe.test(itemId)) {\n  return [{ json: { valid: false, httpStatus: 400, ok: false, message: 'itemId wajib UUID valid.' } }];\n}\nreturn [{ json: { valid: true, itemId, notes, reviewerName } }];"
+      }
+    },
+    {
+      "id": "tr-if-valid",
+      "name": "Is Request Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [480, 120],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [
+            {
+              "id": "req-valid",
+              "leftValue": "={{ $json.valid }}",
+              "operator": { "type": "boolean", "operation": "true" },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "tr-fetch",
+      "name": "Fetch Blind Revision Context (Supabase)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [720, 40],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "KalSupaSyncAuth1",
+          "name": "Kalibrasi Supabase Reconciler Auth"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "https://dxbgvrvwjdrrhqmjwqqk.supabase.co/rest/v1/rpc/rpc_get_item_for_revision_email",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "sb_publishable_oVc9PIPFo70SMFTehqAHvQ_DdDMKx6B" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Accept", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_item_id: $json.itemId }) }}",
+        "options": {
+          "response": { "response": { "fullResponse": true, "neverError": true } },
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "tr-build-email",
+      "name": "Build Technician Revision Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 40],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const req = $('Parse Revision Notify Request').first().json;\nconst res = $input.first().json || {};\nif ((res.statusCode || 200) >= 400 || !res.body?.item) {\n  return [{\n    json: {\n      shouldSend: false,\n      httpStatus: res.statusCode >= 400 ? res.statusCode : 404,\n      ok: false,\n      message: res.body?.message || 'Item tidak ditemukan di Supabase.',\n    },\n  }];\n}\n\nconst item = res.body.item;\nconst rev = res.body.revision || {};\nconst revisionNotes = req.notes || String(rev.notes || '').trim();\nconst reviewerName = req.reviewerName || String(rev.reviewer_name || 'Manager Teknik').trim();\n\nif (!revisionNotes) {\n  return [{\n    json: {\n      shouldSend: false,\n      httpStatus: 400,\n      ok: false,\n      message: 'Catatan revisi wajib diisi sebelum mengirim email revisi.',\n    },\n  }];\n}\n\nconst techEmail = String(item.technician_email || '').trim().toLowerCase();\nconst isSimulated = /\\.(sim|local|test|example|invalid)$/i.test(techEmail);\nconst isRealEmail = Boolean(techEmail && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(techEmail) && !isSimulated);\n\nif (!isRealEmail) {\n  return [{\n    json: {\n      shouldSend: false,\n      httpStatus: 200,\n      ok: true,\n      emailSent: false,\n      message: techEmail ? 'Email simulasi (' + techEmail + ') dilewati.' : 'Teknisi belum memiliki alamat email.',\n    },\n  }];\n}\n\nconst esc = (v) => String(v ?? '')\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;')\n  .replace(/\"/g, '&quot;');\n\nconst sheetUrl = item.worksheet_spreadsheet_id\n  ? 'https://docs.google.com/spreadsheets/d/' + item.worksheet_spreadsheet_id + '/edit'\n  : null;\n\nconst subject = '[DAS Kalibrasi] PERLU REVISI: ' + item.no_order + ' #' + item.sheet_row_number + ' — ' + (item.ik_code || item.lingkup_code || 'Worksheet');\nconst html =\n  '<div style=\"font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;max-width:600px;margin:0 auto;color:#0f172a;background:#f8fafc;padding:24px;\">' +\n    '<div style=\"background:#9a3412;color:#ffffff;padding:20px 24px;border-radius:14px 14px 0 0;\">' +\n      '<div style=\"font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#fed7aa;font-weight:700;\">PT. DIGITAL AKURASI SISTEM · PERMINTAAN REVISI (ISO/IEC 17025 §7.10 &amp; §4.1 BLIND)</div>' +\n      '<h1 style=\"margin:6px 0 0;font-size:19px;\">Pekerjaan Kalibrasi Memerlukan Revisi</h1>' +\n    '</div>' +\n    '<div style=\"background:#ffffff;padding:24px;border:1px solid #e2e8f0;border-top:none;border-radius:0 0 14px 14px;\">' +\n      '<p style=\"margin:0 0 14px;font-size:14px;\">Halo <b>' + esc(item.assigned_technician_name || 'Teknisi') + '</b>,</p>' +\n      '<p style=\"margin:0 0 16px;font-size:13px;color:#475569;line-height:1.5;\"><b>' + esc(reviewerName) + '</b> meminta revisi terhadap hasil kalibrasi Anda sebelum dapat disetujui. Mohon perbaiki sesuai catatan berikut:</p>' +\n      '<div style=\"background:#fffbeb;border:2px solid #f59e0b;border-radius:10px;padding:14px 16px;margin-bottom:20px;\">' +\n        '<div style=\"font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:#b45309;margin-bottom:6px;\">📌 Catatan Revisi dari ' + esc(reviewerName) + '</div>' +\n        '<div style=\"font-size:14px;font-weight:600;color:#78350f;line-height:1.55;white-space:pre-wrap;\">' + esc(revisionNotes) + '</div>' +\n      '</div>' +\n      '<table style=\"width:100%;border-collapse:collapse;font-size:13px;margin-bottom:20px;border:1px solid #e2e8f0;\">' +\n        '<tr style=\"background:#f8fafc;\"><td style=\"padding:9px 12px;color:#64748b;width:38%;border-bottom:1px solid #e2e8f0;\">No Order / Baris</td><td style=\"padding:9px 12px;font-weight:700;font-family:monospace;border-bottom:1px solid #e2e8f0;\">' + esc(item.no_order) + ' (Row #' + esc(item.sheet_row_number) + ')</td></tr>' +\n        '<tr><td style=\"padding:9px 12px;color:#64748b;border-bottom:1px solid #e2e8f0;\">Nama Alat</td><td style=\"padding:9px 12px;font-weight:700;border-bottom:1px solid #e2e8f0;\">' + esc(item.instrument_name) + '</td></tr>' +\n        '<tr style=\"background:#f8fafc;\"><td style=\"padding:9px 12px;color:#64748b;border-bottom:1px solid #e2e8f0;\">Lingkup / Metode IK</td><td style=\"padding:9px 12px;border-bottom:1px solid #e2e8f0;\"><b>' + esc(item.lingkup_code || '-') + '</b> · ' + esc(item.ik_code || '-') + '</td></tr>' +\n        '<tr><td style=\"padding:9px 12px;color:#64748b;\">Identitas Pemilik</td><td style=\"padding:9px 12px;color:#0f766e;font-weight:700;\">[BLIND — Disensor sesuai ISO/IEC 17025 §4.1]</td></tr>' +\n      '</table>' +\n      (sheetUrl\n        ? '<div style=\"text-align:center;margin:22px 0;\"><a href=\"' + esc(sheetUrl) + '\" style=\"display:inline-block;background:#d97706;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 24px;border-radius:10px;\">📄 Buka Blind Worksheet untuk Revisi</a></div>'\n        : '') +\n      '<div style=\"font-size:11.5px;color:#64748b;line-height:1.5;border-top:1px solid #e2e8f0;padding-top:12px;\">' +\n        'Setelah koreksi selesai pada tab <code>worksheet data</code>, jalankan ulang <b>Pre-Audit KAN</b> &amp; <b>Generate 8 Tab</b> melalui Chrome Extension, lalu klik <b>✓ Selesai &amp; Kirim Email ke Manager Teknik</b>.' +\n      '</div>' +\n    '</div>' +\n  '</div>';\n\nreturn [{\n  json: {\n    shouldSend: true,\n    emailTo: techEmail,\n    technicianName: item.assigned_technician_name,\n    reviewerName,\n    revisionNotes,\n    subject,\n    html,\n  },\n}];"
+      }
+    },
+    {
+      "id": "tr-if-send",
+      "name": "Should Send Revision Email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [1200, 40],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [
+            {
+              "id": "should-send",
+              "leftValue": "={{ $json.shouldSend }}",
+              "operator": { "type": "boolean", "operation": "true" },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "tr-send-email",
+      "name": "Send Revision Email (SMTP)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1440, -60],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "smtp": { "id": "0d6DmjmZNgFwOyLb", "name": "SMTP account" }
+      },
+      "parameters": {
+        "fromEmail": "DAS Kalibrasi <work.bobbyhartanto@gmail.com>",
+        "toEmail": "={{ $json.emailTo }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": { "appendAttribution": false }
+      }
+    },
+    {
+      "id": "tr-resp-code",
+      "name": "Build Revision Notify Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1680, -60],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const prep = $('Build Technician Revision Email').first().json;\nconst res = $input.first().json || {};\nconst sent = Boolean(!res.error && (res.messageId || (Array.isArray(res.accepted) && res.accepted.length > 0)));\nreturn [{\n  json: {\n    httpStatus: 200,\n    ok: true,\n    emailSent: sent,\n    emailTo: sent ? prep.emailTo : null,\n    technicianName: prep.technicianName,\n    reviewerName: prep.reviewerName,\n    revisionNotes: prep.revisionNotes,\n    messageId: res.messageId || null,\n    error: res.error ? (res.error.message || JSON.stringify(res.error)) : null,\n  },\n}];"
+      }
+    },
+    {
+      "id": "tr-respond",
+      "name": "Respond Revision Notify JSON",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [1940, 120],
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {
+          "responseCode": "={{ $json.httpStatus || 200 }}",
+          "responseHeaders": {
+            "entries": [
+              { "name": "Access-Control-Allow-Origin", "value": "*" },
+              { "name": "Access-Control-Allow-Methods", "value": "POST, OPTIONS" },
+              { "name": "Access-Control-Allow-Headers", "value": "Content-Type, Authorization" }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "POST Notify Technician Revision": {
+      "main": [[{ "node": "Parse Revision Notify Request", "type": "main", "index": 0 }]]
+    },
+    "Parse Revision Notify Request": {
+      "main": [[{ "node": "Is Request Valid?", "type": "main", "index": 0 }]]
+    },
+    "Is Request Valid?": {
+      "main": [
+        [{ "node": "Fetch Blind Revision Context (Supabase)", "type": "main", "index": 0 }],
+        [{ "node": "Respond Revision Notify JSON", "type": "main", "index": 0 }]
+      ]
+    },
+    "Fetch Blind Revision Context (Supabase)": {
+      "main": [[{ "node": "Build Technician Revision Email", "type": "main", "index": 0 }]]
+    },
+    "Build Technician Revision Email": {
+      "main": [[{ "node": "Should Send Revision Email?", "type": "main", "index": 0 }]]
+    },
+    "Should Send Revision Email?": {
+      "main": [
+        [{ "node": "Send Revision Email (SMTP)", "type": "main", "index": 0 }],
+        [{ "node": "Respond Revision Notify JSON", "type": "main", "index": 0 }]
+      ]
+    },
+    "Send Revision Email (SMTP)": {
+      "main": [[{ "node": "Build Revision Notify Response", "type": "main", "index": 0 }]]
+    },
+    "Build Revision Notify Response": {
+      "main": [[{ "node": "Respond Revision Notify JSON", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Jakarta",
+    "executionOrder": "v1"
+  }
+}

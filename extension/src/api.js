@@ -116,3 +116,8 @@ export async function notifyManagerTechSubmitted({ itemId }) {
   const techBase = await getTechBase();
   return postUrl(`${techBase}/notify-submitted`, { itemId });
 }
+
+export async function notifyTechnicianRevision({ itemId, notes, reviewerName }) {
+  const techBase = await getTechBase();
+  return postUrl(`${techBase}/notify-revision`, { itemId, notes, reviewerName });
+}

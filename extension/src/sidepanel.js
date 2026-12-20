@@ -15,6 +15,7 @@ import {
   runPreAuditCheck,
   publishQaCertificate,
   notifyManagerTechSubmitted,
+  notifyTechnicianRevision,
 } from './api.js';
 import {
   DAS_WEB_URL,
@@ -684,7 +685,18 @@ function renderQaQueue() {
     const notesInput = document.createElement('input');
     notesInput.type = 'text';
     notesInput.className = 'qa-notes-input';
-    notesInput.placeholder = 'Catatan QA / alasan revisi (opsional)...';
+    notesInput.placeholder = 'Catatan QA (WAJIB diisi jika memilih Revisi — §7.10)...';
+
+    const notesErr = document.createElement('div');
+    notesErr.className = 'qa-notes-err-msg hidden';
+
+    notesInput.addEventListener('input', () => {
+      if (notesInput.value.trim()) {
+        notesInput.classList.remove('qa-notes-error');
+        notesErr.classList.add('hidden');
+        notesErr.textContent = '';
+      }
+    });
 
     const actions = document.createElement('div');
     actions.className = 'job-actions';
@@ -748,12 +760,29 @@ function renderQaQueue() {
       const btnRev = document.createElement('button');
       btnRev.type = 'button';
       btnRev.className = 'btn btn-ghost';
-      btnRev.textContent = '↩ Revisi';
+      btnRev.textContent = '↩ Revisi & Email';
       btnRev.addEventListener('click', async () => {
-        await handleQaDecision(job, 'REVISION', notesInput.value);
+        const trimmed = notesInput.value.trim();
+        if (!trimmed) {
+          notesInput.classList.add('qa-notes-error');
+          notesErr.textContent = '⚠ Alasan revisi wajib diisi sebelum dikirim ke teknisi (§7.10).';
+          notesErr.classList.remove('hidden');
+          notesInput.focus();
+          addLog('⚠ Alasan revisi wajib diisi sebelum mengirim permintaan revisi (§7.10).', 'err');
+          return;
+        }
+        btnRev.disabled = true;
+        btnRev.textContent = 'Mengirim revisi...';
+        try {
+          await handleQaDecision(job, 'REVISION', trimmed);
+        } finally {
+          btnRev.disabled = false;
+          btnRev.textContent = '↩ Revisi & Email';
+        }
       });
 
       card.appendChild(notesInput);
+      card.appendChild(notesErr);
       actions.appendChild(btnApprove);
       actions.appendChild(btnRev);
     }
@@ -830,15 +859,36 @@ async function handlePublishFinalPdf(job) {
 
 async function handleQaDecision(job, decision, notes) {
   try {
-    const res = await submitQaReview(job.id, decision, notes);
+    const trimmedNotes = (notes || '').trim();
+    if (decision === 'REVISION' && !trimmedNotes) {
+      addLog('⚠ Alasan revisi wajib diisi sebelum mengirim permintaan revisi (§7.10).', 'err');
+      return;
+    }
+    const res = await submitQaReview(job.id, decision, trimmedNotes || null);
     addLog(
       decision === 'APPROVE'
         ? `✓ Sertifikat "${job.instrument_name}" APPROVED (${res.cert_no || '-'}, §7.8) · Audit #${res.audit_event_id}`
-        : `↩ "${job.instrument_name}" dikembalikan untuk REVISI · Audit #${res.audit_event_id}`,
+        : `↩ "${job.instrument_name}" dikembalikan untuk REVISI · Audit #${res.audit_event_id}. Mengirim email catatan revisi ke teknisi...`,
       decision === 'APPROVE' ? 'ok' : 'info'
     );
     if (decision === 'APPROVE' && job.worksheet_spreadsheet_id) {
       await handlePublishFinalPdf(job);
+    } else if (decision === 'REVISION') {
+      try {
+        const mail = await notifyTechnicianRevision({
+          itemId: job.id,
+          notes: trimmedNotes,
+          reviewerName: res.reviewer_name || state.profile?.full_name || '',
+        });
+        if (mail?.emailSent) {
+          addLog(`📧 Email catatan revisi terkirim ke ${mail.emailTo} (${mail.technicianName || 'Teknisi'}).`, 'ok');
+        } else {
+          addLog(`ℹ Email revisi dilewati: ${mail?.message || 'tidak ada email teknisi'}`, 'info');
+        }
+      } catch (mailErr) {
+        addLog(`⚠ Status REVISI tersimpan, tetapi kirim email teknisi gagal: ${mailErr.message}`, 'err');
+      }
+      await loadExtensionContext();
     } else {
       await loadExtensionContext();
     }

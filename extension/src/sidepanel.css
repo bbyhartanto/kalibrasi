@@ -980,6 +980,18 @@ code {
   font-family: inherit;
 }
 
+.qa-notes-input.qa-notes-error {
+  border-color: #dc2626;
+  background: #fef2f2;
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.14);
+}
+
+.qa-notes-err-msg {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #b91c1c;
+}
+
 .active-job-card {
   border-color: #7dd3fc;
   background: #f0f9ff;

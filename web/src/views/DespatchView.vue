@@ -25,6 +25,8 @@ const provisioningItemId = ref<string | null>(null);
 const approvingItemId = ref<string | null>(null);
 const submittingModal = ref(false);
 const reviewNotes = ref('');
+const showRevisionForm = ref(false);
+const revisionError = ref<string | null>(null);
 const error = ref<string | null>(null);
 const toast = ref<string | null>(null);
 
@@ -374,6 +376,8 @@ function openJobModal(job: DespatchJob, preselectedTech?: TechnicianProfile | nu
 
   autoProvisionSheet.value = !job.worksheet_spreadsheet_id;
   reviewNotes.value = '';
+  showRevisionForm.value = false;
+  revisionError.value = null;
 
   modalRef.value?.showModal();
 }
@@ -381,6 +385,8 @@ function openJobModal(job: DespatchJob, preselectedTech?: TechnicianProfile | nu
 function closeModal() {
   modalRef.value?.close();
   pendingJob.value = null;
+  showRevisionForm.value = false;
+  revisionError.value = null;
 }
 
 function sheetUrl(spreadsheetId: string): string {
@@ -472,19 +478,29 @@ async function provisionBlindWorksheet(
 }
 
 async function reviewAndPublishJob(job: DespatchJob, decision: 'APPROVE' | 'REVISION') {
+  const trimmedNotes = reviewNotes.value.trim();
+  if (decision === 'REVISION' && !trimmedNotes) {
+    showRevisionForm.value = true;
+    revisionError.value =
+      'Alasan / catatan revisi wajib diisi agar teknisi mengetahui bagian yang harus diperbaiki (ISO/IEC 17025 §7.10).';
+    return;
+  }
+
   approvingItemId.value = job.id;
   error.value = null;
+  revisionError.value = null;
   try {
     const { data, error: rpcErr } = await supabase.rpc('rpc_qa_review_job', {
       p_item_id: job.id,
       p_decision: decision,
-      p_notes: reviewNotes.value || null,
+      p_notes: trimmedNotes || null,
     });
     if (rpcErr) throw rpcErr;
 
     const res = data as {
       ledger_stage?: string;
       cert_no?: string;
+      reviewer_name?: string;
       order_lifecycle_status?: string;
       order_completed_count?: number;
       order_total_active?: number;
@@ -492,6 +508,7 @@ async function reviewAndPublishJob(job: DespatchJob, decision: 'APPROVE' | 'REVI
     };
 
     let pdfNote = '';
+    let revMailNote = '';
     let finalPdfUrl = job.final_pdf_url || null;
     if (decision === 'APPROVE' && job.worksheet_spreadsheet_id) {
       try {
@@ -515,6 +532,33 @@ async function reviewAndPublishJob(job: DespatchJob, decision: 'APPROVE' | 'REVI
       } catch (pubErr) {
         pdfNote = ` · ⚠ Approve tersimpan, n8n PDF belum terjangkau (${pubErr instanceof Error ? pubErr.message : String(pubErr)})`;
       }
+    } else if (decision === 'REVISION') {
+      try {
+        const revRes = await fetch(`${N8N_WEBHOOK_BASE}/kalibrasi/tech/notify-revision`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            itemId: job.id,
+            notes: trimmedNotes,
+            reviewerName: res.reviewer_name || undefined,
+          }),
+        });
+        const revData = (await revRes.json().catch(() => ({}))) as {
+          ok?: boolean;
+          emailSent?: boolean;
+          emailTo?: string | null;
+          message?: string;
+        };
+        if (revRes.ok && revData.emailSent && revData.emailTo) {
+          revMailNote = ` · 📧 Email catatan revisi terkirim ke ${revData.emailTo}`;
+        } else {
+          revMailNote = ` · ℹ Revisi tersimpan (${revData.message || 'email teknisi tidak dikirim'})`;
+        }
+      } catch (revErr) {
+        revMailNote = ` · ⚠ Revisi tersimpan, email teknisi gagal (${revErr instanceof Error ? revErr.message : String(revErr)})`;
+      }
+      showRevisionForm.value = false;
+      reviewNotes.value = '';
     }
 
     const idx = jobs.value.findIndex((j) => j.id === job.id);
@@ -545,7 +589,7 @@ async function reviewAndPublishJob(job: DespatchJob, decision: 'APPROVE' | 'REVI
     showToast(
       decision === 'APPROVE'
         ? `✓ "${job.instrument_name}" APPROVED (${res.cert_no || '-'}, §7.8)${pdfNote}${poolNote}`
-        : `↩ "${job.instrument_name}" dikembalikan ke teknisi untuk REVISI · Audit #${res.audit_event_id ?? '-'}`
+        : `↩ "${job.instrument_name}" dikembalikan ke teknisi untuk REVISI${revMailNote} · Audit #${res.audit_event_id ?? '-'}`
     );
     await fetchBoard(true);
   } catch (err) {
@@ -1123,6 +1167,12 @@ async function resetAllInOrder() {
                     >
                       🔔 Siap Approve
                     </span>
+                    <span
+                      v-else-if="job.ledger_stage === 'REVISION_REQUIRED'"
+                      class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 font-bold"
+                    >
+                      ↩ Perlu Revisi
+                    </span>
 
                     <a
                       v-if="job.final_pdf_url"
@@ -1415,13 +1465,7 @@ async function resetAllInOrder() {
                 </a>
               </div>
 
-              <div v-else class="space-y-2">
-                <input
-                  v-model="reviewNotes"
-                  type="text"
-                  placeholder="Catatan verifikasi / alasan revisi (opsional)..."
-                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
-                />
+              <div v-else class="space-y-2.5">
                 <div class="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
@@ -1434,11 +1478,71 @@ async function resetAllInOrder() {
                   <button
                     type="button"
                     :disabled="approvingItemId === pendingJob.id"
-                    class="px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-semibold cursor-pointer"
-                    @click="reviewAndPublishJob(pendingJob, 'REVISION')"
+                    class="px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors"
+                    :class="
+                      showRevisionForm
+                        ? 'border-amber-500 bg-amber-100 text-amber-950'
+                        : 'border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900'
+                    "
+                    @click="
+                      showRevisionForm = !showRevisionForm;
+                      revisionError = null;
+                    "
                   >
-                    ↩ Minta Revisi
+                    {{ showRevisionForm ? '✕ Tutup Form Revisi' : '↩ Minta Revisi' }}
                   </button>
+                </div>
+
+                <!-- Mandatory Revision Notes Drawer (§7.10) -->
+                <div
+                  v-if="showRevisionForm"
+                  class="rounded-xl border border-amber-300 bg-amber-50/80 p-3 space-y-2"
+                >
+                  <label for="m-revision-notes" class="block text-[11px] font-bold text-amber-950">
+                    Alasan / Catatan Revisi untuk Teknisi (Wajib — ISO/IEC 17025 §7.10)
+                    <span class="text-rose-600">*</span>
+                  </label>
+                  <textarea
+                    id="m-revision-notes"
+                    v-model="reviewNotes"
+                    rows="3"
+                    required
+                    placeholder="Contoh: Ulangi pengukuran titik 100g (deviasi melebihi MPE), lengkapi suhu ruang pada sel AC7..."
+                    class="w-full rounded-lg border bg-white px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                    :class="revisionError ? 'border-rose-400 ring-1 ring-rose-300' : 'border-amber-300'"
+                    @input="revisionError = null"
+                  />
+                  <div v-if="revisionError" class="text-[11px] font-semibold text-rose-700">
+                    ⚠ {{ revisionError }}
+                  </div>
+                  <div class="text-[10.5px] text-amber-900/80">
+                    Catatan ini dicatat permanen di Audit Ledger dan langsung dikirim via email (Mode Blind §4.1) beserta link Google Sheet ke teknisi pelaksana.
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      :disabled="!reviewNotes.trim() || approvingItemId === pendingJob.id"
+                      class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:bg-amber-300 disabled:cursor-not-allowed text-white text-xs font-semibold cursor-pointer"
+                      @click="reviewAndPublishJob(pendingJob, 'REVISION')"
+                    >
+                      {{
+                        approvingItemId === pendingJob.id
+                          ? 'Mengirim Email Revisi...'
+                          : '📧 Kirim Permintaan Revisi ke Teknisi'
+                      }}
+                    </button>
+                    <button
+                      type="button"
+                      :disabled="approvingItemId === pendingJob.id"
+                      class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer"
+                      @click="
+                        showRevisionForm = false;
+                        revisionError = null;
+                      "
+                    >
+                      Batal
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
