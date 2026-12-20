@@ -23,6 +23,7 @@ import {
   fetchExtensionContext,
   updateTechnicianJobStage,
   submitQaReview,
+  verifyActiveWorksheet,
 } from './supabaseAuth.js';
 
 const WORKBENCH_ROLES = ['SUPER_ADMIN', 'QUALITY_MANAGER', 'SUPERVISOR', 'TECHNICIAN'];
@@ -37,6 +38,7 @@ const state = {
   activeJobId: null,
   spreadsheetId: null,
   inspectData: null,
+  guardrail: null,
   busy: false,
 };
 
@@ -87,6 +89,7 @@ const el = {
   btnOpenOrdersWeb: document.getElementById('btnOpenOrdersWeb'),
 
   pageWorkbench: document.getElementById('pageWorkbench'),
+  guardrailBanner: document.getElementById('guardrailBanner'),
   activeJobCard: document.getElementById('activeJobCard'),
   activeJobTitle: document.getElementById('activeJobTitle'),
   activeJobMeta: document.getElementById('activeJobMeta'),
@@ -191,19 +194,159 @@ function setDot(mode) {
   el.connectionDot.className = `dot dot-${mode}`;
 }
 
+function isWriteLockedByGuardrail() {
+  if (!state.guardrail) return false;
+  return state.guardrail.allow_write === false;
+}
+
+function isSubmitLockedByGuardrail() {
+  if (!state.guardrail) return false;
+  return state.guardrail.allow_submit === false;
+}
+
+function applyGuardrailLocks() {
+  const writeLocked = state.busy || isWriteLockedByGuardrail();
+  const submitLocked = state.busy || isSubmitLockedByGuardrail();
+
+  if (el.btnCreateWorksheet) el.btnCreateWorksheet.disabled = writeLocked;
+  if (el.btnCreateReference) el.btnCreateReference.disabled = writeLocked;
+  if (el.btnRunPreAudit) el.btnRunPreAudit.disabled = writeLocked;
+  if (el.btnGenerateCert) el.btnGenerateCert.disabled = writeLocked;
+  if (el.btnSubmitForQa) el.btnSubmitForQa.disabled = submitLocked;
+  if (el.btnRefresh) el.btnRefresh.disabled = state.busy;
+
+  if (el.builderSteps) {
+    el.builderSteps.classList.toggle('steps-locked', isWriteLockedByGuardrail());
+  }
+}
+
+function hideGuardrailBanner() {
+  state.guardrail = null;
+  if (el.guardrailBanner) {
+    el.guardrailBanner.classList.add('hidden');
+    el.guardrailBanner.replaceChildren();
+  }
+  applyGuardrailLocks();
+}
+
+function renderGuardrailBanner(res) {
+  if (!el.guardrailBanner) return;
+  if (!res) {
+    hideGuardrailBanner();
+    return;
+  }
+
+  state.guardrail = res;
+  const verdict = res.verdict || 'UNCONTROLLED_COPY';
+
+  const metaByVerdict = {
+    VERIFIED_ACTIVE: {
+      cls: 'guardrail-verified',
+      title: '✓ Worksheet Resmi Terverifikasi',
+      badge: 'VERIFIED §7.5',
+    },
+    UNCONTROLLED_COPY: {
+      cls: 'guardrail-uncontrolled',
+      title: '⛔ Duplikat / Uncontrolled Copy Terdeteksi',
+      badge: 'DIBLOKIR §8.3',
+    },
+    SUPERSEDED_OR_LOCKED: {
+      cls: 'guardrail-locked',
+      title: '🔒 Rekaman Terkunci / Versi Usang (Read-Only)',
+      badge: 'LOCKED ALCOA+',
+    },
+    WRONG_TECHNICIAN: {
+      cls: 'guardrail-wrong',
+      title: '⚠ Bukan Tugas Akun Ini',
+      badge: 'RESTRICTED §6.2',
+    },
+    CHECKING: {
+      cls: 'guardrail-checking',
+      title: 'Memverifikasi identitas Sheet di Audit Ledger...',
+      badge: 'CHECKING',
+    },
+  };
+
+  const meta = metaByVerdict[verdict] || metaByVerdict.UNCONTROLLED_COPY;
+  el.guardrailBanner.className = `card guardrail-card ${meta.cls}`;
+  el.guardrailBanner.replaceChildren();
+
+  const head = document.createElement('div');
+  head.className = 'guardrail-head';
+
+  const titleEl = document.createElement('div');
+  titleEl.className = 'guardrail-title';
+  titleEl.textContent = meta.title;
+
+  const badgeEl = document.createElement('span');
+  badgeEl.className = 'guardrail-badge';
+  badgeEl.textContent = meta.badge;
+
+  head.appendChild(titleEl);
+  head.appendChild(badgeEl);
+  el.guardrailBanner.appendChild(head);
+
+  if (res.reason) {
+    const reasonEl = document.createElement('div');
+    reasonEl.className = 'guardrail-reason';
+    reasonEl.textContent = res.reason;
+    el.guardrailBanner.appendChild(reasonEl);
+  }
+
+  const actions = document.createElement('div');
+  actions.className = 'guardrail-actions';
+
+  if (verdict === 'SUPERSEDED_OR_LOCKED' && res.official_spreadsheet_id) {
+    const btnOfficial = document.createElement('button');
+    btnOfficial.type = 'button';
+    btnOfficial.className = 'btn btn-primary btn-sm';
+    btnOfficial.textContent = '📄 Buka Sheet Resmi Terbaru';
+    btnOfficial.addEventListener('click', async () => {
+      await chrome.tabs.create({
+        url: `https://docs.google.com/spreadsheets/d/${res.official_spreadsheet_id}/edit`,
+      });
+    });
+    actions.appendChild(btnOfficial);
+  }
+
+  if (verdict === 'UNCONTROLLED_COPY') {
+    const suggested = Array.isArray(res.suggested_jobs) ? res.suggested_jobs : [];
+    for (const s of suggested.slice(0, 2)) {
+      if (!s.worksheet_spreadsheet_id) continue;
+      const btnOpen = document.createElement('button');
+      btnOpen.type = 'button';
+      btnOpen.className = 'btn btn-primary btn-sm';
+      btnOpen.textContent = `📄 Buka Resmi: ${s.no_order} #${s.sheet_row_number}`;
+      btnOpen.addEventListener('click', async () => {
+        state.activeJobId = s.id;
+        await chrome.tabs.create({
+          url: `https://docs.google.com/spreadsheets/d/${s.worksheet_spreadsheet_id}/edit`,
+        });
+      });
+      actions.appendChild(btnOpen);
+    }
+
+    if (state.profile?.role === 'TECHNICIAN') {
+      const btnTickets = document.createElement('button');
+      btnTickets.type = 'button';
+      btnTickets.className = 'btn btn-secondary btn-sm';
+      btnTickets.textContent = '← Kembali ke Tiket Saya';
+      btnTickets.addEventListener('click', () => setActivePage('tickets'));
+      actions.appendChild(btnTickets);
+    }
+  }
+
+  if (actions.childNodes.length > 0) {
+    el.guardrailBanner.appendChild(actions);
+  }
+
+  el.guardrailBanner.classList.remove('hidden');
+  applyGuardrailLocks();
+}
+
 function setBusy(isBusy, activeBtn = null, loadingLabel = '') {
   state.busy = isBusy;
-  const buttons = [
-    el.btnCreateWorksheet,
-    el.btnCreateReference,
-    el.btnRunPreAudit,
-    el.btnGenerateCert,
-    el.btnSubmitForQa,
-    el.btnRefresh,
-  ];
-  for (const b of buttons) {
-    if (b) b.disabled = isBusy;
-  }
+  applyGuardrailLocks();
   if (activeBtn) {
     if (isBusy) {
       activeBtn.dataset.origText = activeBtn.textContent;
@@ -866,6 +1009,7 @@ async function detectAndInspect(forceUrl = null) {
     el.sheetIdText.textContent = 'Buka spreadsheet dari Tiket Saya atau folder Drive KALIBRASI';
     el.tabPills.replaceChildren();
     hideDiagnostic();
+    hideGuardrailBanner();
     el.emptyState.classList.remove('hidden');
     el.builderSteps.classList.add('hidden');
     return;
@@ -876,6 +1020,36 @@ async function detectAndInspect(forceUrl = null) {
   el.sheetTitle.textContent = 'Memeriksa akses & tab sheet...';
   el.sheetIdText.textContent = sheetId;
   hideDiagnostic();
+  renderGuardrailBanner({
+    verdict: 'CHECKING',
+    allow_write: false,
+    allow_submit: false,
+    reason: `Mencocokkan ID ${sheetId.slice(0, 12)}… ke Supabase Audit Ledger.`,
+  });
+
+  // 1. Active-Tab Guardrail verification against Supabase SSOT (ISO/IEC 17025 §7.5 & §8.3)
+  try {
+    const guard = await verifyActiveWorksheet(sheetId);
+    renderGuardrailBanner(guard);
+    if (guard?.verdict === 'VERIFIED_ACTIVE' && guard.item?.id) {
+      state.activeJobId = guard.item.id;
+      renderActiveJobStrip();
+      addLog(
+        `✓ Active-Tab Guardrail: ${guard.item.no_order} #${guard.item.sheet_row_number} (${guard.item.ik_code || '-'}) terverifikasi resmi.`,
+        'ok'
+      );
+    } else if (guard?.verdict) {
+      addLog(`⛔ Guardrail (${guard.verdict}): ${guard.reason || 'Aksi dikunci.'}`, 'err');
+    }
+  } catch (guardErr) {
+    renderGuardrailBanner({
+      verdict: 'UNCONTROLLED_COPY',
+      allow_write: false,
+      allow_submit: false,
+      reason: `Gagal memverifikasi identitas Sheet di Supabase (${guardErr.message}). Aksi dikunci demi keamanan ISO 17025.`,
+    });
+    addLog(`Guardrail error: ${guardErr.message}`, 'err');
+  }
 
   try {
     const data = await inspectSheet(sheetId);
@@ -902,6 +1076,7 @@ async function detectAndInspect(forceUrl = null) {
     renderTemplates(data.templates);
     renderReferenceCatalog(data.referenceCatalog);
     el.builderSteps.classList.remove('hidden');
+    applyGuardrailLocks();
     addLog(`Terhubung ke "${data.title}" (${data.sheets.length} tab).`, 'ok');
   } catch (err) {
     setDot('err');
@@ -913,7 +1088,7 @@ async function detectAndInspect(forceUrl = null) {
 }
 
 async function handleCreateWorksheet() {
-  if (!state.spreadsheetId || state.busy) return;
+  if (!state.spreadsheetId || state.busy || isWriteLockedByGuardrail()) return;
   setBusy(true, el.btnCreateWorksheet, 'Membuat worksheet data...');
   hideDiagnostic();
   try {
@@ -938,7 +1113,7 @@ async function handleCreateWorksheet() {
 }
 
 async function handleCreateReference() {
-  if (!state.spreadsheetId || state.busy) return;
+  if (!state.spreadsheetId || state.busy || isWriteLockedByGuardrail()) return;
   setBusy(true, el.btnCreateReference, 'Membuat STD 2023/2025 & koreksi ruang...');
   hideDiagnostic();
   try {
@@ -962,7 +1137,7 @@ async function handleCreateReference() {
 }
 
 async function handlePreAuditCheck() {
-  if (!state.spreadsheetId || state.busy) return;
+  if (!state.spreadsheetId || state.busy || isWriteLockedByGuardrail()) return;
   setBusy(true, el.btnRunPreAudit, 'Menjalankan 8 cek ISO 17025...');
   hideDiagnostic();
   try {
@@ -1000,7 +1175,7 @@ async function handlePreAuditCheck() {
 }
 
 async function handleGenerateCert() {
-  if (!state.spreadsheetId || state.busy) return;
+  if (!state.spreadsheetId || state.busy || isWriteLockedByGuardrail()) return;
   setBusy(true, el.btnGenerateCert, 'Menghitung U95% & membuat tab...');
   hideDiagnostic();
   el.genSummaryBox.classList.add('hidden');
@@ -1027,6 +1202,13 @@ async function handleGenerateCert() {
 }
 
 async function handleSubmitWorkbenchForQa() {
+  if (isSubmitLockedByGuardrail()) {
+    showDiagnostic(
+      'err',
+      state.guardrail?.reason || 'Submit QA dikunci oleh Active-Tab Guardrail (ISO 17025 §7.5).'
+    );
+    return;
+  }
   const activeJob = findActiveJob();
   if (!activeJob) {
     showDiagnostic(

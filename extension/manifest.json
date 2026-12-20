@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Kalibrasi Sheet Builder (RBAC)",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "RBAC-protected ISO/IEC 17025 calibration workbench, blind technician tickets (§4.1), Pre-Audit guardrails & QA Approval powered by Supabase + n8n.",
   "permissions": [
     "sidePanel",

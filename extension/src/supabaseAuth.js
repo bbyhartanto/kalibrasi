@@ -178,3 +178,9 @@ export function submitQaReview(itemId, decision, notes = '') {
     p_notes: notes,
   });
 }
+
+export function verifyActiveWorksheet(spreadsheetId) {
+  return callSupabaseRpc('rpc_verify_active_worksheet', {
+    p_spreadsheet_id: spreadsheetId,
+  });
+}
