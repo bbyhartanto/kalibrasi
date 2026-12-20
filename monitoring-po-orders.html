@@ -1376,13 +1376,6 @@
       </div>
       <div class="jo-toolbar-controls">
         <label>
-          Mode:
-          <select id="joModeSelect">
-            <option value="FULL">Full Pre-Filled (Batch Lengkap)</option>
-            <option value="BLANK">Blanko Header (Tulis Tangan)</option>
-          </select>
-        </label>
-        <label>
           <input id="joShowPrice" type="checkbox" checked>
           Tampilkan Harga
         </label>
@@ -1449,7 +1442,6 @@
       btnResetCfg: document.getElementById('btnResetCfg'),
       joDialog: document.getElementById('jobOrderDialog'),
       joDialogTitle: document.getElementById('joDialogTitle'),
-      joModeSelect: document.getElementById('joModeSelect'),
       joShowPrice: document.getElementById('joShowPrice'),
       joBlankRows: document.getElementById('joBlankRows'),
       joSheetContainer: document.getElementById('joSheetContainer'),
@@ -1873,11 +1865,8 @@
                   <span class="badge badge-blue">FM-ADM-02 / Job Order</span>
                 </div>
                 <div class="order-action-btns">
-                  <button type="button" class="btn btn-teal btn-sm btn-open-jo" data-order-key="${esc(ord.noOrder)}" data-mode="FULL">
-                    Cetak FM-ADM-02 (Full Pre-Filled)
-                  </button>
-                  <button type="button" class="btn btn-secondary btn-sm btn-open-jo" data-order-key="${esc(ord.noOrder)}" data-mode="BLANK">
-                    Cetak FM-ADM-02 (Blanko Header)
+                  <button type="button" class="btn btn-teal btn-sm btn-open-jo" data-order-key="${esc(ord.noOrder)}">
+                    Cetak FM-ADM-02
                   </button>
                 </div>
               </div>
@@ -2301,19 +2290,17 @@
 
     function renderActiveJobOrder() {
       if (!activeJoOrder) return;
-      const mode = el.joModeSelect.value;
       const showPrice = el.joShowPrice.checked;
       const blankCount = el.joBlankRows.value;
-      el.joDialogTitle.textContent = 'FM-ADM-02 (Job Order) — ' + activeJoOrder.noOrder + (mode === 'BLANK' ? ' · Blanko Header' : ' · Full Pre-Filled');
-      el.joSheetContainer.innerHTML = buildJobOrderMarkup(activeJoOrder, mode, showPrice, blankCount);
+      el.joDialogTitle.textContent = 'FM-ADM-02 (Job Order) — ' + activeJoOrder.noOrder + ' · Pre-Filled';
+      el.joSheetContainer.innerHTML = buildJobOrderMarkup(activeJoOrder, 'FULL', showPrice, blankCount);
     }
 
-    function openJobOrderPreview(orderKey, mode) {
+    function openJobOrderPreview(orderKey) {
       const ord = (payloadData?.ordersList || []).find((o) => o.noOrder === orderKey);
       if (!ord) return;
       activeJoOrder = ord;
-      el.joModeSelect.value = mode === 'BLANK' ? 'BLANK' : 'FULL';
-      el.joBlankRows.value = mode === 'BLANK' ? '12' : '2';
+      el.joBlankRows.value = '2';
       el.joShowPrice.checked = true;
       renderActiveJobOrder();
       el.joDialog.showModal();
@@ -2323,13 +2310,9 @@
     el.accordion.addEventListener('click', (event) => {
       const btn = event.target.closest('.btn-open-jo');
       if (!btn) return;
-      openJobOrderPreview(btn.dataset.orderKey, btn.dataset.mode);
+      openJobOrderPreview(btn.dataset.orderKey);
     });
 
-    el.joModeSelect.addEventListener('change', () => {
-      el.joBlankRows.value = el.joModeSelect.value === 'BLANK' ? '12' : '2';
-      renderActiveJobOrder();
-    });
     el.joShowPrice.addEventListener('change', renderActiveJobOrder);
     el.joBlankRows.addEventListener('input', renderActiveJobOrder);
 

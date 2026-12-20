@@ -31,10 +31,9 @@ function rawStr(raw: Record<string, unknown> | null | undefined, key: string): s
   return v === null || v === undefined ? '' : String(v).trim();
 }
 
-// FM-ADM-02 Print Modal state
+// FM-ADM-02 Print Modal state (always Pre-Filled)
 const printDialogRef = ref<HTMLDialogElement | null>(null);
 const printOrder = ref<CalibrationOrder | null>(null);
-const printMode = ref<'full' | 'blanko'>('full');
 const printShowPrice = ref(true);
 const printBlankRows = ref(10);
 
@@ -184,10 +183,9 @@ async function toggleOrder(order: CalibrationOrder) {
   }
 }
 
-async function openFmAdm02(order: CalibrationOrder, mode: 'full' | 'blanko') {
+async function openFmAdm02(order: CalibrationOrder) {
   printOrder.value = order;
-  printMode.value = mode;
-  printShowPrice.value = showFinancials.value && mode === 'full';
+  printShowPrice.value = showFinancials.value;
   if (!store.itemsByOrder[order.no_order]) {
     await store.fetchOrderItems(order.no_order);
   }
@@ -198,7 +196,6 @@ const printPreviewHtml = computed(() => {
   if (!printOrder.value) return '';
   const items = store.itemsByOrder[printOrder.value.no_order] || [];
   return buildFmAdm02Html(printOrder.value, items, {
-    mode: printMode.value,
     showPrice: showFinancials.value && printShowPrice.value,
     blankRows: printBlankRows.value,
   });
@@ -540,16 +537,9 @@ async function handleMarkPaid() {
               <button
                 type="button"
                 class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
-                @click="openFmAdm02(order, 'full')"
+                @click="openFmAdm02(order)"
               >
-                Cetak FM-ADM-02 (Full Pre-Filled)
-              </button>
-              <button
-                type="button"
-                class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-semibold cursor-pointer"
-                @click="openFmAdm02(order, 'blanko')"
-              >
-                Cetak FM-ADM-02 (Blanko Header)
+                Cetak FM-ADM-02
               </button>
             </div>
           </div>
@@ -775,16 +765,7 @@ async function handleMarkPaid() {
             <p class="text-xs text-slate-500">Format A4 PT. Digital Akurasi Sistem (ISO/IEC 17025 §7.1 &amp; §7.4)</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <select
-              v-model="printMode"
-              aria-label="Mode formulir FM-ADM-02"
-              class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold"
-            >
-              <option value="full">Mode Full Pre-Filled</option>
-              <option value="blanko">Mode Blanko Header (Tulis Tangan)</option>
-            </select>
-
-            <label v-if="showFinancials && printMode === 'full'" class="flex items-center gap-1.5 text-xs font-medium text-slate-700 px-2">
+            <label v-if="showFinancials" class="flex items-center gap-1.5 text-xs font-medium text-slate-700 px-2">
               <input v-model="printShowPrice" type="checkbox" class="rounded" />
               <span>Tampilkan Harga</span>
             </label>

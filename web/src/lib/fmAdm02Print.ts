@@ -44,7 +44,6 @@ export function terbilangRupiah(n: number): string {
 }
 
 export interface FmAdm02Options {
-  mode: 'full' | 'blanko';
   showPrice: boolean;
   blankRows: number;
   logoUrl?: string;
@@ -56,20 +55,17 @@ export function buildFmAdm02Html(
   opts: FmAdm02Options
 ): string {
   const logoUrl = opts.logoUrl || `${window.location.origin}/das-logo.jpg`;
-  const isFull = opts.mode === 'full';
   const showPrice = opts.showPrice;
-  const rows = isFull ? items : [];
+  const rows = items;
   const totalLines = Math.max(rows.length, opts.blankRows || 10);
 
   const locs = (order.locations || []).map((x) => x.toUpperCase());
   const isInlab = locs.some((x) => x.includes('INLAB') || x.includes('IN-LAB') || x.includes('LAB'));
   const isOnsite = locs.some((x) => x.includes('ONSITE') || x.includes('ON-SITE') || x.includes('SITE'));
 
-  const subTotal = isFull ? Number(order.items_amount_sum || 0) : 0;
-  const ppnTotal = isFull ? Number(order.ppn_sum || 0) : 0;
-  const grandTotal = isFull
-    ? Number(order.effective_value || subTotal + ppnTotal)
-    : 0;
+  const subTotal = Number(order.items_amount_sum || 0);
+  const ppnTotal = Number(order.ppn_sum || 0);
+  const grandTotal = Number(order.effective_value || subTotal + ppnTotal);
 
   let rowsHtml = '';
   for (let i = 0; i < totalLines; i++) {
@@ -162,7 +158,7 @@ export function buildFmAdm02Html(
     </div>
   </div>
 
-  <div class="title">JOB ORDER / BUKTI PESAN KALIBRASI (${isFull ? 'FULL PRE-FILLED' : 'BLANKO HEADER'})</div>
+  <div class="title">JOB ORDER / BUKTI PESAN KALIBRASI</div>
 
   <div class="meta-grid">
     <div class="meta-card">
@@ -200,7 +196,7 @@ export function buildFmAdm02Html(
     <tbody>
       ${rowsHtml}
       ${
-        showPrice && isFull
+        showPrice
           ? `
       <tr>
         <td colspan="9" class="r"><b>Sub Total</b></td>
@@ -220,7 +216,7 @@ export function buildFmAdm02Html(
   </table>
 
   ${
-    showPrice && isFull
+    showPrice
       ? `<div class="terbilang"><b>Terbilang:</b> <i># ${escapeHtml(terbilangRupiah(grandTotal))} #</i></div>`
       : ''
   }
@@ -253,7 +249,7 @@ export function buildFmAdm02Html(
       <div>( Admin / Penerimaan Lab )</div>
     </div>
   </div>
-  <div class="mode-tag">Generated via DAS Kalibrasi Ledger · ${escapeHtml(order.source_month)} · Mode: ${isFull ? 'Full Pre-Filled' : 'Blanko Header'}</div>
+  <div class="mode-tag">Generated via DAS Kalibrasi Ledger · ${escapeHtml(order.source_month)} · Mode: Pre-Filled</div>
 </div>
 </body>
 </html>`;
