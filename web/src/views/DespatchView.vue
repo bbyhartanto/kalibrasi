@@ -22,7 +22,9 @@ const scopeFilter = ref<string>('ALL');
 const loading = ref(false);
 const busyItemId = ref<string | null>(null);
 const provisioningItemId = ref<string | null>(null);
+const approvingItemId = ref<string | null>(null);
 const submittingModal = ref(false);
+const reviewNotes = ref('');
 const error = ref<string | null>(null);
 const toast = ref<string | null>(null);
 
@@ -371,6 +373,7 @@ function openJobModal(job: DespatchJob, preselectedTech?: TechnicianProfile | nu
         : 'KAN';
 
   autoProvisionSheet.value = !job.worksheet_spreadsheet_id;
+  reviewNotes.value = '';
 
   modalRef.value?.showModal();
 }
@@ -465,6 +468,90 @@ async function provisionBlindWorksheet(
     return { ok: false, message: msg };
   } finally {
     provisioningItemId.value = null;
+  }
+}
+
+async function reviewAndPublishJob(job: DespatchJob, decision: 'APPROVE' | 'REVISION') {
+  approvingItemId.value = job.id;
+  error.value = null;
+  try {
+    const { data, error: rpcErr } = await supabase.rpc('rpc_qa_review_job', {
+      p_item_id: job.id,
+      p_decision: decision,
+      p_notes: reviewNotes.value || null,
+    });
+    if (rpcErr) throw rpcErr;
+
+    const res = data as {
+      ledger_stage?: string;
+      cert_no?: string;
+      order_lifecycle_status?: string;
+      order_completed_count?: number;
+      order_total_active?: number;
+      audit_event_id?: number;
+    };
+
+    let pdfNote = '';
+    let finalPdfUrl = job.final_pdf_url || null;
+    if (decision === 'APPROVE' && job.worksheet_spreadsheet_id) {
+      try {
+        const pubRes = await fetch(`${N8N_WEBHOOK_BASE}/kalibrasi/qa/publish-certificate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ itemId: job.id }),
+        });
+        const pub = (await pubRes.json().catch(() => ({}))) as {
+          ok?: boolean;
+          pdfDriveUrl?: string;
+          revokedEmail?: string | null;
+          message?: string;
+        };
+        if (pubRes.ok && pub.ok) {
+          finalPdfUrl = pub.pdfDriveUrl || finalPdfUrl;
+          pdfNote = ` · PDF Final terbit${pub.revokedEmail ? ` (akses ${pub.revokedEmail} dicabut)` : ''}`;
+        } else {
+          pdfNote = ` · ⚠ Approve tersimpan, PDF n8n: ${pub.message || 'gagal'}`;
+        }
+      } catch (pubErr) {
+        pdfNote = ` · ⚠ Approve tersimpan, n8n PDF belum terjangkau (${pubErr instanceof Error ? pubErr.message : String(pubErr)})`;
+      }
+    }
+
+    const idx = jobs.value.findIndex((j) => j.id === job.id);
+    if (idx !== -1) {
+      jobs.value[idx] = {
+        ...jobs.value[idx],
+        ledger_stage: res.ledger_stage || (decision === 'APPROVE' ? 'CERT_APPROVED' : 'REVISION_REQUIRED'),
+        cert_no: res.cert_no || jobs.value[idx].cert_no,
+        final_pdf_url: finalPdfUrl,
+      };
+    }
+    if (pendingJob.value?.id === job.id) {
+      pendingJob.value = {
+        ...pendingJob.value,
+        ledger_stage: res.ledger_stage || (decision === 'APPROVE' ? 'CERT_APPROVED' : 'REVISION_REQUIRED'),
+        cert_no: res.cert_no || pendingJob.value.cert_no,
+        final_pdf_url: finalPdfUrl,
+      };
+    }
+
+    const poolNote =
+      res.order_lifecycle_status === 'SIAP_DITAGIHKAN'
+        ? ` · 🎉 Seluruh alat PO ${job.no_order} (${res.order_completed_count}/${res.order_total_active}) SELESAI! Draft Invoice otomatis siap dicetak di Monitoring Order.`
+        : res.order_total_active
+          ? ` · Progress PO: ${res.order_completed_count}/${res.order_total_active}`
+          : '';
+
+    showToast(
+      decision === 'APPROVE'
+        ? `✓ "${job.instrument_name}" APPROVED (${res.cert_no || '-'}, §7.8)${pdfNote}${poolNote}`
+        : `↩ "${job.instrument_name}" dikembalikan ke teknisi untuk REVISI · Audit #${res.audit_event_id ?? '-'}`
+    );
+    await fetchBoard(true);
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : String(err);
+  } finally {
+    approvingItemId.value = null;
   }
 }
 
@@ -1021,27 +1108,62 @@ async function resetAllInOrder() {
                   <span>Target: {{ formatDateId(job.target_date) }}</span>
                 </div>
 
-                <!-- Blind Google Sheet Provisioning Strip -->
-                <div class="mt-2 pt-1.5 border-t border-slate-200/80 flex items-center justify-between gap-2 text-[10px]">
-                  <a
-                    v-if="job.worksheet_spreadsheet_id"
-                    :href="sheetUrl(job.worksheet_spreadsheet_id)"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold"
-                    @click.stop
-                  >
-                    📄 Buka Blind Sheet ↗
-                  </a>
-                  <button
-                    v-else
-                    type="button"
-                    :disabled="provisioningItemId === job.id"
-                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-50 hover:bg-cyan-100 text-cyan-900 border border-cyan-200 font-semibold cursor-pointer disabled:opacity-60"
-                    @click.stop="provisionBlindWorksheet(job)"
-                  >
-                    {{ provisioningItemId === job.id ? '⏳ Membuat Sheet...' : '+ Buat Blind Sheet' }}
-                  </button>
+                <!-- Blind Google Sheet & Manager Approval Strip -->
+                <div class="mt-2 pt-1.5 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span
+                      v-if="job.ledger_stage === 'CERT_APPROVED'"
+                      class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold"
+                    >
+                      ✓ APPROVED
+                    </span>
+                    <span
+                      v-else-if="job.ledger_stage === 'SUBMITTED_FOR_QA'"
+                      class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 border border-indigo-200 font-bold"
+                    >
+                      🔔 Siap Approve
+                    </span>
+
+                    <a
+                      v-if="job.final_pdf_url"
+                      :href="job.final_pdf_url"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                      @click.stop
+                    >
+                      📄 PDF Sertifikat ↗
+                    </a>
+                    <a
+                      v-else-if="job.worksheet_spreadsheet_id"
+                      :href="sheetUrl(job.worksheet_spreadsheet_id)"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold"
+                      @click.stop
+                    >
+                      📄 Buka Sheet ↗
+                    </a>
+                    <button
+                      v-else
+                      type="button"
+                      :disabled="provisioningItemId === job.id"
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-50 hover:bg-cyan-100 text-cyan-900 border border-cyan-200 font-semibold cursor-pointer disabled:opacity-60"
+                      @click.stop="provisionBlindWorksheet(job)"
+                    >
+                      {{ provisioningItemId === job.id ? '⏳ Membuat Sheet...' : '+ Buat Blind Sheet' }}
+                    </button>
+
+                    <button
+                      v-if="job.ledger_stage === 'SUBMITTED_FOR_QA' || job.ledger_stage === 'PRE_AUDIT_PASSED'"
+                      type="button"
+                      :disabled="approvingItemId === job.id"
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer disabled:opacity-60"
+                      @click.stop="reviewAndPublishJob(job, 'APPROVE')"
+                    >
+                      {{ approvingItemId === job.id ? '⏳ Memproses...' : '✓ Approve' }}
+                    </button>
+                  </div>
                   <span class="text-slate-400 font-mono">Row #{{ job.sheet_row_number }}</span>
                 </div>
               </div>
@@ -1252,6 +1374,73 @@ async function resetAllInOrder() {
                   </span>
                 </span>
               </label>
+            </div>
+
+            <!-- Manager Teknik / QA Approval Panel (ISO/IEC 17025 §7.8 + Auto-Pooling Invoice) -->
+            <div
+              v-if="pendingJob.assigned_technician_id"
+              class="rounded-xl border px-3.5 py-3 space-y-2"
+              :class="
+                pendingJob.ledger_stage === 'CERT_APPROVED'
+                  ? 'border-emerald-200 bg-emerald-50/70'
+                  : pendingJob.ledger_stage === 'SUBMITTED_FOR_QA'
+                    ? 'border-indigo-300 bg-indigo-50/70'
+                    : 'border-slate-200 bg-white'
+              "
+            >
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-[11px] font-bold uppercase tracking-wide text-slate-700">
+                  Approval Pekerjaan Manager Teknik (§7.8)
+                </div>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-900 text-white font-mono">
+                  {{ pendingJob.ledger_stage }}
+                </span>
+              </div>
+
+              <div v-if="pendingJob.ledger_stage === 'CERT_APPROVED'" class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div>
+                  <b class="text-emerald-800">✓ Pekerjaan Disetujui</b>
+                  <div v-if="pendingJob.cert_no" class="font-mono text-[11px] text-slate-600">
+                    No Sertifikat: {{ pendingJob.cert_no }}
+                  </div>
+                </div>
+                <a
+                  v-if="pendingJob.final_pdf_url"
+                  :href="pendingJob.final_pdf_url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold"
+                >
+                  📄 Buka Sertifikat PDF ↗
+                </a>
+              </div>
+
+              <div v-else class="space-y-2">
+                <input
+                  v-model="reviewNotes"
+                  type="text"
+                  placeholder="Catatan verifikasi / alasan revisi (opsional)..."
+                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                />
+                <div class="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    :disabled="approvingItemId === pendingJob.id"
+                    class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-400 text-white text-xs font-semibold cursor-pointer"
+                    @click="reviewAndPublishJob(pendingJob, 'APPROVE')"
+                  >
+                    {{ approvingItemId === pendingJob.id ? 'Memproses Approve & PDF...' : '✓ Approve & Terbitkan PDF (§7.8)' }}
+                  </button>
+                  <button
+                    type="button"
+                    :disabled="approvingItemId === pendingJob.id"
+                    class="px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-semibold cursor-pointer"
+                    @click="reviewAndPublishJob(pendingJob, 'REVISION')"
+                  >
+                    ↩ Minta Revisi
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>

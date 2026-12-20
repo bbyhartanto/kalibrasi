@@ -6,12 +6,14 @@ import {
   canSeePrices,
   canTriggerSync,
   type CalibrationOrder,
+  type OrderLifecycleStatus,
 } from '@/types/kalibrasi';
 import {
   buildFmAdm02Html,
   formatDateId,
   formatRupiah,
 } from '@/lib/fmAdm02Print';
+import { buildInvoiceHtml } from '@/lib/invoicePrint';
 
 const auth = useAuthStore();
 const store = useOrdersStore();
@@ -36,8 +38,85 @@ const printMode = ref<'full' | 'blanko'>('full');
 const printShowPrice = ref(true);
 const printBlankRows = ref(10);
 
+// Invoice Print & Lifecycle Modal state
+const invoiceDialogRef = ref<HTMLDialogElement | null>(null);
+const invoiceOrderNo = ref<string | null>(null);
+const invoiceBusy = ref(false);
+const invoiceFeedback = ref<string | null>(null);
+
+const invoiceOrder = computed(() =>
+  invoiceOrderNo.value ? store.orders.find((o) => o.no_order === invoiceOrderNo.value) || null : null
+);
+
 const showFinancials = computed(() => canSeePrices(auth.role));
 const allowSync = computed(() => canTriggerSync(auth.role));
+const canManageInvoices = computed(() =>
+  ['SUPER_ADMIN', 'ADMIN', 'FINANCE'].includes(auth.role || '')
+);
+
+function resolveLifecycle(order: CalibrationOrder): OrderLifecycleStatus {
+  if (order.lifecycle_status) return order.lifecycle_status;
+  const ws = (order.work_status || '').toUpperCase();
+  if (ws === 'BTL') return 'BATAL';
+  const ps = (order.payment_status || '').toUpperCase();
+  if (['SL', 'PAID', 'LUNAS'].includes(ps)) return 'LUNAS';
+  if (['INVOICED', 'DP', 'BILLED', 'PARTIAL'].includes(ps) || order.invoice_no) {
+    return 'SEDANG_DITAGIHKAN';
+  }
+  if (ws === 'DONE') return 'SIAP_DITAGIHKAN';
+  if ((order.items_assigned_count || 0) > 0) return 'DIKERJAKAN';
+  return 'PLANNING';
+}
+
+function lifecycleBubbleMeta(status: OrderLifecycleStatus): {
+  label: string;
+  dotClass: string;
+  pillClass: string;
+} {
+  switch (status) {
+    case 'PLANNING':
+      return {
+        label: 'Planning',
+        dotClass: 'bg-slate-400',
+        pillClass: 'bg-slate-100 text-slate-700 border-slate-300',
+      };
+    case 'DIKERJAKAN':
+      return {
+        label: 'Dikerjakan',
+        dotClass: 'bg-amber-500',
+        pillClass: 'bg-amber-50 text-amber-800 border-amber-300',
+      };
+    case 'SIAP_DITAGIHKAN':
+      return {
+        label: 'Siap Ditagihkan',
+        dotClass: 'bg-cyan-500',
+        pillClass: 'bg-cyan-50 text-cyan-800 border-cyan-300',
+      };
+    case 'SEDANG_DITAGIHKAN':
+      return {
+        label: 'Sedang Ditagihkan',
+        dotClass: 'bg-indigo-500',
+        pillClass: 'bg-indigo-50 text-indigo-800 border-indigo-300',
+      };
+    case 'LUNAS':
+      return {
+        label: 'Lunas',
+        dotClass: 'bg-emerald-500',
+        pillClass: 'bg-emerald-50 text-emerald-800 border-emerald-300',
+      };
+    case 'BATAL':
+      return {
+        label: 'Batal',
+        dotClass: 'bg-rose-500',
+        pillClass: 'bg-rose-50 text-rose-800 border-rose-300',
+      };
+  }
+}
+
+function isInvoiceReady(order: CalibrationOrder): boolean {
+  const st = resolveLifecycle(order);
+  return st === 'SIAP_DITAGIHKAN' || st === 'SEDANG_DITAGIHKAN' || st === 'LUNAS';
+}
 
 onMounted(() => {
   void store.fetchOrders();
@@ -47,10 +126,7 @@ const visibleOrders = computed(() => {
   const q = search.value.trim().toLowerCase();
   const list = store.filteredOrders.filter((o) => {
     if (statusFilter.value !== 'ALL') {
-      const ws = (o.work_status || '').toUpperCase();
-      if (statusFilter.value === 'DONE' && ws !== 'DONE') return false;
-      if (statusFilter.value === 'BTL' && ws !== 'BTL') return false;
-      if (statusFilter.value === 'OPEN' && ['DONE', 'BTL'].includes(ws)) return false;
+      if (resolveLifecycle(o) !== statusFilter.value) return false;
     }
     if (!q) return true;
     const hay = [
@@ -143,6 +219,61 @@ function statusPillClass(status: string | null | undefined): string {
   if (s === 'DONE') return 'bg-emerald-100 text-emerald-800 border-emerald-200';
   if (s === 'BTL') return 'bg-rose-100 text-rose-800 border-rose-200';
   return 'bg-amber-100 text-amber-800 border-amber-200';
+}
+
+const invoicePreviewHtml = computed(() => {
+  if (!invoiceOrder.value) return '';
+  const items = store.itemsByOrder[invoiceOrder.value.no_order] || [];
+  const fin = store.financeByOrder[invoiceOrder.value.no_order] || null;
+  return buildInvoiceHtml(invoiceOrder.value, items, fin);
+});
+
+async function openInvoiceModal(order: CalibrationOrder) {
+  if (!isInvoiceReady(order)) return;
+  invoiceOrderNo.value = order.no_order;
+  invoiceFeedback.value = null;
+  if (!store.itemsByOrder[order.no_order]) {
+    await store.fetchOrderItems(order.no_order);
+  }
+  invoiceDialogRef.value?.showModal();
+}
+
+function openInvoiceInNewTab() {
+  const win = window.open('', '_blank');
+  if (!win) return;
+  win.document.open();
+  win.document.write(invoicePreviewHtml.value);
+  win.document.close();
+  win.focus();
+  setTimeout(() => win.print(), 300);
+}
+
+async function handleIssueInvoice() {
+  if (!invoiceOrder.value) return;
+  invoiceBusy.value = true;
+  invoiceFeedback.value = null;
+  try {
+    const res = await store.issueOrderInvoice(invoiceOrder.value.no_order);
+    invoiceFeedback.value = `✓ Invoice ${res.invoice_no} diterbitkan (Status: Sedang Ditagihkan) · Audit #${res.audit_event_id}`;
+  } catch (err) {
+    invoiceFeedback.value = `✕ ${err instanceof Error ? err.message : String(err)}`;
+  } finally {
+    invoiceBusy.value = false;
+  }
+}
+
+async function handleMarkPaid() {
+  if (!invoiceOrder.value) return;
+  invoiceBusy.value = true;
+  invoiceFeedback.value = null;
+  try {
+    const res = await store.markInvoicePaid(invoiceOrder.value.no_order, 'TRANSFER');
+    invoiceFeedback.value = `✓ Invoice ditandai LUNAS (SL) · Audit #${res.audit_event_id}`;
+  } catch (err) {
+    invoiceFeedback.value = `✕ ${err instanceof Error ? err.message : String(err)}`;
+  } finally {
+    invoiceBusy.value = false;
+  }
 }
 </script>
 
@@ -251,13 +382,16 @@ function statusPillClass(status: string | null | undefined): string {
 
       <select
         v-model="statusFilter"
-        aria-label="Filter status pengerjaan"
+        aria-label="Filter status lifecycle order"
         class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 bg-white"
       >
-        <option value="ALL">Semua Status</option>
-        <option value="OPEN">On Progress / Open</option>
-        <option value="DONE">DONE</option>
-        <option value="BTL">BTL (Batal)</option>
+        <option value="ALL">Semua Status Lifecycle</option>
+        <option value="PLANNING">Planning</option>
+        <option value="DIKERJAKAN">Dikerjakan</option>
+        <option value="SIAP_DITAGIHKAN">Siap Ditagihkan</option>
+        <option value="SEDANG_DITAGIHKAN">Sedang Ditagihkan</option>
+        <option value="LUNAS">Lunas</option>
+        <option value="BATAL">Batal (BTL)</option>
       </select>
 
       <select
@@ -315,11 +449,23 @@ function statusPillClass(status: string | null | undefined): string {
                 >
                   Tanpa PO
                 </span>
+                <!-- 5-Stage Lifecycle Bubble (cross-checked with Monitoring GSheet SL/DP/DONE/BTL) -->
                 <span
-                  class="text-[11px] px-2 py-0.5 rounded-full border font-semibold"
-                  :class="statusPillClass(order.work_status)"
+                  class="inline-flex items-center gap-1.5 text-[11px] px-2.5 py-0.5 rounded-full border font-bold"
+                  :class="lifecycleBubbleMeta(resolveLifecycle(order)).pillClass"
                 >
-                  {{ order.work_status || 'OPEN' }}
+                  <span
+                    class="h-1.5 w-1.5 rounded-full"
+                    :class="lifecycleBubbleMeta(resolveLifecycle(order)).dotClass"
+                  />
+                  {{ lifecycleBubbleMeta(resolveLifecycle(order)).label }}
+                </span>
+
+                <span
+                  v-if="(order.items_total_active || 0) > 0 && (resolveLifecycle(order) === 'PLANNING' || resolveLifecycle(order) === 'DIKERJAKAN')"
+                  class="text-[10.5px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 font-mono font-semibold"
+                >
+                  {{ order.items_completed_count ?? 0 }}/{{ order.items_total_active }} selesai
                 </span>
               </div>
               <div class="text-sm font-semibold text-slate-800 mt-1 truncate">
@@ -369,6 +515,28 @@ function statusPillClass(status: string | null | undefined): string {
               </button>
             </div>
             <div class="flex flex-wrap gap-2">
+              <button
+                type="button"
+                :disabled="!isInvoiceReady(order)"
+                :title="
+                  isInvoiceReady(order)
+                    ? 'Buka preview & cetak Draft / Official Invoice A4'
+                    : `Menunggu seluruh alat pada PO ini selesai (${order.items_completed_count ?? 0}/${order.items_total_active ?? order.row_count} selesai)`
+                "
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors"
+                :class="
+                  isInvoiceReady(order)
+                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
+                    : 'bg-slate-200 text-slate-400 border border-slate-300 cursor-not-allowed'
+                "
+                @click="openInvoiceModal(order)"
+              >
+                {{
+                  isInvoiceReady(order)
+                    ? '🧾 Cetak Invoice'
+                    : `🧾 Cetak Invoice (${order.items_completed_count ?? 0}/${order.items_total_active ?? order.row_count})`
+                }}
+              </button>
               <button
                 type="button"
                 class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
@@ -643,6 +811,87 @@ function statusPillClass(status: string | null | undefined): string {
             :srcdoc="printPreviewHtml"
             title="Preview FM-ADM-02"
             class="w-full h-[70vh] bg-white rounded-lg shadow border border-slate-300"
+          />
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Native <dialog> for Draft / Official Invoice Preview, Issue & Mark Paid -->
+    <dialog
+      ref="invoiceDialogRef"
+      class="w-[95vw] max-w-5xl rounded-2xl border border-slate-200 p-0 shadow-2xl m-auto"
+    >
+      <div v-if="invoiceOrder" class="flex flex-col max-h-[90vh] bg-white">
+        <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="font-bold text-slate-900 text-sm">
+                Invoice Penagihan — {{ invoiceOrder.no_order }}
+              </h2>
+              <span
+                class="inline-flex items-center gap-1.5 text-[11px] px-2.5 py-0.5 rounded-full border font-bold"
+                :class="lifecycleBubbleMeta(resolveLifecycle(invoiceOrder)).pillClass"
+              >
+                <span
+                  class="h-1.5 w-1.5 rounded-full"
+                  :class="lifecycleBubbleMeta(resolveLifecycle(invoiceOrder)).dotClass"
+                />
+                {{ lifecycleBubbleMeta(resolveLifecycle(invoiceOrder)).label }}
+              </span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Seluruh alat pada PO telah ter-pooling selesai · {{ invoiceOrder.po_company || invoiceOrder.cert_company || '-' }}
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              v-if="canManageInvoices && resolveLifecycle(invoiceOrder) === 'SIAP_DITAGIHKAN'"
+              type="button"
+              :disabled="invoiceBusy"
+              class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white text-xs font-semibold cursor-pointer"
+              @click="handleIssueInvoice"
+            >
+              {{ invoiceBusy ? 'Menerbitkan...' : 'Terbitkan Tagihan → Sedang Ditagihkan' }}
+            </button>
+            <button
+              v-if="canManageInvoices && resolveLifecycle(invoiceOrder) === 'SEDANG_DITAGIHKAN'"
+              type="button"
+              :disabled="invoiceBusy"
+              class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-400 text-white text-xs font-semibold cursor-pointer"
+              @click="handleMarkPaid"
+            >
+              {{ invoiceBusy ? 'Menyimpan...' : '✓ Tandai Lunas (SL)' }}
+            </button>
+            <button
+              type="button"
+              class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+              @click="openInvoiceInNewTab"
+            >
+              Cetak / Save PDF A4
+            </button>
+            <button
+              type="button"
+              class="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 text-xs font-semibold cursor-pointer"
+              @click="invoiceDialogRef?.close()"
+            >
+              Tutup
+            </button>
+          </div>
+        </div>
+
+        <div
+          v-if="invoiceFeedback"
+          class="px-5 py-2 text-xs font-semibold border-b"
+          :class="invoiceFeedback.startsWith('✓') ? 'bg-emerald-50 text-emerald-900 border-emerald-200' : 'bg-rose-50 text-rose-900 border-rose-200'"
+        >
+          {{ invoiceFeedback }}
+        </div>
+
+        <div class="flex-1 bg-slate-200 p-4 overflow-auto">
+          <iframe
+            :srcdoc="invoicePreviewHtml"
+            title="Preview Invoice A4"
+            class="w-full h-[68vh] bg-white rounded-lg shadow border border-slate-300"
           />
         </div>
       </div>

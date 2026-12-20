@@ -14,6 +14,7 @@ import {
   generateCertificate,
   runPreAuditCheck,
   publishQaCertificate,
+  notifyManagerTechSubmitted,
 } from './api.js';
 import {
   DAS_WEB_URL,
@@ -595,9 +596,16 @@ function renderTechnicianTickets() {
       const btnSubmit = document.createElement('button');
       btnSubmit.type = 'button';
       btnSubmit.className = 'btn btn-emerald';
-      btnSubmit.textContent = 'Submit ke QA';
+      btnSubmit.textContent = '✓ Selesai & Email MT';
       btnSubmit.addEventListener('click', async () => {
-        await handleSubmitJobToQa(job);
+        btnSubmit.disabled = true;
+        btnSubmit.textContent = 'Mengirim...';
+        try {
+          await handleSubmitJobToQa(job);
+        } finally {
+          btnSubmit.disabled = false;
+          btnSubmit.textContent = '✓ Selesai & Email MT';
+        }
       });
       actions.appendChild(btnSubmit);
     }
@@ -775,15 +783,25 @@ async function handleStartAndLinkJob(job) {
 async function handleSubmitJobToQa(job) {
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    const currentSheetId = extractSpreadsheetId(tab?.url || '') || job.worksheet_spreadsheet_id;
+    const currentSheetId = job.worksheet_spreadsheet_id || extractSpreadsheetId(tab?.url || '');
     const res = await updateTechnicianJobStage(job.id, 'SUBMITTED_FOR_QA', currentSheetId);
     addLog(
-      `✓ "${job.instrument_name}" dikirim ke Manager Mutu (SUBMITTED_FOR_QA) · Audit #${res.audit_event_id}`,
+      `✓ "${job.instrument_name}" ditandai SELESAI (SUBMITTED_FOR_QA) · Audit #${res.audit_event_id}. Mengirim email ke Manager Teknik...`,
       'ok'
     );
+    try {
+      const mail = await notifyManagerTechSubmitted({ itemId: job.id });
+      if (mail?.emailSent) {
+        addLog(`📧 Email notifikasi approval terkirim ke ${mail.emailTo} (${mail.managerName || 'Manager Teknik'}).`, 'ok');
+      } else {
+        addLog(`ℹ Notifikasi email dilewati: ${mail?.message || mail?.error || 'tidak ada email real'}`, 'info');
+      }
+    } catch (mailErr) {
+      addLog(`⚠ Status SELESAI tersimpan, tetapi kirim email ke MT gagal: ${mailErr.message}`, 'err');
+    }
     await loadExtensionContext();
   } catch (err) {
-    addLog(`Gagal submit QA: ${err.message}`, 'err');
+    addLog(`Gagal menandai selesai: ${err.message}`, 'err');
   }
 }
 

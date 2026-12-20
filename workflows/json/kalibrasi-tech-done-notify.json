@@ -1,0 +1,210 @@
+{
+  "id": "KalTechDoneMail1",
+  "name": "[CORE] Technician Completion Email to Manager Teknik",
+  "active": true,
+  "nodes": [
+    {
+      "id": "td-webhook-1",
+      "name": "POST Notify Manager Teknik",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [0, 120],
+      "webhookId": "kalibrasi-tech-notify-submitted-1",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "kalibrasi/tech/notify-submitted",
+        "authentication": "none",
+        "responseMode": "responseNode",
+        "options": { "allowedOrigins": "*" }
+      }
+    },
+    {
+      "id": "td-parse",
+      "name": "Parse Notify Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [240, 120],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const raw = $input.first().json || {};\nconst body = raw.body && typeof raw.body === 'object' ? raw.body : raw;\nconst itemId = String(body.itemId ?? body.item_id ?? '').trim();\nconst uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nif (!uuidRe.test(itemId)) {\n  return [{ json: { valid: false, httpStatus: 400, ok: false, message: 'itemId wajib UUID valid.' } }];\n}\nreturn [{ json: { valid: true, itemId } }];"
+      }
+    },
+    {
+      "id": "td-if-valid",
+      "name": "Is Request Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [480, 120],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [
+            {
+              "id": "req-valid",
+              "leftValue": "={{ $json.valid }}",
+              "operator": { "type": "boolean", "operation": "true" },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "td-fetch",
+      "name": "Fetch Item & Managers (Supabase)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [720, 40],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "KalSupaSyncAuth1",
+          "name": "Kalibrasi Supabase Reconciler Auth"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "https://dxbgvrvwjdrrhqmjwqqk.supabase.co/rest/v1/rpc/rpc_get_item_for_tech_submit",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "sb_publishable_oVc9PIPFo70SMFTehqAHvQ_DdDMKx6B" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Accept", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_item_id: $json.itemId }) }}",
+        "options": {
+          "response": { "response": { "fullResponse": true, "neverError": true } },
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "td-build-email",
+      "name": "Build Manager Review Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 40],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const res = $input.first().json || {};\nif ((res.statusCode || 200) >= 400 || !res.body?.item) {\n  return [{\n    json: {\n      shouldSend: false,\n      httpStatus: res.statusCode >= 400 ? res.statusCode : 404,\n      ok: false,\n      message: res.body?.message || 'Item tidak ditemukan di Supabase.',\n    },\n  }];\n}\n\nconst item = res.body.item;\nconst managers = Array.isArray(res.body.managers) ? res.body.managers : [];\nconst isRealEmail = (e) => {\n  const s = String(e || '').trim().toLowerCase();\n  return Boolean(s && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(s) && !/\\.(sim|local|test|example|invalid)$/i.test(s));\n};\n\nconst realManagers = managers.filter((m) => isRealEmail(m.email));\nconst targetMgr =\n  realManagers.find((m) => m.role === 'DESPATCHMENT') ||\n  realManagers.find((m) => m.role === 'QUALITY_MANAGER') ||\n  realManagers[0] ||\n  null;\n\nif (!targetMgr) {\n  return [{\n    json: {\n      shouldSend: false,\n      httpStatus: 200,\n      ok: true,\n      emailSent: false,\n      message: 'Tidak ada Manager Teknik dengan alamat email real.',\n    },\n  }];\n}\n\nconst esc = (v) => String(v ?? '')\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;')\n  .replace(/\"/g, '&quot;');\n\nconst approveUrl = 'https://das.tempa.dev/despatch';\nconst sheetUrl = item.worksheet_spreadsheet_id\n  ? 'https://docs.google.com/spreadsheets/d/' + item.worksheet_spreadsheet_id + '/edit'\n  : null;\n\nconst subject = '[DAS Kalibrasi] Siap Approve: ' + item.no_order + ' #' + item.sheet_row_number + ' — ' + (item.ik_code || item.lingkup_code || 'Alat');\nconst html =\n  '<div style=\"font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;max-width:600px;margin:0 auto;color:#0f172a;background:#f8fafc;padding:24px;\">' +\n    '<div style=\"background:#0f294a;color:#ffffff;padding:20px 24px;border-radius:14px 14px 0 0;\">' +\n      '<div style=\"font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#34d399;font-weight:700;\">PT. DIGITAL AKURASI SISTEM · PERMINTAAN APPROVAL (§7.8)</div>' +\n      '<h1 style=\"margin:6px 0 0;font-size:19px;\">Pekerjaan Kalibrasi Selesai &amp; Siap Di-Approve</h1>' +\n    '</div>' +\n    '<div style=\"background:#ffffff;padding:24px;border:1px solid #e2e8f0;border-top:none;border-radius:0 0 14px 14px;\">' +\n      '<p style=\"margin:0 0 14px;font-size:14px;\">Halo <b>' + esc(targetMgr.full_name || 'Manager Teknik') + '</b>,</p>' +\n      '<p style=\"margin:0 0 18px;font-size:13px;color:#475569;line-height:1.5;\">Teknisi <b>' + esc(item.assigned_technician_name || '-') + '</b> telah menyelesaikan pekerjaan kalibrasi berikut dan mengirimkannya untuk verifikasi &amp; approval Anda di Web App.</p>' +\n      '<table style=\"width:100%;border-collapse:collapse;font-size:13px;margin-bottom:20px;border:1px solid #e2e8f0;\">' +\n        '<tr style=\"background:#f8fafc;\"><td style=\"padding:9px 12px;color:#64748b;width:38%;border-bottom:1px solid #e2e8f0;\">No Order / PO</td><td style=\"padding:9px 12px;font-weight:700;font-family:monospace;border-bottom:1px solid #e2e8f0;\">' + esc(item.no_order) + ' (Row #' + esc(item.sheet_row_number) + ')' + (item.po_number ? ' · ' + esc(item.po_number) : '') + '</td></tr>' +\n        '<tr><td style=\"padding:9px 12px;color:#64748b;border-bottom:1px solid #e2e8f0;\">Perusahaan / Pemilik</td><td style=\"padding:9px 12px;font-weight:700;border-bottom:1px solid #e2e8f0;\">' + esc(item.cert_company || item.po_company || '-') + '</td></tr>' +\n        '<tr style=\"background:#f8fafc;\"><td style=\"padding:9px 12px;color:#64748b;border-bottom:1px solid #e2e8f0;\">Nama Alat</td><td style=\"padding:9px 12px;font-weight:700;border-bottom:1px solid #e2e8f0;\">' + esc(item.instrument_name) + '</td></tr>' +\n        '<tr><td style=\"padding:9px 12px;color:#64748b;border-bottom:1px solid #e2e8f0;\">Lingkup / Metode IK</td><td style=\"padding:9px 12px;border-bottom:1px solid #e2e8f0;\"><b>' + esc(item.lingkup_code || '-') + '</b> · ' + esc(item.ik_code || '-') + '</td></tr>' +\n        '<tr style=\"background:#f8fafc;\"><td style=\"padding:9px 12px;color:#64748b;\">Progress PO (Pooling)</td><td style=\"padding:9px 12px;font-weight:700;color:#0369a1;\">' + esc(item.items_completed_count) + ' / ' + esc(item.items_total_active) + ' alat selesai · Status: ' + esc(item.lifecycle_status) + '</td></tr>' +\n      '</table>' +\n      '<div style=\"text-align:center;margin:22px 0;\">' +\n        '<a href=\"' + esc(approveUrl) + '\" style=\"display:inline-block;background:#059669;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 24px;border-radius:10px;margin-right:8px;\">✓ Buka Web App &amp; Approve</a>' +\n        (sheetUrl ? '<a href=\"' + esc(sheetUrl) + '\" style=\"display:inline-block;background:#e2e8f0;color:#0f172a;text-decoration:none;font-weight:700;font-size:13px;padding:12px 18px;border-radius:10px;\">📄 Lihat Worksheet</a>' : '') +\n      '</div>' +\n      '<div style=\"font-size:11.5px;color:#64748b;line-height:1.5;border-top:1px solid #e2e8f0;padding-top:12px;\">' +\n        'Begitu Anda mengklik <b>Approve &amp; Terbitkan PDF (§7.8)</b>, sistem otomatis mencabut akses teknisi, melakukan Late-Binding pemilik, mengekspor PDF final ber-SHA-256, dan menerbitkan <b>Draft Invoice</b> begitu seluruh alat pada PO <code>' + esc(item.no_order) + '</code> selesai.' +\n      '</div>' +\n    '</div>' +\n  '</div>';\n\nreturn [{\n  json: {\n    shouldSend: true,\n    emailTo: targetMgr.email,\n    managerName: targetMgr.full_name,\n    subject,\n    html,\n    itemId: item.id,\n    noOrder: item.no_order,\n  },\n}];"
+      }
+    },
+    {
+      "id": "td-if-send",
+      "name": "Should Send Email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [1200, 40],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [
+            {
+              "id": "should-send",
+              "leftValue": "={{ $json.shouldSend }}",
+              "operator": { "type": "boolean", "operation": "true" },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "td-send-email",
+      "name": "Send Manager Review Email (SMTP)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1440, -60],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "smtp": { "id": "0d6DmjmZNgFwOyLb", "name": "SMTP account" }
+      },
+      "parameters": {
+        "fromEmail": "DAS Kalibrasi <work.bobbyhartanto@gmail.com>",
+        "toEmail": "={{ $json.emailTo }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": { "appendAttribution": false }
+      }
+    },
+    {
+      "id": "td-resp-code",
+      "name": "Build Notify Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1680, -60],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const prep = $('Build Manager Review Email').first().json;\nconst res = $input.first().json || {};\nconst sent = Boolean(!res.error && (res.messageId || (Array.isArray(res.accepted) && res.accepted.length > 0)));\nreturn [{\n  json: {\n    httpStatus: 200,\n    ok: true,\n    emailSent: sent,\n    emailTo: sent ? prep.emailTo : null,\n    managerName: prep.managerName,\n    messageId: res.messageId || null,\n    error: res.error ? (res.error.message || JSON.stringify(res.error)) : null,\n  },\n}];"
+      }
+    },
+    {
+      "id": "td-respond",
+      "name": "Respond Notify JSON",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [1940, 120],
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {
+          "responseCode": "={{ $json.httpStatus || 200 }}",
+          "responseHeaders": {
+            "entries": [
+              { "name": "Access-Control-Allow-Origin", "value": "*" },
+              { "name": "Access-Control-Allow-Methods", "value": "POST, OPTIONS" },
+              { "name": "Access-Control-Allow-Headers", "value": "Content-Type, Authorization" }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "POST Notify Manager Teknik": {
+      "main": [[{ "node": "Parse Notify Request", "type": "main", "index": 0 }]]
+    },
+    "Parse Notify Request": {
+      "main": [[{ "node": "Is Request Valid?", "type": "main", "index": 0 }]]
+    },
+    "Is Request Valid?": {
+      "main": [
+        [{ "node": "Fetch Item & Managers (Supabase)", "type": "main", "index": 0 }],
+        [{ "node": "Respond Notify JSON", "type": "main", "index": 0 }]
+      ]
+    },
+    "Fetch Item & Managers (Supabase)": {
+      "main": [[{ "node": "Build Manager Review Email", "type": "main", "index": 0 }]]
+    },
+    "Build Manager Review Email": {
+      "main": [[{ "node": "Should Send Email?", "type": "main", "index": 0 }]]
+    },
+    "Should Send Email?": {
+      "main": [
+        [{ "node": "Send Manager Review Email (SMTP)", "type": "main", "index": 0 }],
+        [{ "node": "Respond Notify JSON", "type": "main", "index": 0 }]
+      ]
+    },
+    "Send Manager Review Email (SMTP)": {
+      "main": [[{ "node": "Build Notify Response", "type": "main", "index": 0 }]]
+    },
+    "Build Notify Response": {
+      "main": [[{ "node": "Respond Notify JSON", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Jakarta",
+    "executionOrder": "v1"
+  }
+}

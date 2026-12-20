@@ -81,8 +81,8 @@ export const useOrdersStore = defineStore('orders', () => {
         }
         shipmentByOrder.value = sMap;
       } else {
-        // Price-masked operational RPC (ISO 17025 §4.2 for RECEIVING / TECHNICIAN / SHIPPING)
-        const { data, error: rpcErr } = await supabase.rpc('rpc_get_orders_operational', {
+        // Price-masked operational RPC v2 (includes lifecycle_status & pooling progress without prices)
+        const { data, error: rpcErr } = await supabase.rpc('rpc_get_orders_operational_v2', {
           p_source_month: null,
         });
         if (rpcErr) throw rpcErr;
@@ -141,6 +141,20 @@ export const useOrdersStore = defineStore('orders', () => {
       )
       .on(
         'postgres_changes',
+        { event: '*', schema: 'public', table: 'finance_invoices' },
+        () => {
+          void fetchOrders();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'calibration_order_items' },
+        () => {
+          void fetchOrders();
+        }
+      )
+      .on(
+        'postgres_changes',
         { event: '*', schema: 'public', table: 'monthly_drive_registry' },
         () => {
           void fetchRegistries();
@@ -193,6 +207,36 @@ export const useOrdersStore = defineStore('orders', () => {
     }
   }
 
+  async function issueOrderInvoice(noOrder: string) {
+    const { data, error: rpcErr } = await supabase.rpc('rpc_issue_order_invoice', {
+      p_no_order: noOrder,
+      p_due_days: 30,
+    });
+    if (rpcErr) throw rpcErr;
+    await fetchOrders();
+    return data as {
+      ok: boolean;
+      invoice_no: string;
+      lifecycle_status: string;
+      audit_event_id: number;
+    };
+  }
+
+  async function markInvoicePaid(noOrder: string, paymentMethod = 'TRANSFER') {
+    const { data, error: rpcErr } = await supabase.rpc('rpc_mark_invoice_paid', {
+      p_no_order: noOrder,
+      p_payment_method: paymentMethod,
+    });
+    if (rpcErr) throw rpcErr;
+    await fetchOrders();
+    return data as {
+      ok: boolean;
+      payment_status: string;
+      lifecycle_status: string;
+      audit_event_id: number;
+    };
+  }
+
   function reset() {
     unsubscribeRealtime();
     registries.value = [];
@@ -223,6 +267,8 @@ export const useOrdersStore = defineStore('orders', () => {
     subscribeRealtime,
     unsubscribeRealtime,
     triggerReconcile,
+    issueOrderInvoice,
+    markInvoicePaid,
     reset,
   };
 });

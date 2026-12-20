@@ -159,6 +159,14 @@ export interface CalibrationMethod {
   template_spreadsheet_id: string | null;
 }
 
+export type OrderLifecycleStatus =
+  | 'PLANNING'
+  | 'DIKERJAKAN'
+  | 'SIAP_DITAGIHKAN'
+  | 'SEDANG_DITAGIHKAN'
+  | 'LUNAS'
+  | 'BATAL';
+
 export interface DespatchOrderSummary {
   no_order: string;
   source_month: string;
@@ -168,6 +176,9 @@ export interface DespatchOrderSummary {
   cert_company: string | null;
   row_count: number;
   work_status: string | null;
+  lifecycle_status?: OrderLifecycleStatus;
+  items_completed_count?: number;
+  items_total_active?: number;
 }
 
 export interface DespatchJob {
@@ -190,6 +201,8 @@ export interface DespatchJob {
   ik_code: string | null;
   cert_no: string | null;
   worksheet_spreadsheet_id: string | null;
+  final_pdf_url?: string | null;
+  final_pdf_sha256?: string | null;
   lab_in_date: string | null;
   target_date: string | null;
   work_status: string | null;
@@ -253,6 +266,10 @@ export interface CalibrationOrder {
   kan_statuses: string[];
   locations: string[];
   work_statuses: string[];
+  items_total_active?: number;
+  items_assigned_count?: number;
+  items_completed_count?: number;
+  lifecycle_status?: OrderLifecycleStatus;
   invoice_no?: string | null;
   receipt_no?: string | null;
   payment_status?: string | null;
