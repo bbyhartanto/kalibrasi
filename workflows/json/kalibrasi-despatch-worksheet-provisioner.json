@@ -1,6 +1,6 @@
 {
   "id": "KalWorksheetProv1",
-  "name": "Kalibrasi Despatch Blind Worksheet Provisioner",
+  "name": "[CORE] Despatch Blind Worksheet Provisioner",
   "active": true,
   "nodes": [
     {

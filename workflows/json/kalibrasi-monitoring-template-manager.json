@@ -1,5 +1,5 @@
 {
-  "name": "Kalibrasi Monitoring Template Manager",
+  "name": "[CORE] Monitoring Template Manager",
   "nodes": [
     {
       "id": "f101a23c-06a5-4681-9230-bbe04808e9ac",
@@ -374,7 +374,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "\nconst raw = $input.first().json || {};\nconst body = raw.body && typeof raw.body === 'object' ? raw.body : raw;\nconst year = Number(body.year ?? 2026);\nconst month = Number(body.month ?? 1);\nconst mm = String(month).padStart(2, '0');\nconst monthNamesId = [\n  'JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI',\n  'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER',\n];\nconst targetSpreadsheetId = String(body.targetSpreadsheetId || '').trim();\nconst monthFolderId = String(body.monthFolderId || '1A5HYVOn_fxpWDYThGO5X3Xllf_Bf5Tml').trim();\nconst targetFileName = String(body.targetFileName || ('Monitoring_Order_' + year + '_' + mm)).trim();\nconst titleBanner = 'TAHUN ' + year + ' \u2014 ' + (monthNamesId[month - 1] || mm);\n\nif (!targetSpreadsheetId) {\n  throw new Error('Parameter targetSpreadsheetId wajib diisi (ID Google Sheet kosong tujuan).');\n}\n\nreturn [{\n  json: {\n    year,\n    month,\n    mm,\n    targetSpreadsheetId,\n    monthFolderId,\n    targetFileName,\n    titleBanner,\n    masterSheetId: '1m1Qda7w6Oj7H9w6poQSnoLoOt3NPk69PJsMysDMFgck',\n    masterDataOrderGid: 626804793,\n  },\n}];\n"
+        "jsCode": "\nconst raw = $input.first().json || {};\nconst body = raw.body && typeof raw.body === 'object' ? raw.body : raw;\nconst year = Number(body.year ?? 2026);\nconst month = Number(body.month ?? 1);\nconst mm = String(month).padStart(2, '0');\nconst monthNamesId = [\n  'JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI',\n  'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER',\n];\nconst targetSpreadsheetId = String(body.targetSpreadsheetId || '').trim();\nconst monthFolderId = String(body.monthFolderId || '1A5HYVOn_fxpWDYThGO5X3Xllf_Bf5Tml').trim();\nconst targetFileName = String(body.targetFileName || ('Monitoring_Order_' + year + '_' + mm)).trim();\nconst titleBanner = 'TAHUN ' + year + ' — ' + (monthNamesId[month - 1] || mm);\n\nif (!targetSpreadsheetId) {\n  throw new Error('Parameter targetSpreadsheetId wajib diisi (ID Google Sheet kosong tujuan).');\n}\n\nreturn [{\n  json: {\n    year,\n    month,\n    mm,\n    targetSpreadsheetId,\n    monthFolderId,\n    targetFileName,\n    titleBanner,\n    masterSheetId: '1m1Qda7w6Oj7H9w6poQSnoLoOt3NPk69PJsMysDMFgck',\n    masterDataOrderGid: 626804793,\n  },\n}];\n"
       }
     },
     {

@@ -823,7 +823,7 @@ const respondReconcile = node({
   output: [{ ok: true }],
 });
 
-export default workflow('kalibrasi-monthly-reconciler', 'Kalibrasi Monthly Reconciler (Drive -> Supabase)', {
+export default workflow('kalibrasi-monthly-reconciler', '[CORE] Monthly Reconciler (Drive -> Supabase)', {
   settings: {
     timezone: 'Asia/Jakarta',
     executionOrder: 'v1',

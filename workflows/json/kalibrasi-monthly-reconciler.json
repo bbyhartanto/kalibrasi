@@ -1,6 +1,6 @@
 {
   "id": "KalReconciler001",
-  "name": "Kalibrasi Monthly Reconciler (Drive -> Supabase)",
+  "name": "[CORE] Monthly Reconciler (Drive -> Supabase)",
   "active": true,
   "nodes": [
     {

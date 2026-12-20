@@ -1,6 +1,6 @@
 {
   "id": "KalQaApprovePdf1",
-  "name": "Kalibrasi QA Approve & Final PDF Publisher (Generic)",
+  "name": "[CORE] QA Approve & Final PDF Publisher",
   "active": true,
   "nodes": [
     {

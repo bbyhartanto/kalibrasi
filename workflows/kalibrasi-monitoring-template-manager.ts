@@ -678,7 +678,7 @@ const respondFolderList = node({
   output: [{ files: [] }],
 });
 
-export default workflow('kalibrasi-monitoring-template-manager', 'Kalibrasi Monitoring Template Manager', {
+export default workflow('kalibrasi-monitoring-template-manager', '[CORE] Monitoring Template Manager', {
   settings: {
     timezone: 'Asia/Jakarta',
     executionOrder: 'v1',

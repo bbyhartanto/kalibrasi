@@ -2163,7 +2163,7 @@ const respondGenSuccess = node({
   output: [{ ok: true }],
 });
 
-export default workflow('kalibrasi-sheet-builder-api-v2', 'Kalibrasi Sheet Builder API (Chrome Extension)', {
+export default workflow('kalibrasi-sheet-builder-api-v2', 'IK DAS MS01 — Sheet Builder API (Timbangan Digital)', {
   settings: {
     timezone: 'Asia/Jakarta',
     executionOrder: 'v1',

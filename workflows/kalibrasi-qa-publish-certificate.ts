@@ -849,7 +849,7 @@ const respondJson = node({
   output: [{ ok: true }],
 });
 
-export default workflow('KalQaApprovePdf1', 'Kalibrasi QA Approve & Final PDF Publisher (Generic)')
+export default workflow('KalQaApprovePdf1', '[CORE] QA Approve & Final PDF Publisher')
   .add(
     webhookPublish
       .to(parseRequest)

@@ -285,7 +285,7 @@ const respondAuditRegisterHtml = node({
   output: [{ html: 'ok' }],
 });
 
-export default workflow('kalibrasi-kan-audit-pack', 'Kalibrasi KAN Pre-Audit & Register Dashboard', {
+export default workflow('kalibrasi-kan-audit-pack', 'IK DAS MS01 — KAN Pre-Audit & Register', {
   settings: {
     timezone: 'Asia/Jakarta',
     executionOrder: 'v1',

@@ -786,7 +786,7 @@ const respondProvision = node({
   output: [{ ok: true }],
 });
 
-export default workflow('kalibrasi-monthly-drive-provisioner', 'Kalibrasi Monthly Drive Provisioner', {
+export default workflow('kalibrasi-monthly-drive-provisioner', '[CORE] Monthly Drive Provisioner', {
   settings: {
     timezone: 'Asia/Jakarta',
     executionOrder: 'v1',

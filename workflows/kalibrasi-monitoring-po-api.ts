@@ -397,7 +397,7 @@ const respondOrders = node({
   output: [{ ok: true }],
 });
 
-export default workflow('kalibrasi-monitoring-po-api', 'Kalibrasi Monitoring PO Orders API', {
+export default workflow('kalibrasi-monitoring-po-api', '[CORE] Monitoring PO Orders API', {
   settings: {
     timezone: 'Asia/Jakarta',
     executionOrder: 'v1',
