@@ -19,23 +19,21 @@ const route = useRoute();
 interface NavItem {
   to: string;
   label: string;
-  badge?: string;
   visible: boolean;
 }
 
 const navItems = computed<NavItem[]>(() => {
   const r = auth.role as UserRole | null;
   return [
-    { to: '/orders', label: 'Monitoring Order', badge: 'CP1', visible: true },
-    { to: '/despatch', label: 'Despatch', badge: 'CP3', visible: auth.canDespatch },
+    { to: '/orders', label: 'Orders', visible: true },
+    { to: '/despatch', label: 'Despatch', visible: auth.canDespatch },
     {
       to: '/receiving',
       label: 'Penerimaan & FM-TK-01',
-      badge: 'CP2',
       visible: Boolean(r && ['SUPER_ADMIN', 'QUALITY_MANAGER', 'SUPERVISOR', 'DESPATCHMENT', 'ADMIN', 'RECEIVING', 'TECHNICIAN'].includes(r)),
     },
-    { to: '/audit', label: 'Audit Ledger ALCOA+', badge: 'KAN', visible: canAccessAudit(r) },
-    { to: '/users', label: 'RBAC & Personel', badge: '§6.2', visible: canManageUsers(r) },
+    { to: '/audit', label: 'Audit Ledger ALCOA+', visible: canAccessAudit(r) },
+    { to: '/users', label: 'RBAC & Personel', visible: canManageUsers(r) },
   ].filter((item) => item.visible);
 });
 
@@ -91,17 +89,6 @@ async function handleSignOut() {
             "
           >
             <span>{{ item.label }}</span>
-            <span
-              v-if="item.badge"
-              class="text-[10px] px-1.5 py-0.5 rounded font-semibold"
-              :class="
-                route.path === item.to
-                  ? 'bg-white/20 text-white'
-                  : 'bg-slate-200/80 text-slate-700'
-              "
-            >
-              {{ item.badge }}
-            </span>
           </router-link>
         </nav>
 
