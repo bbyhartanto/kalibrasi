@@ -3,13 +3,14 @@ import { computed, onMounted, ref } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { useOrdersStore } from '@/stores/orders';
 import { supabase } from '@/lib/supabase';
-import { buildFmTk01Html } from '@/lib/fmAdm02Print';
+import { buildFmTk01Html, type FmTk01Format } from '@/lib/fmAdm02Print';
 
 const auth = useAuthStore();
 const store = useOrdersStore();
 
 const selectedNoOrder = ref('');
 const blindMode = ref(true);
+const printFormat = ref<FmTk01Format>('sticker_a4');
 const physicalOk = ref(true);
 const functionOk = ref(true);
 const sdmOk = ref(true);
@@ -49,7 +50,8 @@ function printFmTk01() {
   const html = buildFmTk01Html(
     selectedOrder.value,
     selectedItems.value,
-    auth.role === 'TECHNICIAN' ? true : blindMode.value
+    auth.role === 'TECHNICIAN' ? true : blindMode.value,
+    printFormat.value
   );
   const win = window.open('', '_blank');
   if (!win) return;
@@ -174,16 +176,25 @@ async function submitInspection() {
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="text-sm font-bold text-slate-900">
-              Cetak FM-TK-01 (Kartu Alat) — {{ selectedOrder?.no_order || '-' }}
+              Cetak FM-TK-01 (Kartu / Stiker Alat) — {{ selectedOrder?.no_order || '-' }}
             </h2>
             <p class="text-xs text-slate-500">
-              {{ selectedItems.length }} baris alat · Copy 1 (Blind) menyembunyikan nama pelanggan sesuai ISO 17025 §4.2.
+              {{ selectedItems.length }} baris alat · Mode Blind mengosongkan kolom pemilik pada label.
             </p>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <select
+              v-model="printFormat"
+              aria-label="Format cetak FM-TK-01"
+              class="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-800"
+            >
+              <option value="sticker_a4">Stiker A4 (10 label · 95×52 mm)</option>
+              <option value="sticker_thermal">Stiker Thermal (70×40 mm)</option>
+              <option value="card_a4">Kartu Alat A4</option>
+            </select>
             <label v-if="auth.role !== 'TECHNICIAN'" class="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
               <input v-model="blindMode" type="checkbox" />
-              <span>Mode Blind (Teknisi)</span>
+              <span>Kosongkan Pemilik (Blind)</span>
             </label>
             <button
               type="button"
@@ -191,7 +202,7 @@ async function submitInspection() {
               class="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
               @click="printFmTk01"
             >
-              Cetak FM-TK-01 (A4)
+              Cetak Stiker / Kartu
             </button>
           </div>
         </div>

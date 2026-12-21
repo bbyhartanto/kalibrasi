@@ -255,13 +255,170 @@ export function buildFmAdm02Html(
 </html>`;
 }
 
+export type FmTk01Format = 'card_a4' | 'sticker_a4' | 'sticker_thermal';
+
 export function buildFmTk01Html(
   order: CalibrationOrder,
   items: CalibrationOrderItem[],
-  blindMode: boolean
+  blindMode: boolean,
+  format: FmTk01Format = 'sticker_a4'
 ): string {
   const logoUrl = `${window.location.origin}/das-logo.jpg`;
-  const ownerDisplay = blindMode ? '[RAHASIA — BLIND MODE ISO 17025 §4.2]' : order.cert_company || order.po_company || '-';
+  const ownerDisplay = blindMode ? '' : order.cert_company || order.po_company || '';
+
+  if (format === 'sticker_thermal') {
+    const labelsHtml = items
+      .map(
+        (it, idx) => `
+      <div class="sticker">
+        <div class="st-head">
+          <img src="${escapeHtml(logoUrl)}" alt="DAS" />
+          <div class="st-brand">
+            <div class="st-title">FM-TK-01 · KARTU ALAT</div>
+            <div class="st-sub">PT. Digital Akurasi Sistem</div>
+          </div>
+          <div class="st-badge">${escapeHtml(order.no_order)} #${idx + 1}</div>
+        </div>
+        <div class="st-name">${escapeHtml(it.instrument_name)}</div>
+        <div class="st-grid">
+          <div><span>Pemilik:</span> <b>${ownerDisplay ? escapeHtml(ownerDisplay) : '&nbsp;'}</b></div>
+          <div><span>Lingkup:</span> <b>${escapeHtml(it.lingkup_code || it.lab || '-')} · ${escapeHtml(it.location || 'INLAB')}</b></div>
+          <div><span>Masuk:</span> <b>${escapeHtml(formatDateId(it.lab_in_date || order.order_date))}</b></div>
+          <div><span>Target:</span> <b>${escapeHtml(formatDateId(it.target_date))}</b></div>
+        </div>
+        <div class="st-foot">
+          <span>☐ Antre</span><span>☐ Kalibrasi</span><span>☐ Selesai</span>
+          <span class="st-row">Row ${it.sheet_row_number}</span>
+        </div>
+      </div>`
+      )
+      .join('');
+
+    return `<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<title>FM-TK-01 Stiker Thermal — ${escapeHtml(order.no_order)}</title>
+<style>
+  @page { size: 70mm 40mm; margin: 1.5mm; }
+  * { box-sizing: border-box; }
+  body { font-family: Arial, Helvetica, sans-serif; color: #111; margin: 0; padding: 0; background: #fff; }
+  .sticker {
+    width: 67mm;
+    height: 37mm;
+    border: 1px solid #0f294a;
+    border-radius: 2mm;
+    padding: 2mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    page-break-after: always;
+    overflow: hidden;
+  }
+  .sticker:last-child { page-break-after: auto; }
+  .st-head { display: grid; grid-template-columns: 11mm 1fr auto; gap: 1.5mm; align-items: center; border-bottom: 1px solid #0f294a; padding-bottom: 1.2mm; }
+  .st-head img { width: 10.5mm; height: auto; object-fit: contain; }
+  .st-title { font-weight: 700; font-size: 6.8pt; color: #0f294a; line-height: 1.1; }
+  .st-sub { font-size: 5.5pt; color: #475569; }
+  .st-badge { background: #0f294a; color: #fff; font-weight: 700; font-size: 6.2pt; padding: 1mm 1.5mm; border-radius: 1mm; white-space: nowrap; }
+  .st-name { font-weight: 700; font-size: 7.5pt; line-height: 1.2; margin: 1mm 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .st-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8mm 2mm; font-size: 6pt; color: #1e293b; }
+  .st-grid span { color: #64748b; }
+  .st-foot { display: flex; align-items: center; justify-content: space-between; border-top: 0.7px dashed #94a3b8; padding-top: 1mm; font-size: 5.8pt; color: #334155; }
+  .st-row { font-family: monospace; font-weight: 700; }
+</style>
+</head>
+<body>${labelsHtml || '<p>Belum ada item alat pada order ini.</p>'}</body>
+</html>`;
+  }
+
+  if (format === 'sticker_a4') {
+    const stickersHtml = items
+      .map(
+        (it, idx) => `
+      <div class="sticker">
+        <div class="st-head">
+          <img src="${escapeHtml(logoUrl)}" alt="DAS" />
+          <div class="st-brand">
+            <div class="st-title">FM-TK-01 · KARTU IDENTITAS ALAT</div>
+            <div class="st-sub">PT. Digital Akurasi Sistem</div>
+          </div>
+          <div class="st-badge">${escapeHtml(order.no_order)} #${idx + 1}</div>
+        </div>
+        <div class="st-name">${escapeHtml(it.instrument_name)}</div>
+        <table class="st-tbl">
+          <tr>
+            <th>Pemilik</th><td colspan="3">${ownerDisplay ? `<b>${escapeHtml(ownerDisplay)}</b>` : '&nbsp;'}</td>
+          </tr>
+          <tr>
+            <th>Lingkup</th><td>${escapeHtml(it.lingkup_code || it.lab || '-')}</td>
+            <th>Lokasi</th><td>${escapeHtml(it.location || 'INLAB')} (${escapeHtml(it.kan_status || 'KAN')})</td>
+          </tr>
+          <tr>
+            <th>Masuk Lab</th><td>${escapeHtml(formatDateId(it.lab_in_date || order.order_date))}</td>
+            <th>Target</th><td><b>${escapeHtml(formatDateId(it.target_date))}</b></td>
+          </tr>
+        </table>
+        <div class="st-foot">
+          <span>☐ Fisik OK &nbsp; ☐ Fungsi OK &nbsp; ☐ Selesai</span>
+          <span class="st-row">Qty ${it.qty ?? 1} ${escapeHtml(it.unit || 'Unit')} · Row #${it.sheet_row_number}</span>
+        </div>
+      </div>`
+      )
+      .join('');
+
+    return `<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<title>FM-TK-01 Stiker A4 — ${escapeHtml(order.no_order)}</title>
+<style>
+  @page { size: A4 portrait; margin: 8mm; }
+  * { box-sizing: border-box; }
+  body { font-family: Arial, Helvetica, sans-serif; color: #111; margin: 0; padding: 0; background: #fff; }
+  .sheet-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 95mm);
+    gap: 4mm;
+    justify-content: center;
+  }
+  .sticker {
+    width: 95mm;
+    height: 52mm;
+    border: 1.2px solid #0f294a;
+    border-radius: 2.5mm;
+    padding: 3mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    page-break-inside: avoid;
+    break-inside: avoid;
+    background: #fff;
+  }
+  .st-head { display: grid; grid-template-columns: 12mm 1fr auto; gap: 2mm; align-items: center; border-bottom: 1.2px solid #0f294a; padding-bottom: 1.5mm; }
+  .st-head img { width: 11.5mm; height: auto; object-fit: contain; }
+  .st-title { font-weight: 700; font-size: 7.6pt; color: #0f294a; line-height: 1.15; }
+  .st-sub { font-size: 6.4pt; color: #475569; }
+  .st-badge { background: #0f294a; color: #fff; font-weight: 700; font-size: 7pt; padding: 1mm 2mm; border-radius: 1.2mm; white-space: nowrap; }
+  .st-name { font-weight: 700; font-size: 8.5pt; color: #0f172a; line-height: 1.2; margin: 1.5mm 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  table.st-tbl { width: 100%; border-collapse: collapse; font-size: 6.8pt; }
+  table.st-tbl th, table.st-tbl td { border: 0.7px solid #cbd5e1; padding: 1mm 1.5mm; text-align: left; }
+  table.st-tbl th { background: #f1f5f9; color: #334155; width: 16mm; white-space: nowrap; }
+  .st-foot { display: flex; align-items: center; justify-content: space-between; font-size: 6.4pt; color: #334155; padding-top: 1.2mm; }
+  .st-row { font-family: monospace; font-weight: 700; color: #0f294a; }
+  @media screen {
+    body { padding: 12px; background: #e2e8f0; }
+    .sticker { box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12); }
+  }
+</style>
+</head>
+<body>
+  <div class="sheet-grid">${stickersHtml || '<p>Belum ada item alat pada order ini.</p>'}</div>
+</body>
+</html>`;
+  }
+
+  // Default / 'card_a4': Kartu Identitas Alat A4
   const cardsHtml = items
     .map(
       (it, idx) => `
@@ -269,13 +426,13 @@ export function buildFmTk01Html(
       <div class="card-head">
         <img src="${escapeHtml(logoUrl)}" alt="DAS" />
         <div>
-          <div class="doc-title">FM-TK-01 · KARTU IDENTITAS ALAT (${blindMode ? 'COPY 1 — BLIND TEKNISI' : 'COPY 2 — FULL ADMIN'})</div>
-          <div class="sub">PT. Digital Akurasi Sistem · ISO/IEC 17025 §7.4 Penanganan Barang Kalibrasi</div>
+          <div class="doc-title">FM-TK-01 · KARTU IDENTITAS ALAT</div>
+          <div class="sub">PT. Digital Akurasi Sistem</div>
         </div>
         <div class="order-badge">${escapeHtml(order.no_order)} #${idx + 1}</div>
       </div>
       <table class="info">
-        <tr><th>Pemilik / Klien</th><td colspan="3"><b>${escapeHtml(ownerDisplay)}</b></td></tr>
+        <tr><th>Pemilik / Klien</th><td colspan="3">${ownerDisplay ? `<b>${escapeHtml(ownerDisplay)}</b>` : '&nbsp;'}</td></tr>
         <tr><th>Nama Alat</th><td colspan="3"><b>${escapeHtml(it.instrument_name)}</b></td></tr>
         <tr><th>No. Order / Baris</th><td>${escapeHtml(order.no_order)} (Row ${it.sheet_row_number})</td><th>Qty / Satuan</th><td>${it.qty ?? 1} ${escapeHtml(it.unit || 'Unit')}</td></tr>
         <tr><th>Lingkup / Lab</th><td>${escapeHtml(it.lingkup_code || '-')} / ${escapeHtml(it.lab || '-')}</td><th>Lokasi / KAN</th><td>${escapeHtml(it.location || '-')} / ${escapeHtml(it.kan_status || '-')}</td></tr>
