@@ -14,7 +14,7 @@ import {
   formatRupiah,
 } from '@/lib/fmAdm02Print';
 import { buildInvoiceHtml } from '@/lib/invoicePrint';
-import { N8N_WEBHOOK_BASE } from '@/lib/supabase';
+import { N8N_WEBHOOK_BASE, supabase } from '@/lib/supabase';
 import OrderIntakeModal, { type OrderIntakeCreatedPayload } from '@/components/OrderIntakeModal.vue';
 
 const auth = useAuthStore();
@@ -218,6 +218,17 @@ function openPrintInNewTab() {
   win.document.close();
   win.focus();
   setTimeout(() => win.print(), 300);
+
+  if (printOrder.value) {
+    const noOrder = printOrder.value.no_order;
+    void supabase
+      .rpc('rpc_mark_fm_adm02_printed', { p_no_order: noOrder })
+      .then(async ({ error }) => {
+        if (!error) {
+          await store.fetchOrders();
+        }
+      });
+  }
 }
 
 function statusPillClass(status: string | null | undefined): string {
@@ -567,6 +578,19 @@ async function handleMarkPaid() {
                   class="text-[10.5px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 font-mono font-semibold"
                 >
                   {{ order.items_completed_count ?? 0 }}/{{ order.items_total_active }} selesai
+                </span>
+                <span
+                  v-if="order.fm_adm02_printed_at"
+                  :title="`FM-ADM-02 dicetak pada ${formatDateId(order.fm_adm02_printed_at)}${order.fm_adm02_printed_by ? ' oleh ' + order.fm_adm02_printed_by : ''}`"
+                  class="text-[10.5px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold"
+                >
+                  ✓ FM-ADM-02 Dicetak
+                </span>
+                <span
+                  v-else
+                  class="text-[10.5px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-semibold"
+                >
+                  Belum Cetak FM-ADM-02
                 </span>
               </div>
               <div class="text-sm font-semibold text-slate-800 mt-1 truncate">

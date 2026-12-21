@@ -281,6 +281,8 @@ export interface CalibrationOrder {
   sheet_synced?: boolean;
   sheet_row_start?: number | null;
   sheet_row_end?: number | null;
+  fm_adm02_printed_at?: string | null;
+  fm_adm02_printed_by?: string | null;
   synced_at: string;
 }
 
