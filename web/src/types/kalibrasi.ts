@@ -278,6 +278,9 @@ export interface CalibrationOrder {
   receipt_no?: string | null;
   payment_status?: string | null;
   tb_status?: string | null;
+  sheet_synced?: boolean;
+  sheet_row_start?: number | null;
+  sheet_row_end?: number | null;
   synced_at: string;
 }
 

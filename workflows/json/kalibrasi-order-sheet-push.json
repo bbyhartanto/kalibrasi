@@ -1,0 +1,381 @@
+{
+  "id": "KalOrderSheetPush1",
+  "name": "[CORE] Order Intake to Monitoring Sheet",
+  "active": true,
+  "nodes": [
+    {
+      "id": "op-webhook-1",
+      "name": "POST Push Order to Monitoring Sheet",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [0, 140],
+      "webhookId": "kalibrasi-orders-push-to-sheet-1",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "kalibrasi/orders/push-to-sheet",
+        "authentication": "none",
+        "responseMode": "responseNode",
+        "options": { "allowedOrigins": "*" }
+      }
+    },
+    {
+      "id": "op-parse",
+      "name": "Parse Order Push Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [240, 140],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const raw = $input.first().json || {};\nconst body = raw.body && typeof raw.body === 'object' ? raw.body : raw;\nconst noOrder = String(body.noOrder ?? body.no_order ?? '').trim();\nif (!noOrder) {\n  return [{ json: { valid: false, httpStatus: 400, ok: false, message: 'noOrder wajib diisi.' } }];\n}\nreturn [{ json: { valid: true, noOrder } }];"
+      }
+    },
+    {
+      "id": "op-if-valid",
+      "name": "Is Request Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [480, 140],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [
+            {
+              "id": "req-valid",
+              "leftValue": "={{ $json.valid }}",
+              "operator": { "type": "boolean", "operation": "true" },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "op-fetch-order",
+      "name": "Fetch Order Context (Supabase)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [720, 60],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "KalSupaSyncAuth1",
+          "name": "Kalibrasi Supabase Reconciler Auth"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "https://dxbgvrvwjdrrhqmjwqqk.supabase.co/rest/v1/rpc/rpc_get_order_for_sheet_push",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "sb_publishable_oVc9PIPFo70SMFTehqAHvQ_DdDMKx6B" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Accept", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_no_order: $json.noOrder }) }}",
+        "options": {
+          "response": { "response": { "fullResponse": true, "neverError": true } },
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "op-validate-ctx",
+      "name": "Validate Order & Monitoring Sheet",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 60],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const res = $input.first().json || {};\nif ((res.statusCode || 200) >= 400 || !res.body?.order) {\n  return [{\n    json: {\n      canPush: false,\n      httpStatus: res.statusCode >= 400 ? res.statusCode : 404,\n      ok: false,\n      message: res.body?.message || 'Order tidak ditemukan di Supabase.',\n    },\n  }];\n}\nconst order = res.body.order;\nconst registry = res.body.registry || {};\nconst items = Array.isArray(res.body.items) ? res.body.items : [];\nconst spreadsheetId = String(registry.monitoring_sheet_id || '').trim();\nif (!spreadsheetId) {\n  return [{\n    json: {\n      canPush: false,\n      httpStatus: 400,\n      ok: false,\n      message: 'Monitoring Google Sheet belum terdaftar untuk bulan ' + (order.source_month || '-'),\n    },\n  }];\n}\nif (items.length === 0) {\n  return [{\n    json: {\n      canPush: false,\n      httpStatus: 400,\n      ok: false,\n      message: 'Order tidak memiliki baris alat aktif untuk ditulis ke Monitoring Sheet.',\n    },\n  }];\n}\nreturn [{\n  json: {\n    canPush: true,\n    spreadsheetId,\n    sheetName: registry.monitoring_sheet_name || ('Monitoring_Order_' + order.source_month),\n    sheetUrl: registry.monitoring_sheet_url || ('https://docs.google.com/spreadsheets/d/' + spreadsheetId + '/edit'),\n    order,\n    items,\n  },\n}];"
+      }
+    },
+    {
+      "id": "op-if-can-push",
+      "name": "Can Push to Sheet?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [1200, 60],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [
+            {
+              "id": "can-push",
+              "leftValue": "={{ $json.canPush }}",
+              "operator": { "type": "boolean", "operation": "true" },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "op-read-sheet",
+      "name": "Read Existing DATA ORDER Rows",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [1440, 0],
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      },
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.spreadsheetId }}/values/DATA%20ORDER!N11:AA350?valueRenderOption=UNFORMATTED_VALUE",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "options": {
+          "response": { "response": { "fullResponse": true, "neverError": true } },
+          "timeout": 20000
+        }
+      }
+    },
+    {
+      "id": "op-prep-batch",
+      "name": "Prepare Sheet BatchUpdate (Keep Formulas)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1680, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const ctx = $('Validate Order & Monitoring Sheet').first().json;\nconst readRes = $input.first().json || {};\nif ((readRes.statusCode || 200) >= 400) {\n  return [{\n    json: {\n      ready: false,\n      shouldWrite: false,\n      httpStatus: readRes.statusCode || 502,\n      ok: false,\n      message: readRes.body?.error?.message || 'Gagal membaca DATA ORDER dari Google Sheets.',\n    },\n  }];\n}\n\nconst existingValues = Array.isArray(readRes.body?.values) ? readRes.body.values : [];\nconst targetNoOrder = String(ctx.order.no_order || '').trim();\nconst existingRowsForOrder = [];\nlet lastOccupiedRow = 10;\n\nfor (let i = 0; i < existingValues.length; i++) {\n  const r = existingValues[i] || [];\n  const rowNum = 11 + i;\n  const colN = String(r[0] ?? '').trim();\n  const colAA = String(r[13] ?? '').trim();\n  if (colN || colAA) {\n    lastOccupiedRow = rowNum;\n  }\n  if (colN && colN === targetNoOrder) {\n    existingRowsForOrder.push(rowNum);\n  }\n}\n\n// Idempotency guard: if No Order already written to Monitoring Sheet, reuse exact rows\nif (existingRowsForOrder.length >= ctx.items.length) {\n  const rowMappings = ctx.items.map((it, idx) => ({\n    item_id: it.id,\n    row_number: existingRowsForOrder[idx],\n  }));\n  return [{\n    json: {\n      ready: true,\n      shouldWrite: false,\n      alreadyExists: true,\n      spreadsheetId: ctx.spreadsheetId,\n      sheetName: ctx.sheetName,\n      sheetUrl: ctx.sheetUrl,\n      noOrder: targetNoOrder,\n      startRow: existingRowsForOrder[0],\n      endRow: existingRowsForOrder[ctx.items.length - 1],\n      rowMappings,\n    },\n  }];\n}\n\nconst startRow = Math.max(11, lastOccupiedRow + 1);\nconst endRow = startRow + ctx.items.length - 1;\nconst ord = ctx.order;\n\nconst mqRows = [];\nconst tadRows = [];\nconst agahRows = [];\nconst alaqRows = [];\nconst rowMappings = [];\n\nfor (let idx = 0; idx < ctx.items.length; idx++) {\n  const it = ctx.items[idx];\n  const rowNumber = startRow + idx;\n  rowMappings.push({ item_id: it.id, row_number: rowNumber });\n\n  // M..Q (SeqNo on first row only, No Order, Tgl Order, Pemilik PO, Alamat PO)\n  mqRows.push([\n    idx === 0 ? (ord.seq_no ?? '') : '',\n    targetNoOrder,\n    ord.order_date ? String(ord.order_date).slice(0, 10) : '',\n    ord.po_company || '',\n    ord.po_address || '',\n  ]);\n\n  // T..AD (Work Status, Cert Company, Cert Address, Phone, Email, PIC, No PO, Nama Alat, Qty, Satuan, Harga Satuan)\n  // Skips R..S (Status A-S & Lag formulas) and AE..AF (Jumlah & PPN formulas)\n  tadRows.push([\n    it.work_status || ord.work_status || 'OPEN',\n    ord.cert_company || ord.po_company || '',\n    ord.cert_address || ord.po_address || '',\n    ord.phone || '',\n    ord.email || '',\n    ord.pic || '',\n    ord.po_number || '',\n    it.instrument_name || '',\n    Number(it.qty ?? 1),\n    it.unit || 'Unit',\n    Number(it.unit_price ?? 0),\n  ]);\n\n  // AG..AH (PPH, Transport Fee) — Skips AI..AK (Sub Total, Total Bayar, Sisa Bayar formulas)\n  agahRows.push([\n    it.pph !== null && it.pph !== undefined && Number(it.pph) > 0 ? Number(it.pph) : '',\n    it.transport_fee !== null && it.transport_fee !== undefined && Number(it.transport_fee) > 0 ? Number(it.transport_fee) : '',\n  ]);\n\n  // AL..AQ (Pelaksana/Lab, Sub Lab, KAN/Non-KAN, Lokasi, Tgl Masuk Lab, Target Selesai)\n  alaqRows.push([\n    it.lab || '',\n    it.sub_lab || '',\n    it.kan_status || 'KAN',\n    it.location || 'INLAB',\n    it.lab_in_date ? String(it.lab_in_date).slice(0, 10) : '',\n    it.target_date ? String(it.target_date).slice(0, 10) : '',\n  ]);\n}\n\nconst batchBody = {\n  valueInputOption: 'USER_ENTERED',\n  data: [\n    { range: 'DATA ORDER!M' + startRow + ':Q' + endRow, values: mqRows },\n    { range: 'DATA ORDER!T' + startRow + ':AD' + endRow, values: tadRows },\n    { range: 'DATA ORDER!AG' + startRow + ':AH' + endRow, values: agahRows },\n    { range: 'DATA ORDER!AL' + startRow + ':AQ' + endRow, values: alaqRows },\n  ],\n};\n\nreturn [{\n  json: {\n    ready: true,\n    shouldWrite: true,\n    alreadyExists: false,\n    spreadsheetId: ctx.spreadsheetId,\n    sheetName: ctx.sheetName,\n    sheetUrl: ctx.sheetUrl,\n    noOrder: targetNoOrder,\n    startRow,\n    endRow,\n    rowMappings,\n    batchBody,\n  },\n}];"
+      }
+    },
+    {
+      "id": "op-if-ready",
+      "name": "Is Batch Ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [1920, 0],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [
+            {
+              "id": "batch-ready",
+              "leftValue": "={{ $json.ready }}",
+              "operator": { "type": "boolean", "operation": "true" },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "op-if-write",
+      "name": "Needs Sheet Write?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [2160, -60],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [
+            {
+              "id": "should-write",
+              "leftValue": "={{ $json.shouldWrite }}",
+              "operator": { "type": "boolean", "operation": "true" },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "op-write-sheet",
+      "name": "Write Input Cells to DATA ORDER",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [2400, -140],
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.spreadsheetId }}/values:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.batchBody) }}",
+        "options": {
+          "response": { "response": { "fullResponse": true, "neverError": true } },
+          "timeout": 25000
+        }
+      }
+    },
+    {
+      "id": "op-check-write",
+      "name": "Check Sheet Write Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2640, -140],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const prep = $('Prepare Sheet BatchUpdate (Keep Formulas)').first().json;\nconst writeRes = $input.first().json || {};\nif ((writeRes.statusCode || 200) >= 400) {\n  throw new Error('Gagal menulis ke Monitoring Sheet: ' + (writeRes.body?.error?.message || JSON.stringify(writeRes.body)));\n}\nreturn [{ json: { ...prep, updatedCells: writeRes.body?.totalUpdatedCells || 0 } }];"
+      }
+    },
+    {
+      "id": "op-get-modtime",
+      "name": "Fetch Updated Sheet ModifiedTime",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [2880, -60],
+      "credentials": {
+        "googleApi": {
+          "id": "1AFOWeD24g4FkCgQ",
+          "name": "Google Service Account account"
+        }
+      },
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/drive/v3/files/{{ $('Prepare Sheet BatchUpdate (Keep Formulas)').first().json.spreadsheetId }}?fields=id,name,modifiedTime,webViewLink&supportsAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "options": {
+          "response": { "response": { "fullResponse": true, "neverError": true } },
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "op-confirm-supa",
+      "name": "Confirm Push in Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [3120, -60],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "KalSupaSyncAuth1",
+          "name": "Kalibrasi Supabase Reconciler Auth"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "https://dxbgvrvwjdrrhqmjwqqk.supabase.co/rest/v1/rpc/rpc_mark_order_sheet_pushed",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "sb_publishable_oVc9PIPFo70SMFTehqAHvQ_DdDMKx6B" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Accept", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_no_order: $('Prepare Sheet BatchUpdate (Keep Formulas)').first().json.noOrder, p_row_mappings: $('Prepare Sheet BatchUpdate (Keep Formulas)').first().json.rowMappings, p_modified_time: $json.body?.modifiedTime || null }) }}",
+        "options": {
+          "response": { "response": { "fullResponse": true, "neverError": true } },
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "op-format",
+      "name": "Format Push Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3360, -60],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const prep = $('Prepare Sheet BatchUpdate (Keep Formulas)').first().json;\nconst modRes = $('Fetch Updated Sheet ModifiedTime').first().json || {};\nconst supaRes = $input.first().json || {};\nreturn [{\n  json: {\n    httpStatus: 200,\n    ok: true,\n    status: prep.alreadyExists ? 'already_exists' : 'written',\n    noOrder: prep.noOrder,\n    sheetName: modRes.body?.name || prep.sheetName,\n    sheetUrl: modRes.body?.webViewLink || prep.sheetUrl,\n    spreadsheetId: prep.spreadsheetId,\n    sheetRowStart: prep.startRow,\n    sheetRowEnd: prep.endRow,\n    rowsCount: prep.rowMappings.length,\n    modifiedTime: modRes.body?.modifiedTime || null,\n    auditEventId: supaRes.body?.audit_event_id || null,\n  },\n}];"
+      }
+    },
+    {
+      "id": "op-respond",
+      "name": "Respond JSON",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [3600, 140],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": { "responseCode": "={{ $json.httpStatus || 200 }}" }
+      }
+    }
+  ],
+  "connections": {
+    "POST Push Order to Monitoring Sheet": {
+      "main": [[{ "node": "Parse Order Push Request", "type": "main", "index": 0 }]]
+    },
+    "Parse Order Push Request": {
+      "main": [[{ "node": "Is Request Valid?", "type": "main", "index": 0 }]]
+    },
+    "Is Request Valid?": {
+      "main": [
+        [{ "node": "Fetch Order Context (Supabase)", "type": "main", "index": 0 }],
+        [{ "node": "Respond JSON", "type": "main", "index": 0 }]
+      ]
+    },
+    "Fetch Order Context (Supabase)": {
+      "main": [[{ "node": "Validate Order & Monitoring Sheet", "type": "main", "index": 0 }]]
+    },
+    "Validate Order & Monitoring Sheet": {
+      "main": [[{ "node": "Can Push to Sheet?", "type": "main", "index": 0 }]]
+    },
+    "Can Push to Sheet?": {
+      "main": [
+        [{ "node": "Read Existing DATA ORDER Rows", "type": "main", "index": 0 }],
+        [{ "node": "Respond JSON", "type": "main", "index": 0 }]
+      ]
+    },
+    "Read Existing DATA ORDER Rows": {
+      "main": [[{ "node": "Prepare Sheet BatchUpdate (Keep Formulas)", "type": "main", "index": 0 }]]
+    },
+    "Prepare Sheet BatchUpdate (Keep Formulas)": {
+      "main": [[{ "node": "Is Batch Ready?", "type": "main", "index": 0 }]]
+    },
+    "Is Batch Ready?": {
+      "main": [
+        [{ "node": "Needs Sheet Write?", "type": "main", "index": 0 }],
+        [{ "node": "Respond JSON", "type": "main", "index": 0 }]
+      ]
+    },
+    "Needs Sheet Write?": {
+      "main": [
+        [{ "node": "Write Input Cells to DATA ORDER", "type": "main", "index": 0 }],
+        [{ "node": "Fetch Updated Sheet ModifiedTime", "type": "main", "index": 0 }]
+      ]
+    },
+    "Write Input Cells to DATA ORDER": {
+      "main": [[{ "node": "Check Sheet Write Result", "type": "main", "index": 0 }]]
+    },
+    "Check Sheet Write Result": {
+      "main": [[{ "node": "Fetch Updated Sheet ModifiedTime", "type": "main", "index": 0 }]]
+    },
+    "Fetch Updated Sheet ModifiedTime": {
+      "main": [[{ "node": "Confirm Push in Supabase", "type": "main", "index": 0 }]]
+    },
+    "Confirm Push in Supabase": {
+      "main": [[{ "node": "Format Push Response", "type": "main", "index": 0 }]]
+    },
+    "Format Push Response": {
+      "main": [[{ "node": "Respond JSON", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" }
+}
