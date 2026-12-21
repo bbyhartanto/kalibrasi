@@ -18,11 +18,39 @@ export function formatRupiah(val: number | null | undefined): string {
   }).format(Number(val));
 }
 
+const MONTHS_ID_SHORT = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agt',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+] as const;
+
 export function formatDateId(iso: string | null | undefined): string {
   if (!iso) return '-';
-  const d = new Date(iso.length === 10 ? iso + 'T00:00:00' : iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+  const raw = String(iso).trim();
+  if (!raw || raw === '-') return '-';
+
+  const isoMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (isoMatch) {
+    const year = Number(isoMatch[1]);
+    const month = Number(isoMatch[2]);
+    const day = Number(isoMatch[3]);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return `${day} ${MONTHS_ID_SHORT[month - 1]} ${year}`;
+    }
+  }
+
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return raw;
+  return `${d.getDate()} ${MONTHS_ID_SHORT[d.getMonth()]} ${d.getFullYear()}`;
 }
 
 export function terbilangRupiah(n: number): string {
