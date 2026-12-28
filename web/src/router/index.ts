@@ -22,6 +22,12 @@ const router = createRouter({
       meta: { guestOnly: true, title: 'Masuk — DAS Kalibrasi' },
     },
     {
+      path: '/reset-password',
+      name: 'reset-password',
+      component: () => import('@/views/ResetPasswordView.vue'),
+      meta: { title: 'Atur Ulang Password — DAS Kalibrasi' },
+    },
+    {
       path: '/',
       redirect: '/orders',
     },
