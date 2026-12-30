@@ -15,6 +15,7 @@ import {
 } from '@/lib/fmAdm02Print';
 import { buildInvoiceHtml } from '@/lib/invoicePrint';
 import { N8N_WEBHOOK_BASE, supabase } from '@/lib/supabase';
+import OrderIntakeModal, { type OrderIntakeCreatedPayload } from '@/components/OrderIntakeModal.vue';
 
 const auth = useAuthStore();
 const store = useOrdersStore();
@@ -48,11 +49,16 @@ const invoiceOrder = computed(() =>
   invoiceOrderNo.value ? store.orders.find((o) => o.no_order === invoiceOrderNo.value) || null : null
 );
 
+const intakeModalRef = ref<InstanceType<typeof OrderIntakeModal> | null>(null);
 const pushingSheetOrderNo = ref<string | null>(null);
-const sheetPushBanner = ref<{ text: string; sheetUrl?: string; isWarn?: boolean } | null>(null);
+const intakeBanner = ref<{ text: string; sheetUrl?: string; isWarn?: boolean } | null>(null);
 
 const showFinancials = computed(() => canSeePrices(auth.role));
 const allowSync = computed(() => canTriggerSync(auth.role));
+const showOrderIntakeButton = false;
+const canCreateOrder = computed(() =>
+  ['SUPER_ADMIN', 'QUALITY_MANAGER', 'SUPERVISOR', 'ADMIN'].includes(auth.role || '')
+);
 const canManageInvoices = computed(() =>
   ['SUPER_ADMIN', 'ADMIN', 'FINANCE'].includes(auth.role || '')
 );
@@ -240,9 +246,33 @@ const invoicePreviewHtml = computed(() => {
   return buildInvoiceHtml(invoiceOrder.value, items, fin);
 });
 
+async function handleOrderCreated(payload: OrderIntakeCreatedPayload) {
+  await store.fetchOrders();
+  await store.fetchOrderItems(payload.noOrder, true);
+  expandedOrders.value = { ...expandedOrders.value, [payload.noOrder]: true };
+  if (payload.sheetPushed) {
+    const rowInfo =
+      payload.sheetRowStart && payload.sheetRowEnd
+        ? payload.sheetRowStart === payload.sheetRowEnd
+          ? `Baris #${payload.sheetRowStart}`
+          : `Baris #${payload.sheetRowStart}–#${payload.sheetRowEnd}`
+        : '';
+    intakeBanner.value = {
+      text: `✓ Order ${payload.noOrder} (${payload.itemCount} alat) tersimpan di Supabase & tertulis di ${payload.sheetName || 'Monitoring GSheet'} ${rowInfo}. Siap dicetak FM-ADM-02 / Stiker FM-TK-01 & di-despatch!`,
+      sheetUrl: payload.sheetUrl,
+      isWarn: false,
+    };
+  } else {
+    intakeBanner.value = {
+      text: `⚠ Order ${payload.noOrder} sudah tersimpan di Supabase, tetapi gagal ditulis ke Monitoring GSheet (${payload.sheetError || 'n8n belum terjangkau'}). Klik "↗ Push ke GSheet" pada order untuk mencoba lagi.`,
+      isWarn: true,
+    };
+  }
+}
+
 async function retryPushToSheet(order: CalibrationOrder) {
   pushingSheetOrderNo.value = order.no_order;
-  sheetPushBanner.value = null;
+  intakeBanner.value = null;
   try {
     const res = await fetch(`${N8N_WEBHOOK_BASE}/kalibrasi/orders/push-to-sheet`, {
       method: 'POST',
@@ -262,13 +292,13 @@ async function retryPushToSheet(order: CalibrationOrder) {
     }
     await store.fetchOrders();
     await store.fetchOrderItems(order.no_order, true);
-    sheetPushBanner.value = {
+    intakeBanner.value = {
       text: `✓ Order ${order.no_order} berhasil ditulis ke ${data.sheetName || 'Monitoring GSheet'} (Baris #${data.sheetRowStart}–#${data.sheetRowEnd}).`,
       sheetUrl: data.sheetUrl,
       isWarn: false,
     };
   } catch (err) {
-    sheetPushBanner.value = {
+    intakeBanner.value = {
       text: `⚠ Gagal push ${order.no_order} ke Monitoring GSheet: ${err instanceof Error ? err.message : String(err)}`,
       isWarn: true,
     };
@@ -350,6 +380,15 @@ async function handleMarkPaid() {
         </select>
 
         <button
+          v-if="showOrderIntakeButton && canCreateOrder"
+          type="button"
+          class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+          @click="intakeModalRef?.open()"
+        >
+          + Order Baru (PO Masuk)
+        </button>
+
+        <button
           v-if="allowSync"
           type="button"
           :disabled="store.syncing"
@@ -362,27 +401,27 @@ async function handleMarkPaid() {
     </div>
 
     <div
-      v-if="sheetPushBanner"
+      v-if="intakeBanner"
       role="status"
       class="rounded-xl border px-4 py-2.5 text-xs font-medium flex flex-wrap items-center justify-between gap-2"
       :class="
-        sheetPushBanner.isWarn
+        intakeBanner.isWarn
           ? 'border-amber-300 bg-amber-50 text-amber-950'
           : 'border-emerald-200 bg-emerald-50 text-emerald-900'
       "
     >
-      <span>{{ sheetPushBanner.text }}</span>
+      <span>{{ intakeBanner.text }}</span>
       <div class="flex items-center gap-2">
         <a
-          v-if="sheetPushBanner.sheetUrl"
-          :href="sheetPushBanner.sheetUrl"
+          v-if="intakeBanner.sheetUrl"
+          :href="intakeBanner.sheetUrl"
           target="_blank"
           rel="noopener noreferrer"
           class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold"
         >
           Buka Monitoring GSheet ↗
         </a>
-        <button type="button" class="font-bold cursor-pointer" @click="sheetPushBanner = null">✕</button>
+        <button type="button" class="font-bold cursor-pointer" @click="intakeBanner = null">✕</button>
       </div>
     </div>
 
@@ -625,7 +664,7 @@ async function handleMarkPaid() {
                 }}
               </button>
               <button
-                v-if="allowSync && order.sheet_synced === false"
+                v-if="canCreateOrder && order.sheet_synced === false"
                 type="button"
                 :disabled="pushingSheetOrderNo === order.no_order"
                 class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 disabled:bg-amber-300 text-white text-xs font-semibold cursor-pointer"
@@ -976,5 +1015,11 @@ async function handleMarkPaid() {
         </div>
       </div>
     </dialog>
+    <!-- Order Intake Modal (PO Masuk -> Supabase + Monitoring GSheet) -->
+    <OrderIntakeModal
+      ref="intakeModalRef"
+      :registries="store.registries"
+      @created="handleOrderCreated"
+    />
   </div>
 </template>
