@@ -181,12 +181,51 @@ export interface DespatchOrderSummary {
   items_total_active?: number;
 }
 
+export type JobReadinessStatus = 'INLAB_PENDING' | 'INLAB_RECEIVED' | 'ONSITE_READY';
+
+export interface ReceivingJob {
+  id: string;
+  no_order: string;
+  source_month: string;
+  sheet_row_number: number;
+  line_no: number | null;
+  order_date: string | null;
+  po_number: string | null;
+  po_company: string | null;
+  cert_company: string | null;
+  instrument_name: string;
+  qty: number | null;
+  unit: string | null;
+  lab: string | null;
+  sub_lab: string | null;
+  lingkup_code: string | null;
+  kan_status: string | null;
+  location: string;
+  is_onsite: boolean;
+  readiness_status: JobReadinessStatus;
+  ik_code: string | null;
+  cert_no: string | null;
+  lab_in_date: string | null;
+  target_date: string | null;
+  work_status: string | null;
+  ledger_stage: string;
+  assigned_technician_id: string | null;
+  assigned_technician_name: string | null;
+  received_at: string | null;
+  received_by: string | null;
+  receiving_condition: 'OK' | 'NOTE' | 'DAMAGED' | null;
+  receiving_notes: string | null;
+  fm_tk01_printed_at: string | null;
+  fm_tk01_printed_by: string | null;
+}
+
 export interface DespatchJob {
   id: string;
   no_order: string;
   source_month: string;
   sheet_row_number: number;
   line_no: number | null;
+  order_date?: string | null;
   po_number: string | null;
   po_company: string | null;
   cert_company: string | null;
@@ -198,6 +237,8 @@ export interface DespatchJob {
   lingkup_code: string | null;
   kan_status: string | null;
   location: string | null;
+  is_onsite?: boolean;
+  readiness_status?: JobReadinessStatus;
   ik_code: string | null;
   cert_no: string | null;
   worksheet_spreadsheet_id: string | null;
@@ -211,6 +252,12 @@ export interface DespatchJob {
   revision_notes?: string | null;
   revision_requested_at?: string | null;
   revision_requested_by?: string | null;
+  received_at?: string | null;
+  received_by?: string | null;
+  receiving_condition?: 'OK' | 'NOTE' | 'DAMAGED' | null;
+  receiving_notes?: string | null;
+  fm_tk01_printed_at?: string | null;
+  fm_tk01_printed_by?: string | null;
   assigned_technician_id: string | null;
   assigned_technician_name: string | null;
   assigned_at: string | null;

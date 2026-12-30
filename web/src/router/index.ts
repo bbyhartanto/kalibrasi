@@ -57,8 +57,8 @@ const router = createRouter({
       component: () => import('@/views/ReceivingView.vue'),
       meta: {
         requiresAuth: true,
-        roles: ['SUPER_ADMIN', 'QUALITY_MANAGER', 'SUPERVISOR', 'ADMIN', 'RECEIVING', 'TECHNICIAN'],
-        title: 'Penerimaan & Kartu Alat (FM-TK-01) — DAS Kalibrasi',
+        roles: ['SUPER_ADMIN', 'QUALITY_MANAGER', 'SUPERVISOR', 'DESPATCHMENT', 'ADMIN', 'RECEIVING', 'TECHNICIAN'],
+        title: 'Penerimaan Alat & FM-TK-01 — DAS Kalibrasi',
       },
     },
     {

@@ -285,19 +285,45 @@ export function buildFmAdm02Html(
 
 export type FmTk01Format = 'card_a4' | 'sticker_a4' | 'sticker_thermal';
 
-export function buildFmTk01Html(
-  order: CalibrationOrder,
-  items: CalibrationOrderItem[],
+export interface FmTk01JobLabel {
+  id: string;
+  no_order: string;
+  sheet_row_number: number;
+  instrument_name: string;
+  qty?: number | null;
+  unit?: string | null;
+  lingkup_code?: string | null;
+  lab?: string | null;
+  location?: string | null;
+  kan_status?: string | null;
+  lab_in_date?: string | null;
+  order_date?: string | null;
+  target_date?: string | null;
+  cert_no?: string | null;
+  ledger_stage?: string | null;
+  po_company?: string | null;
+  cert_company?: string | null;
+  receiving_notes?: string | null;
+}
+
+export function buildFmTk01BatchHtml(
+  jobs: FmTk01JobLabel[],
   blindMode: boolean,
   format: FmTk01Format = 'sticker_a4'
 ): string {
   const logoUrl = `${window.location.origin}/das-logo.jpg`;
-  const ownerDisplay = blindMode ? '' : order.cert_company || order.po_company || '';
+  const titleSuffix =
+    jobs.length === 1
+      ? `${jobs[0].no_order} #${jobs[0].sheet_row_number}`
+      : `Batch ${jobs.length} Alat`;
+
+  const ownerOf = (j: FmTk01JobLabel) =>
+    blindMode ? '' : j.cert_company || j.po_company || '';
 
   if (format === 'sticker_thermal') {
-    const labelsHtml = items
+    const labelsHtml = jobs
       .map(
-        (it, idx) => `
+        (it) => `
       <div class="sticker">
         <div class="st-head">
           <img src="${escapeHtml(logoUrl)}" alt="DAS" />
@@ -305,13 +331,13 @@ export function buildFmTk01Html(
             <div class="st-title">FM-TK-01 · KARTU ALAT</div>
             <div class="st-sub">PT. Digital Akurasi Sistem</div>
           </div>
-          <div class="st-badge">${escapeHtml(order.no_order)} #${idx + 1}</div>
+          <div class="st-badge">${escapeHtml(it.no_order)} #${it.sheet_row_number}</div>
         </div>
         <div class="st-name">${escapeHtml(it.instrument_name)}</div>
         <div class="st-grid">
-          <div><span>Pemilik:</span> <b>${ownerDisplay ? escapeHtml(ownerDisplay) : '&nbsp;'}</b></div>
+          <div><span>Pemilik:</span> <b>${ownerOf(it) ? escapeHtml(ownerOf(it)) : '&nbsp;'}</b></div>
           <div><span>Lingkup:</span> <b>${escapeHtml(it.lingkup_code || it.lab || '-')} · ${escapeHtml(it.location || 'INLAB')}</b></div>
-          <div><span>Masuk:</span> <b>${escapeHtml(formatDateId(it.lab_in_date || order.order_date))}</b></div>
+          <div><span>Masuk:</span> <b>${escapeHtml(formatDateId(it.lab_in_date || it.order_date))}</b></div>
           <div><span>Target:</span> <b>${escapeHtml(formatDateId(it.target_date))}</b></div>
         </div>
         <div class="st-foot">
@@ -326,7 +352,7 @@ export function buildFmTk01Html(
 <html lang="id">
 <head>
 <meta charset="utf-8" />
-<title>FM-TK-01 Stiker Thermal — ${escapeHtml(order.no_order)}</title>
+<title>FM-TK-01 Stiker Thermal — ${escapeHtml(titleSuffix)}</title>
 <style>
   @page { size: 70mm 40mm; margin: 1.5mm; }
   * { box-sizing: border-box; }
@@ -356,14 +382,14 @@ export function buildFmTk01Html(
   .st-row { font-family: monospace; font-weight: 700; }
 </style>
 </head>
-<body>${labelsHtml || '<p>Belum ada item alat pada order ini.</p>'}</body>
+<body>${labelsHtml || '<p>Belum ada item alat yang dipilih.</p>'}</body>
 </html>`;
   }
 
   if (format === 'sticker_a4') {
-    const stickersHtml = items
+    const stickersHtml = jobs
       .map(
-        (it, idx) => `
+        (it) => `
       <div class="sticker">
         <div class="st-head">
           <img src="${escapeHtml(logoUrl)}" alt="DAS" />
@@ -371,19 +397,19 @@ export function buildFmTk01Html(
             <div class="st-title">FM-TK-01 · KARTU IDENTITAS ALAT</div>
             <div class="st-sub">PT. Digital Akurasi Sistem</div>
           </div>
-          <div class="st-badge">${escapeHtml(order.no_order)} #${idx + 1}</div>
+          <div class="st-badge">${escapeHtml(it.no_order)} #${it.sheet_row_number}</div>
         </div>
         <div class="st-name">${escapeHtml(it.instrument_name)}</div>
         <table class="st-tbl">
           <tr>
-            <th>Pemilik</th><td colspan="3">${ownerDisplay ? `<b>${escapeHtml(ownerDisplay)}</b>` : '&nbsp;'}</td>
+            <th>Pemilik</th><td colspan="3">${ownerOf(it) ? `<b>${escapeHtml(ownerOf(it))}</b>` : '&nbsp;'}</td>
           </tr>
           <tr>
             <th>Lingkup</th><td>${escapeHtml(it.lingkup_code || it.lab || '-')}</td>
             <th>Lokasi</th><td>${escapeHtml(it.location || 'INLAB')} (${escapeHtml(it.kan_status || 'KAN')})</td>
           </tr>
           <tr>
-            <th>Masuk Lab</th><td>${escapeHtml(formatDateId(it.lab_in_date || order.order_date))}</td>
+            <th>Masuk Lab</th><td>${escapeHtml(formatDateId(it.lab_in_date || it.order_date))}</td>
             <th>Target</th><td><b>${escapeHtml(formatDateId(it.target_date))}</b></td>
           </tr>
         </table>
@@ -399,7 +425,7 @@ export function buildFmTk01Html(
 <html lang="id">
 <head>
 <meta charset="utf-8" />
-<title>FM-TK-01 Stiker A4 — ${escapeHtml(order.no_order)}</title>
+<title>FM-TK-01 Stiker A4 — ${escapeHtml(titleSuffix)}</title>
 <style>
   @page { size: A4 portrait; margin: 8mm; }
   * { box-sizing: border-box; }
@@ -441,15 +467,14 @@ export function buildFmTk01Html(
 </style>
 </head>
 <body>
-  <div class="sheet-grid">${stickersHtml || '<p>Belum ada item alat pada order ini.</p>'}</div>
+  <div class="sheet-grid">${stickersHtml || '<p>Belum ada item alat yang dipilih.</p>'}</div>
 </body>
 </html>`;
   }
 
-  // Default / 'card_a4': Kartu Identitas Alat A4
-  const cardsHtml = items
+  const cardsHtml = jobs
     .map(
-      (it, idx) => `
+      (it) => `
     <div class="card">
       <div class="card-head">
         <img src="${escapeHtml(logoUrl)}" alt="DAS" />
@@ -457,16 +482,16 @@ export function buildFmTk01Html(
           <div class="doc-title">FM-TK-01 · KARTU IDENTITAS ALAT</div>
           <div class="sub">PT. Digital Akurasi Sistem</div>
         </div>
-        <div class="order-badge">${escapeHtml(order.no_order)} #${idx + 1}</div>
+        <div class="order-badge">${escapeHtml(it.no_order)} #${it.sheet_row_number}</div>
       </div>
       <table class="info">
-        <tr><th>Pemilik / Klien</th><td colspan="3">${ownerDisplay ? `<b>${escapeHtml(ownerDisplay)}</b>` : '&nbsp;'}</td></tr>
+        <tr><th>Pemilik / Klien</th><td colspan="3">${ownerOf(it) ? `<b>${escapeHtml(ownerOf(it))}</b>` : '&nbsp;'}</td></tr>
         <tr><th>Nama Alat</th><td colspan="3"><b>${escapeHtml(it.instrument_name)}</b></td></tr>
-        <tr><th>No. Order / Baris</th><td>${escapeHtml(order.no_order)} (Row ${it.sheet_row_number})</td><th>Qty / Satuan</th><td>${it.qty ?? 1} ${escapeHtml(it.unit || 'Unit')}</td></tr>
-        <tr><th>Lingkup / Lab</th><td>${escapeHtml(it.lingkup_code || '-')} / ${escapeHtml(it.lab || '-')}</td><th>Lokasi / KAN</th><td>${escapeHtml(it.location || '-')} / ${escapeHtml(it.kan_status || '-')}</td></tr>
-        <tr><th>Tgl Masuk Lab</th><td>${escapeHtml(formatDateId(it.lab_in_date || order.order_date))}</td><th>Target Selesai</th><td>${escapeHtml(formatDateId(it.target_date))}</td></tr>
-        <tr><th>No. Sertifikat</th><td>${escapeHtml(it.cert_no || '(Belum Terbit)')}</td><th>Tahap Ledger</th><td>${escapeHtml(it.ledger_stage)}</td></tr>
-        <tr><th>Cek Penerimaan</th><td colspan="3">☐ Fisik Baik &nbsp; ☐ Fungsi Normal &nbsp; ☐ Kelengkapan / Aksesori: ______________________</td></tr>
+        <tr><th>No. Order / Baris</th><td>${escapeHtml(it.no_order)} (Row ${it.sheet_row_number})</td><th>Qty / Satuan</th><td>${it.qty ?? 1} ${escapeHtml(it.unit || 'Unit')}</td></tr>
+        <tr><th>Lingkup / Lab</th><td>${escapeHtml(it.lingkup_code || '-')} / ${escapeHtml(it.lab || '-')}</td><th>Lokasi / KAN</th><td>${escapeHtml(it.location || 'INLAB')} / ${escapeHtml(it.kan_status || '-')}</td></tr>
+        <tr><th>Tgl Masuk Lab</th><td>${escapeHtml(formatDateId(it.lab_in_date || it.order_date))}</td><th>Target Selesai</th><td>${escapeHtml(formatDateId(it.target_date))}</td></tr>
+        <tr><th>No. Sertifikat</th><td>${escapeHtml(it.cert_no || '(Belum Terbit)')}</td><th>Tahap Ledger</th><td>${escapeHtml(it.ledger_stage || '-')}</td></tr>
+        <tr><th>Cek Penerimaan</th><td colspan="3">${it.receiving_notes ? escapeHtml(it.receiving_notes) : '☐ Fisik Baik &nbsp; ☐ Fungsi Normal &nbsp; ☐ Kelengkapan / Aksesori: ______________________'}</td></tr>
       </table>
     </div>`
     )
@@ -476,7 +501,7 @@ export function buildFmTk01Html(
 <html lang="id">
 <head>
 <meta charset="utf-8" />
-<title>FM-TK-01 Kartu Alat — ${escapeHtml(order.no_order)}</title>
+<title>FM-TK-01 Kartu Alat — ${escapeHtml(titleSuffix)}</title>
 <style>
   @page { size: A4 portrait; margin: 10mm; }
   body { font-family: Arial, Helvetica, sans-serif; font-size: 9pt; color: #111; margin: 0; padding: 12px; }
@@ -491,6 +516,34 @@ export function buildFmTk01Html(
   table.info th { background: #f1f5f9; width: 115px; color: #334155; }
 </style>
 </head>
-<body>${cardsHtml || '<p>Belum ada item alat pada order ini.</p>'}</body>
+<body>${cardsHtml || '<p>Belum ada item alat yang dipilih.</p>'}</body>
 </html>`;
+}
+
+export function buildFmTk01Html(
+  order: CalibrationOrder,
+  items: CalibrationOrderItem[],
+  blindMode: boolean,
+  format: FmTk01Format = 'sticker_a4'
+): string {
+  const mapped: FmTk01JobLabel[] = items.map((it) => ({
+    id: it.id,
+    no_order: order.no_order,
+    sheet_row_number: it.sheet_row_number,
+    instrument_name: it.instrument_name,
+    qty: it.qty,
+    unit: it.unit,
+    lingkup_code: it.lingkup_code,
+    lab: it.lab,
+    location: it.location,
+    kan_status: it.kan_status,
+    lab_in_date: it.lab_in_date,
+    order_date: order.order_date,
+    target_date: it.target_date,
+    cert_no: it.cert_no,
+    ledger_stage: it.ledger_stage,
+    po_company: order.po_company,
+    cert_company: order.cert_company,
+  }));
+  return buildFmTk01BatchHtml(mapped, blindMode, format);
 }

@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { N8N_WEBHOOK_BASE, supabase } from '@/lib/supabase';
-import { formatDateId } from '@/lib/fmAdm02Print';
+import { buildFmTk01BatchHtml, formatDateId } from '@/lib/fmAdm02Print';
 import type {
   CalibrationMethod,
   DespatchJob,
@@ -15,9 +15,10 @@ const methods = ref<CalibrationMethod[]>([]);
 const orders = ref<DespatchOrderSummary[]>([]);
 const jobs = ref<DespatchJob[]>([]);
 
-const selectedOrderNo = ref<string>('DAS26,0001');
+const selectedOrderNo = ref<string>('ALL');
 const searchQuery = ref('');
 const scopeFilter = ref<string>('ALL');
+const readinessFilter = ref<'ALL' | 'READY' | 'INLAB_PENDING' | 'ONSITE'>('ALL');
 
 const loading = ref(false);
 const busyItemId = ref<string | null>(null);
@@ -265,10 +266,96 @@ const unclassifiedCount = computed(() =>
   jobs.value.filter((j) => !j.assigned_technician_id && (!j.lingkup_code || !j.ik_code)).length
 );
 
+function jobReadinessStatus(job: DespatchJob): 'INLAB_PENDING' | 'INLAB_RECEIVED' | 'ONSITE_READY' {
+  if (job.readiness_status) return job.readiness_status;
+  const loc = (job.location || 'INLAB').toUpperCase();
+  if (loc.includes('ONSITE') || loc.includes('ON SITE')) return 'ONSITE_READY';
+  return job.received_at ? 'INLAB_RECEIVED' : 'INLAB_PENDING';
+}
+
+function jobReadinessBadge(job: DespatchJob): { label: string; cls: string } {
+  const st = jobReadinessStatus(job);
+  if (st === 'ONSITE_READY') {
+    return { label: '🔵 Onsite', cls: 'bg-sky-50 text-sky-800 border-sky-200' };
+  }
+  if (st === 'INLAB_RECEIVED') {
+    return { label: '🟢 Tiba', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' };
+  }
+  return { label: '🟡 Belum Tiba', cls: 'bg-amber-50 text-amber-800 border-amber-200' };
+}
+
+async function quickMarkArrivedFromModal(job: DespatchJob) {
+  busyItemId.value = job.id;
+  error.value = null;
+  try {
+    const { error: rpcErr } = await supabase.rpc('rpc_confirm_items_received', {
+      p_item_ids: [job.id],
+      p_condition: 'OK',
+      p_undo: false,
+    });
+    if (rpcErr) throw rpcErr;
+    const nowIso = new Date().toISOString();
+    const idx = jobs.value.findIndex((j) => j.id === job.id);
+    if (idx !== -1) {
+      jobs.value[idx] = {
+        ...jobs.value[idx],
+        received_at: nowIso,
+        readiness_status: 'INLAB_RECEIVED',
+      };
+    }
+    if (pendingJob.value?.id === job.id) {
+      pendingJob.value = {
+        ...pendingJob.value,
+        received_at: nowIso,
+        readiness_status: 'INLAB_RECEIVED',
+      };
+    }
+    showToast(`✓ "${job.instrument_name}" ditandai Tiba di Lab (§7.4).`);
+    await fetchBoard(true);
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : String(err);
+  } finally {
+    busyItemId.value = null;
+  }
+}
+
+async function quickPrintFmTk01(job: DespatchJob) {
+  const html = buildFmTk01BatchHtml([job], true, 'sticker_a4');
+  const win = window.open('', '_blank');
+  if (!win) {
+    error.value = 'Popup diblokir browser. Izinkan popup untuk mencetak stiker FM-TK-01.';
+    return;
+  }
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+  win.focus();
+  setTimeout(() => win.print(), 300);
+
+  const { error: markErr } = await supabase.rpc('rpc_mark_fm_tk01_printed', {
+    p_item_ids: [job.id],
+  });
+  if (!markErr) {
+    const nowIso = new Date().toISOString();
+    const idx = jobs.value.findIndex((j) => j.id === job.id);
+    if (idx !== -1) {
+      jobs.value[idx] = { ...jobs.value[idx], fm_tk01_printed_at: nowIso };
+    }
+    if (pendingJob.value?.id === job.id) {
+      pendingJob.value = { ...pendingJob.value, fm_tk01_printed_at: nowIso };
+    }
+    showToast(`🖨️ Stiker FM-TK-01 (Mode Blind) dicetak untuk ${job.no_order} #${job.sheet_row_number}.`);
+  }
+}
+
 const unassignedJobs = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
   const filtered = jobs.value.filter((j) => {
     if (j.assigned_technician_id) return false;
+    const st = jobReadinessStatus(j);
+    if (readinessFilter.value === 'READY' && st === 'INLAB_PENDING') return false;
+    if (readinessFilter.value === 'INLAB_PENDING' && st !== 'INLAB_PENDING') return false;
+    if (readinessFilter.value === 'ONSITE' && st !== 'ONSITE_READY') return false;
     if (scopeFilter.value === 'UNCLASSIFIED' && j.lingkup_code && j.ik_code) return false;
     if (
       scopeFilter.value !== 'ALL' &&
@@ -932,6 +1019,17 @@ async function resetAllInOrder() {
                 {{ sc }} — {{ SCOPE_LABELS[sc] || sc }}
               </option>
             </select>
+
+            <select
+              v-model="readinessFilter"
+              aria-label="Filter kesiapan fisik alat"
+              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+            >
+              <option value="ALL">Semua Kesiapan (Tiba · Belum Tiba · Onsite)</option>
+              <option value="READY">Siap Kerja (In-Lab Tiba + Onsite)</option>
+              <option value="INLAB_PENDING">In-Lab · Belum Tiba</option>
+              <option value="ONSITE">Onsite · Di Lokasi Klien</option>
+            </select>
           </div>
         </div>
 
@@ -989,10 +1087,17 @@ async function resetAllInOrder() {
                   Belum Diklasifikasi
                 </span>
                 <span
-                  v-if="job.location"
-                  class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-medium"
+                  class="px-1.5 py-0.5 rounded border text-[10px] font-bold"
+                  :class="jobReadinessBadge(job).cls"
                 >
-                  {{ job.location }}
+                  {{ jobReadinessBadge(job).label }}
+                </span>
+                <span
+                  v-if="job.fm_tk01_printed_at"
+                  class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold"
+                  title="Stiker/Kartu FM-TK-01 sudah dicetak"
+                >
+                  ✓ FM-TK-01
                 </span>
               </div>
 
@@ -1354,11 +1459,47 @@ async function resetAllInOrder() {
             </div>
             <div>
               <div class="text-[10px] uppercase font-semibold text-slate-400">Qty / Lokasi / Tahap</div>
-              <div class="font-semibold text-slate-800">
-                {{ pendingJob.qty ?? 1 }} {{ pendingJob.unit || 'Unit' }} · {{ pendingJob.location || 'INLAB' }} ·
+              <div class="font-semibold text-slate-800 flex flex-wrap items-center gap-1.5">
+                <span>{{ pendingJob.qty ?? 1 }} {{ pendingJob.unit || 'Unit' }}</span>
+                <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold" :class="jobReadinessBadge(pendingJob).cls">
+                  {{ jobReadinessBadge(pendingJob).label }}
+                </span>
                 <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">{{ pendingJob.ledger_stage }}</span>
               </div>
             </div>
+            <div class="col-span-2 pt-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div class="text-[11px] text-slate-600">
+                Kartu / Stiker FM-TK-01:
+                <b :class="pendingJob.fm_tk01_printed_at ? 'text-emerald-700' : 'text-slate-500'">
+                  {{ pendingJob.fm_tk01_printed_at ? `✓ Dicetak (${formatDateId(pendingJob.fm_tk01_printed_at)})` : 'Belum dicetak' }}
+                </b>
+              </div>
+              <button
+                type="button"
+                class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-[11px] font-semibold cursor-pointer"
+                @click="quickPrintFmTk01(pendingJob)"
+              >
+                🖨️ Cetak Stiker FM-TK-01
+              </button>
+            </div>
+          </div>
+
+          <!-- Soft-Warning Banner when INLAB job has not yet been confirmed arrived -->
+          <div
+            v-if="jobReadinessStatus(pendingJob) === 'INLAB_PENDING'"
+            class="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900"
+          >
+            <div>
+              <b>⚠ Alat In-Lab Belum Ditandai Tiba:</b> Anda tetap dapat melakukan pra-penugasan sekarang, atau konfirmasi kedatangan alat jika fisik sudah di lab.
+            </div>
+            <button
+              type="button"
+              :disabled="busyItemId === pendingJob.id"
+              class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-300 text-white text-[11px] font-semibold cursor-pointer shrink-0"
+              @click="quickMarkArrivedFromModal(pendingJob)"
+            >
+              ✓ Tandai Tiba Sekarang
+            </button>
           </div>
 
           <!-- Technical Manager Decisions (§7.2 Scope & IK + §6.2 Technician) -->
