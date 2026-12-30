@@ -26,14 +26,14 @@ interface NavItem {
 const navItems = computed<NavItem[]>(() => {
   const r = auth.role as UserRole | null;
   return [
-    { to: '/orders', label: 'Orders', visible: true },
-    { to: '/despatch', label: 'Despatch', visible: auth.canDespatch },
+    { to: '/orders', label: 'Monitoring', visible: true },
     {
       to: '/receiving',
-      label: 'Penerimaan & FM-TK-01',
+      label: 'Penerimaan',
       visible: Boolean(r && ['SUPER_ADMIN', 'QUALITY_MANAGER', 'SUPERVISOR', 'DESPATCHMENT', 'ADMIN', 'RECEIVING', 'TECHNICIAN'].includes(r)),
     },
-    { to: '/audit', label: 'Audit Ledger ALCOA+', visible: canAccessAudit(r) },
+    { to: '/despatch', label: 'Penugasan', visible: auth.canDespatch },
+    { to: '/audit', label: 'ALCOA+', visible: canAccessAudit(r) },
     { to: '/users', label: 'RBAC & Personel', visible: canManageUsers(r) },
   ].filter((item) => item.visible);
 });
